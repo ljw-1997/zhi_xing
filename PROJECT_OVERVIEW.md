@@ -41,7 +41,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 | 动效 | CSS | 轻量过渡并尊重 prefers-reduced-motion |
 | 托管 | GitHub Pages + Actions | main 推送后自动构建发布 |
 | 本地缓存 | IndexedDB（后续） | 离线草稿，不作为唯一副本 |
-| 备份 | 浏览器端 ZIP（后续） | JSON、附件二进制、manifest、SHA-256 |
+| 备份 | 浏览器端 ZIP（已实现） | JSON、私有附件二进制、版本化 manifest、SHA-256 和校验预览 |
 
 不引入 Cloudflare、付费主机、自建 API 服务器。浏览器端不得存放服务端私钥。
 
@@ -80,7 +80,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 ## 7. 备份与恢复
 
-已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入检查 CRC、SHA-256、路径穿越、文件清单、账号归属、行结构、文件夹引用和 20MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
+已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入先核对 ZIP 中央目录声明的解压大小，再逐个读取并验证 SHA-256、路径安全、文件清单、账号归属、行结构、文件夹引用和 20MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
 
 提供恢复预览、合并导入和覆盖恢复。合并导入为笔记/文件夹重新分配 ID，并对同名文件夹添加“导入”后缀；覆盖恢复保留原 ID。Storage 附件先上传到当前用户目录下的暂存路径，数据库恢复成功后再移动；覆盖恢复在数据库原子替换成功后清理旧附件。PostgreSQL migrations `20261217012434_stage3_backup_restore_usage` 与 `20261217012638_restore_mode_null_guard` 提供 RPC；`restore_knowledge_snapshot` 为 SECURITY INVOKER，沿用 authenticated GRANT 与现有 RLS，单次数据库替换在一个事务中执行。附件 Storage API 与数据库无法组成跨服务事务，因此如果附件清理/移动失败，界面会给出警告并保留暂存对象，避免删除唯一副本。
 
