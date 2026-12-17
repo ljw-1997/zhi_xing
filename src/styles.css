@@ -87,6 +87,13 @@
 .save-state{color:#a0aca3;font-size:9px}.save-state.pending{color:#ae8950}
 .save-note-button{height:34px;display:flex;align-items:center;gap:7px;padding:0 12px;border:0;border-radius:8px;background:#315548;color:#f5f8f3;font-size:10px;font-weight:600;transition:.18s}
 .save-note-button:disabled{cursor:not-allowed;background:#eef2ed;color:#a5b0a7}
+.editor-footer.editor-footer-top{
+  flex:none;
+  margin:0 0 17px;
+  padding:0 0 12px;
+  border-top:0;
+  border-bottom:1px solid #edf1ec;
+}
 .editor-empty{flex:1;min-height:580px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:35px;text-align:center}
 .empty-orbit{width:80px;height:80px;display:grid;place-items:center;margin-bottom:19px;border:1px solid #e3ece2;border-radius:50%;background:#f6f9f4;color:#7d9b80;box-shadow:0 0 0 12px #f6f9f45c}
 .editor-empty h2{margin:0;color:#51695a;font-size:17px;letter-spacing:-.03em}.editor-empty p{margin:9px 0 17px;color:#9aa79d;font-size:11px}
