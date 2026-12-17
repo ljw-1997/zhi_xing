@@ -407,3 +407,14 @@
 - 生产 Supabase migration `20261217083647_allow_zip_attachments` 已应用，bucket `knowledge-attachments` 的允许类型新增 `application/zip`；仍为 private，50 MiB 上限与原 Storage RLS 不变。
 - 新增测试覆盖 PDF/PNG/ZIP MIME 归一、类型冲突、中文/特殊字符文件名编码与解码、legacy key 显示。真实浏览器的 PNG/PDF/ZIP 上传仍需验收；CI 不等于真实网络上传回归。
 - 另有独立的可靠性改进：目前仍使用 Supabase 标准单请求上传。官方建议超过 6 MB 或网络不稳定时采用 TUS resumable upload；本轮日志中的 80 KB 失败不由该因素解释，TUS 应作为后续大文件稳定性增强。
+
+
+## Stage 31 — 大文件 TUS 可续传上传
+
+- 新增 `storageUpload.ts`，普通附件、正文内嵌图片/附件、备份恢复暂存文件统一使用一个 Storage 上传服务。
+- 大于 6 MiB 使用正式版 `tus-js-client@4.3.1`；不超过 6 MiB 保留标准上传。TUS chunk size 固定 6 MiB，使用 Supabase 直连 Storage hostname、当前用户 access token 与 publishable key。
+- TUS retry delays 为 0/3/5/10/20 秒；网络异常、408、409、423、429 和 5xx 自动重试。成功后移除续传 fingerprint；失败保留可续传 URL，重新选择同一文件时按 bucket + 用户/笔记目录 + 文件名/大小/修改时间恢复；已过期的 404/410 session 会清除本地失效记录。
+- 附件面板显示当前文件名、百分比和已传/总字节；正文媒体上传进度显示在编辑器状态栏；备份恢复显示当前附件进度和整体字节进度。标准上传会显示开始/完成状态。
+- 新增纯函数单元测试覆盖 6 MiB 边界、direct Storage endpoint 解析、可重试 HTTP 状态与退避配置。
+- 本阶段不改变 bucket、MIME allow-list、RLS、对象路径规范、50 MiB 单文件上限或数据库结构。
+- 真实网络中断/刷新后续传仍须在浏览器实测；CI 测试只覆盖策略函数和构建，不能代替真实 TUS 会话验收。

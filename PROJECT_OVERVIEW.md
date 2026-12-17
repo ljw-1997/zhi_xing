@@ -214,3 +214,10 @@ public schema 新建对象默认不给 anon、authenticated、service_role 权�
 附件类型映射集中在 `src/modules/knowledge/services/attachmentValidation.ts`，上传和 ZIP 恢复校验共用 allow-list。支持 PDF、PNG 等既有类型及 ZIP（`application/zip`）；浏览器报告非标准/通用 MIME 时按已知扩展名规范化，若浏览器给出另一种受支持但冲突的 MIME 则拒绝。Storage object key 的文件名部分仅使用 ASCII 安全的 Base64URL 编码，列表和签名下载恢复原始文件名。历史对象 key 仍兼容原时间戳/UUID/文件名结构。
 
 根因证据：2026-12-17 Storage logs 观察到 3 次上传返回 400，路径包含 URL 编码中文文件名 `证书.png`，请求约 80 KB；旧代码未把 Unicode 文件名转换为 Storage 安全字符，因此对象键格式是本轮确认的主要失败原因。未从所查日志样本中发现相同窗口内的 PDF 失败记录。生产 migration `20261217083647_allow_zip_attachments` 已把 `application/zip` 加入 private bucket allow-list；50 MiB 上限和 Storage RLS 未变。
+
+
+## 大文件附件上传（2026-12-17）
+
+`src/modules/knowledge/services/storageUpload.ts` 是附件与备份恢复共用的上传入口：文件不超过 6 MiB 使用 supabase-js 标准上传，超过 6 MiB 使用 `tus-js-client@4.3.1` 和 Supabase TUS endpoint。TUS 固定 6 MiB chunk、使用托管项目的 `<project-ref>.storage.supabase.co` 直连域名、当前登录用户 access token 与 publishable key；不使用 service-role/secret key。网络错误、408、409、423、429 与 5xx 按 0/3/5/10/20 秒间隔自动重试。成功时清理 fingerprint；上传中断后，重新选择同一文件可按当前 bucket/用户/笔记目录作用域查找并恢复已存在的 upload URL。TUS URL 最长有效 24 小时，404/410 失效记录会清理，之后用户重试会创建新会话。
+
+上传进度已接入附件面板、编辑器媒体插入状态栏和备份恢复弹窗。进度以 TUS 服务端确认的字节偏移为准。50 MiB bucket limit、MIME allow-list、私有访问策略和路径隔离保持不变。

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
 import { encodeStorageFileName, getAttachmentMimeTypeByName, getStoredAttachmentDisplayName, normalizeAttachmentFileName, resolveAttachmentContentType } from './attachmentValidation'
+import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
 
 const BUCKET = 'knowledge-attachments'
 const SIGNED_URL_SECONDS = 60 * 60
@@ -113,6 +114,7 @@ export async function uploadEmbeddedMedia(
   documentId: string,
   file: File,
   kind: 'image' | 'attachment',
+  onProgress?: (progress: StorageUploadProgress) => void,
 ): Promise<EmbeddedMediaUpload> {
   const prefix = getDocumentPrefix(userId, documentId)
   if (file.size <= 0) throw new Error('不能插入空文件。')
@@ -123,11 +125,14 @@ export async function uploadEmbeddedMedia(
   }
   const safeName = normalizeAttachmentFileName(file.name)
   const path = prefix + '/embedded-media/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
-  const { error } = await client.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600', contentType, upsert: false,
+  const storedPath = await uploadStorageObject(client, BUCKET, path, file, {
+    cacheControl: '3600',
+    contentType,
+    scopePrefix: prefix + '/embedded-media',
+    fileName: safeName,
+    onProgress,
   })
-  if (error) throw error
-  return { path, name: safeName, size: file.size, contentType }
+  return { path: storedPath, name: safeName, size: file.size, contentType }
 }
 
 export async function createEmbeddedMediaSignedUrl(
@@ -202,17 +207,20 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
   })
 }
 
-export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, file: File): Promise<void> {
+export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, file: File, onProgress?: (progress: StorageUploadProgress) => void): Promise<void> {
   const prefix = getDocumentPrefix(userId, documentId)
   if (file.size <= 0) throw new Error('不能上传空文件。')
   if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
   const contentType = resolveContentType(file)
   const safeName = normalizeAttachmentFileName(file.name)
   const storagePath = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
-  const { error } = await client.storage.from(BUCKET).upload(storagePath, file, {
-    cacheControl: '3600', contentType, upsert: false,
+  await uploadStorageObject(client, BUCKET, storagePath, file, {
+    cacheControl: '3600',
+    contentType,
+    scopePrefix: prefix,
+    fileName: safeName,
+    onProgress,
   })
-  if (error) throw error
 }
 
 export async function removeKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, path: string): Promise<void> {

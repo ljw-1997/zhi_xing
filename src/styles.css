@@ -1281,3 +1281,15 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 
 /* Keep the selected note title clear of the sticky workspace header. */
 .note-editor{scroll-margin-top:84px}
+
+
+/* Stage 31: resumable attachment upload progress */
+.attachment-upload-progress,.data-manager-progress{display:grid;gap:5px;padding:8px 9px;border:1px solid #e2ebe0;border-radius:8px;background:#f7faf5;color:#718474}
+.attachment-upload-progress-heading,.data-manager-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;font-size:9px}
+.attachment-upload-progress-heading>span,.data-manager-progress-heading>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attachment-upload-progress-heading>b,.data-manager-progress-heading>b{flex:none;color:#547456;font-size:9px}
+.attachment-upload-progress-track,.data-manager-progress-track{height:4px;overflow:hidden;border-radius:99px;background:#e7eee4}
+.attachment-upload-progress-track>i,.data-manager-progress-track>i{display:block;height:100%;border-radius:inherit;background:#7eaa7b;transition:width .16s ease}
+.attachment-upload-progress>small,.data-manager-progress>small{color:#91a093;font-size:8px}
+.statusbar-upload-progress{width:42px;height:4px;margin-left:5px;vertical-align:middle;accent-color:#729a70}
+@media(prefers-reduced-motion:reduce){.attachment-upload-progress-track>i,.data-manager-progress-track>i{transition:none}}

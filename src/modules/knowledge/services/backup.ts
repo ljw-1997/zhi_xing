@@ -2,6 +2,7 @@ import JSZip from 'jszip'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize, remapEmbeddedMediaPaths } from './backupValidation'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
+import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
 
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
@@ -313,23 +314,47 @@ async function cleanStaged(client: SupabaseClient, paths: string[]): Promise<voi
   if (paths.length) await removeStoragePaths(client, paths)
 }
 
+export type BackupRestoreProgress = StorageUploadProgress & {
+  fileName: string
+  fileIndex: number
+  fileCount: number
+}
+
 export async function restoreBackup(
   client: SupabaseClient,
   userId: string,
   backup: PreparedBackup,
   mode: 'merge' | 'replace',
+  onProgress?: (progress: BackupRestoreProgress) => void,
 ): Promise<{ folders: number; documents: number; attachments: number; warnings: string[] }> {
   const token = crypto.randomUUID()
   const stagePrefix = userId + '/.zhi-xing-stage-' + token
   const staged: Array<{ source: string; relativePath: string }> = []
+  const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.blob.size, 0)
+  let uploadedBeforeFile = 0
   try {
-    for (const attachment of backup.attachments) {
+    for (const [index, attachment] of backup.attachments.entries()) {
       const source = stagePrefix + '/' + attachment.relativePath
-      const { error } = await client.storage.from(BUCKET).upload(source, attachment.blob, {
-        upsert: false, contentType: attachment.contentType,
+      const storedPath = await uploadStorageObject(client, BUCKET, source, attachment.blob, {
+        upsert: false,
+        contentType: attachment.contentType,
+        cacheControl: '3600',
+        scopePrefix: stagePrefix,
+        fileName: attachment.relativePath,
+        onProgress: (progress) => onProgress?.({
+          ...progress,
+          fileName: attachment.relativePath,
+          fileIndex: index + 1,
+          fileCount: backup.attachments.length,
+          uploadedBytes: uploadedBeforeFile + progress.uploadedBytes,
+          totalBytes: totalUploadBytes,
+          percent: totalUploadBytes > 0
+            ? Math.min(100, Math.round((uploadedBeforeFile + progress.uploadedBytes) / totalUploadBytes * 100))
+            : 100,
+        }),
       })
-      if (error) throw error
-      staged.push({ source, relativePath: attachment.relativePath })
+      staged.push({ source: storedPath, relativePath: attachment.relativePath })
+      uploadedBeforeFile += attachment.blob.size
     }
   } catch (error) {
     await cleanStaged(client, staged.map((item) => item.source))

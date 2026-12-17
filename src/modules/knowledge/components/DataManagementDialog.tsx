@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Archive, Database, Download, FileArchive, HardDrive, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
 import {
   createBackupZip, inspectBackup, loadKnowledgeUsage, resetPersonalData, restoreBackup,
-  type KnowledgeUsage, type PreparedBackup,
+  type BackupRestoreProgress, type KnowledgeUsage, type PreparedBackup,
 } from '../services/backup'
 
 type Props = {
@@ -37,6 +37,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   const [usage, setUsage] = useState<KnowledgeUsage | null>(null)
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null)
   const [fileName, setFileName] = useState('')
+  const [restoreProgress, setRestoreProgress] = useState<BackupRestoreProgress | null>(null)
 
   async function refreshUsage() {
     setUsageLoading(true)
@@ -81,8 +82,9 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     if (mode === 'replace' && !window.confirm('覆盖恢复会删除当前知识库的全部笔记和文件夹，再写入备份中的内容。附件也会按备份替换。建议先下载一份当前备份。确定继续？')) return
     if (mode === 'replace' && !window.confirm('最后确认：此操作不可撤销。确定覆盖当前个人知识库？')) return
     setBusy(true);
+    setRestoreProgress(null)
     try {
-      const result = await restoreBackup(client, userId, prepared, mode)
+      const result = await restoreBackup(client, userId, prepared, mode, (progress) => setRestoreProgress(progress))
       await onRestored()
       setPrepared(null); setFileName('')
       onNotify((mode === 'merge' ? '合并导入完成' : '覆盖恢复完成') + '：' +
@@ -91,7 +93,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       await refreshUsage()
     } catch (restoreError) {
       onNotify('恢复失败：' + (restoreError instanceof Error ? restoreError.message : '请检查网络后重试。'), 'error')
-    } finally { setBusy(false) }
+    } finally { setBusy(false); setRestoreProgress(null) }
   }
 
   async function resetData() {
@@ -175,7 +177,15 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
         <div><b>重置个人数据</b><span>仅清空笔记、文件夹和当前账号附件；不会删除登录账号。</span></div>
         <button onClick={() => void resetData()} disabled={busy}>清空数据</button>
       </div>
-      {busy && <div className="data-manager-busy">正在处理数据，请勿关闭此窗口或刷新页面…</div>}
+      {busy && restoreProgress && <div className="data-manager-progress" role="status" aria-live="polite">
+        <div className="data-manager-progress-heading">
+          <span title={restoreProgress.fileName}>正在恢复 {restoreProgress.fileIndex}/{restoreProgress.fileCount} · {restoreProgress.fileName}</span>
+          <b>{restoreProgress.stage === 'retrying' ? '自动重试' : restoreProgress.percent + '%'}</b>
+        </div>
+        <div className="data-manager-progress-track"><i style={{ width: restoreProgress.percent + '%' }}/></div>
+        <small>{formatBytes(restoreProgress.uploadedBytes)} / {formatBytes(restoreProgress.totalBytes)}</small>
+      </div>}
+      {busy && <div className="data-manager-busy">{restoreProgress ? '正在分块上传附件并恢复数据，请勿关闭此窗口或刷新页面…' : '正在处理数据，请勿关闭此窗口或刷新页面…'}</div>}
       <footer className="data-manager-footer">
         <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">打开 Supabase Usage 页面</a>
         <button onClick={onClose} disabled={busy}>完成</button>

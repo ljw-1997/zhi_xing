@@ -162,3 +162,13 @@ alter default privileges for role postgres
 **生产变更。** migration `20261217083647_allow_zip_attachments` 已应用；bucket 仍为 private、50 MiB，增加 ZIP MIME 但不改变 owner RLS / policies。
 
 **验证边界。** 新增 Node tests 覆盖常见 MIME 归一、冲突 MIME 拒绝、Unicode 文件名编码与解码、legacy key 兼容及 ZIP 备份 allow-list。标准上传对大于 6 MB 的文件仍不如 TUS resumable 在网络抖动时稳健；这不是当前日志中 80 KB 失败的根因，建议另行增加 TUS。尚未通过真实浏览器上传实际 PDF/PNG/ZIP 样本，CI 不等于生产文件上传 E2E。
+
+
+## 大文件 TUS 上传改进（2026-12-17）
+
+- 依照 Supabase 2026-12 文档：标准上传适用于约 6 MB 以内文件；较大文件或网络不稳定时建议 TUS resumable。新增固定版本 `tus-js-client@4.3.1`，锁文件已记录其 7 个运行时依赖及传递依赖。
+- 统一上传服务覆盖传统附件、正文嵌入图片/附件以及备份恢复暂存文件。大于 6 MiB 使用 6 MiB TUS chunks、直连 Storage hostname、access token + publishable key；较小文件继续标准上传。
+- Retry delays 设为 0、3、5、10、20 秒；对 network/408/409/423/429/5xx 自动重试。TUS 上传 URL / fingerprint 通过默认浏览器 URL storage 保存，fingerprint 限定 bucket + 当前用户/笔记目录 + 文件属性；成功后移除。恢复时验证 metadata 中 bucket、content type、object path 前缀和文件 size，不允许跨笔记复用续传会话。过期 404/410 会清除陈旧本地记录。
+- 三个 UI 场景显示进度；进度事件来自 tus-js-client 的 chunk upload callbacks，状态区显示当前文件、百分比和字节数。
+- 未更改 Supabase 表、bucket、MIME、RLS 或 50 MiB 限制。npm audit、单元测试、typecheck、build 与 Pages Deploy 仍以本提交对应 CI 结果为准。
+- 未完成的人工验收：制造网络中断后恢复、重新选择同一文件续传；50 MiB 边界 PDF/PNG/ZIP；长文件恢复备份进度；两个标签页选同一文件时的并发行为。

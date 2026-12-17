@@ -11,6 +11,7 @@ import {
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
+import type { StorageUploadProgress } from '../services/storageUpload'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
@@ -98,6 +99,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
   const [mediaUploading, setMediaUploading] = useState(false)
+  const [mediaUploadProgress, setMediaUploadProgress] = useState<{ fileName: string; progress: StorageUploadProgress } | null>(null)
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -673,6 +675,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     const targetDocumentId = activeDocument.id
     const targetEditor = sourceEditor
     setMediaUploading(true)
+    setMediaUploadProgress(null)
     try {
     const nodes: Array<Record<string, unknown>> = []
     const uploadedPaths: string[] = []
@@ -680,7 +683,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
     for (const file of files) {
       try {
-        const uploaded = await uploadEmbeddedMedia(client, userId, targetDocumentId, file, kind)
+        const uploaded = await uploadEmbeddedMedia(client, userId, targetDocumentId, file, kind, (progress) => setMediaUploadProgress({ fileName: file.name, progress }))
         uncommittedMediaPathsRef.current.add(uploaded.path)
         uploadedPaths.push(uploaded.path)
         if (kind === 'image') {
@@ -741,6 +744,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
     } finally {
       setMediaUploading(false)
+      setMediaUploadProgress(null)
     }
   }
 
@@ -1092,8 +1096,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span>
                     <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
                     <span className="statusbar-divider" aria-hidden="true"/>
-                    <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'} title={saving ? '正在保存到云端' : mediaUploading ? '正在上传媒体' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
-                      {saving ? '保存中' : mediaUploading ? '上传中' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
+                    <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
+                      title={saving ? '正在保存到云端' : mediaUploading ? (mediaUploadProgress?.fileName ?? '正在上传媒体') + (mediaUploadProgress?.progress.stage === 'retrying' ? ' · 网络波动，正在自动重试' : '') : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
+                      {saving ? '保存中' : mediaUploading ? (mediaUploadProgress?.progress.stage === 'retrying' ? '重试 ' : '上传 ') + (mediaUploadProgress?.progress.percent ?? 0) + '%' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
+                      {mediaUploading && mediaUploadProgress && <progress className="statusbar-upload-progress" max={100} value={mediaUploadProgress.progress.percent} aria-label="媒体上传进度"/>}
                     </span>
                   </div>
                   <div className="statusbar-actions" aria-label="笔记操作">

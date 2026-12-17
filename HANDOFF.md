@@ -382,3 +382,12 @@ Production Storage logs showed 3 failed `storage.object.upload` requests (HTTP 4
 ZIP is accepted as `application/zip` in the normal attachments panel and the editor's inserted-attachment picker; image insertion stays restricted to image types. Backup export/restore validation shares the attachment allow-list. Production migration `20261217083647_allow_zip_attachments` is applied; bucket is still private with the 50 MiB cap and existing RLS policies.
 
 Tests cover MIME normalization, extension/MIME conflicts, Unicode filenames, legacy key compatibility and ZIP allow-list. Real browser PDF/PNG/ZIP upload is still pending. Standard uploads are still used; Supabase recommends TUS for files above 6 MB / unstable networks, as a separate reliability enhancement.
+
+
+## Current handoff — Stage 31 TUS resumable upload
+
+`storageUpload.ts` centralizes all Storage writes: normal attachments, Tiptap embedded media, and backup restore staging. Files <= 6 MiB use the standard supabase-js upload; files > 6 MiB use pinned `tus-js-client@4.3.1` with 6 MiB chunks. The endpoint switches hosted `<project-ref>.supabase.co` to `<project-ref>.storage.supabase.co`; auth uses the current session access token + browser publishable key only. Retry schedule is 0/3/5/10/20 seconds for transient network, 408/409/423/429 and 5xx responses. Browser URL storage persists TUS URLs and a SHA-256 fingerprint scoped by bucket, user/note directory, filename, size and lastModified. A previous session is reused only when metadata bucket/content type/path-prefix/file size match; success clears the fingerprint; expired 404/410 entries are removed.
+
+Progress UI is wired into AttachmentsPanel, editor statusbar, and DataManagementDialog's restore staging. Supabase bucket settings and RLS remain unchanged. Verify the latest GitHub Actions run by exact commit SHA before calling this deployed.
+
+Manual browser acceptance still required: interrupt a >6 MiB upload and reselect the same file to resume; test 50 MiB PDF/PNG/ZIP; restore an archive with a large attachment; test duplicate file selection from two browser tabs. TUS server upload URLs are documented as valid up to 24 hours.

@@ -5,6 +5,7 @@ import {
   listKnowledgeAttachments, removeKnowledgeAttachment, uploadKnowledgeAttachment,
   type KnowledgeAttachment,
 } from '../services/attachments'
+import type { StorageUploadProgress } from '../services/storageUpload'
 
 type Props = { client: SupabaseClient; userId: string; documentId: string; isOnline: boolean; onNotify: (message: string, type: 'success' | 'error') => void }
 const ACCEPT = '.jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx,.zip,application/zip'
@@ -26,7 +27,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
   const [attachments, setAttachments] = useState<KnowledgeAttachment[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState('')
+  const [uploadProgress, setUploadProgress] = useState<{ fileName: string; progress: StorageUploadProgress } | null>(null)
   const [busyPath, setBusyPath] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()
@@ -54,15 +55,18 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
     let uploaded = 0
     const failures: string[] = []
     for (const [index, file] of files.entries()) {
-      setUploadProgress('正在上传 ' + (index + 1) + ' / ' + files.length)
-      try { await uploadKnowledgeAttachment(client, userId, documentId, file); uploaded += 1 }
+      setUploadProgress({ fileName: file.name + '（' + (index + 1) + '/' + files.length + '）', progress: { uploadedBytes: 0, totalBytes: file.size, percent: 0, stage: 'uploading' } })
+      try {
+        await uploadKnowledgeAttachment(client, userId, documentId, file, (progress) => setUploadProgress({ fileName: file.name + '（' + (index + 1) + '/' + files.length + '）', progress }))
+        uploaded += 1
+      }
       catch (uploadError) {
         failures.push(file.name + '：' + (uploadError instanceof Error ? uploadError.message : '上传失败'))
       }
     }
     await refresh()
     setUploading(false)
-    setUploadProgress('')
+    setUploadProgress(null)
     if (uploaded > 0) onNotify('已上传 ' + uploaded + ' 个附件。', 'success')
     if (failures.length > 0) onNotify(failures.join('；'), 'error')
   }
@@ -100,7 +104,14 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
     </div>
     <div id={contentId} className="attachments-content" hidden={!expanded}>
       <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX、ZIP；单个文件最多 50 MB。文件仅对当前账号开放。</p>
-      {uploadProgress && <div className="attachment-status" role="status" aria-live="polite">{uploadProgress}</div>}
+      {uploadProgress && <div className="attachment-upload-progress" role="status" aria-live="polite">
+        <div className="attachment-upload-progress-heading">
+          <span title={uploadProgress.fileName}>{uploadProgress.fileName}</span>
+          <b>{uploadProgress.progress.stage === 'retrying' ? '网络波动，自动重试' : uploadProgress.progress.stage === 'resuming' ? '恢复上传' : uploadProgress.progress.percent + '%'}</b>
+        </div>
+        <div className="attachment-upload-progress-track"><i style={{ width: uploadProgress.progress.percent + '%' }}/></div>
+        <small>{formatBytes(uploadProgress.progress.uploadedBytes)} / {formatBytes(uploadProgress.progress.totalBytes)}</small>
+      </div>}
       {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
         ? <div className="attachments-empty">这篇笔记还没有附件。</div>
         : <div className="attachments-list">
