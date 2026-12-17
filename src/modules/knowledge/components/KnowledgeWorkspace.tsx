@@ -240,8 +240,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     return () => { current = false }
   }, [activeDocument?.id, editorReloadKey, userId])
 
-  const persistDraft = useCallback((confirmRecovery = false): Promise<boolean> => {
-    if (savingPromiseRef.current) return savingPromiseRef.current
+  const persistDraft = useCallback((confirmRecovery = false, showSaveNotice = false): Promise<boolean> => {
+    if (savingPromiseRef.current) {
+      const inFlightSave = savingPromiseRef.current
+      if (!showSaveNotice) return inFlightSave
+      return inFlightSave.then((saved) => {
+        if (saved) setNotice(navigator.onLine ? '已保存到云端' : '当前离线：修改已保存在本机，联网后会尝试同步。')
+        return saved
+      })
+    }
     if (mediaUploading) return Promise.resolve(false)
     if (!activeDocument || !hasChanges) return Promise.resolve(true)
     if (recoveryPending && !confirmRecovery) return Promise.resolve(false)
@@ -272,7 +279,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         if (!navigator.onLine) {
           if (!localSaved) return false
           setRecoveryPending(false)
-          setNotice('当前离线：修改已保存在本机，联网后会尝试同步。')
+          if (showSaveNotice) setNotice('当前离线：修改已保存在本机，联网后会尝试同步。')
           return true
         }
 
@@ -322,7 +329,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           } catch (draftError) {
             setLocalDraftError('云端已保存，但本机草稿未能清理：' + getErrorMessage(draftError))
           }
-          setNotice('已自动保存到云端')
+          if (showSaveNotice) setNotice('已保存到云端')
           return true
         } catch (saveError) {
           setError('云端保存失败；本机草稿已保留。' + getErrorMessage(saveError))
@@ -436,7 +443,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        void persistDraft(true)
+        void persistDraft(true, true)
       }
     }
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -879,7 +886,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   {localDraftAvailable && !showLocalDraftToast && <button className="restore-draft-inline" type="button" onClick={restoreLocalDraft}>恢复本机草稿</button>}
                   {conflict
                     ? <button className="save-note-button conflict-load-button" type="button" onClick={() => void loadCloudVersion()}><Cloud size={15}/>载入云端版本</button>
-                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving || mediaUploading}>{mediaUploading ? '上传中…' : saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
+                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading}>{mediaUploading ? '上传中…' : saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
                 </div>
               </div>
             </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
