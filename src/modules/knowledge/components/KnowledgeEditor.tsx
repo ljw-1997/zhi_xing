@@ -236,8 +236,10 @@ export function KnowledgeEditor({ client, userId, documentId, content, onChange,
       },
     },
     onUpdate: ({ editor: currentEditor }) => {
-      const nextContent = currentEditor.getJSON() as TiptapDocument
-      queueMicrotask(() => onChangeRef.current(nextContent))
+      // Publish synchronously so an unmounted editor cannot deliver a stale
+      // queued update after the user has switched to another document.
+      if (currentEditor.isDestroyed) return
+      onChangeRef.current(currentEditor.getJSON() as TiptapDocument)
     },
   }, [])
 
