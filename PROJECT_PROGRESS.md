@@ -22,13 +22,23 @@
 - [x] 建立登录页、工作台占位和环境配置提示。
 - [x] 应用基础迁移：profiles 表启用 RLS；创建 private knowledge-attachments 桶；对象策略按用户 UUID 目录隔离。
 - [x] 核验 migration 记录、profiles 的 RLS；Supabase Issues 检查无 findings。
-- [ ] GitHub Settings → Pages 将发布源设为 GitHub Actions。
-- [ ] GitHub Actions Variables 设置 VITE_SUPABASE_URL 与 VITE_SUPABASE_PUBLISHABLE_KEY。
-- [ ] Supabase Auth 创建唯一拥有者账号并关闭公开注册。
-- [ ] Actions 构建成功并完成线上登录验收。
-- [ ] 在可联网开发环境生成 package-lock.json 并提交，之后 CI 改为 npm ci。
+- [x] GitHub Pages 发布源配置为 GitHub Actions。
+- [x] 配置 VITE_SUPABASE_URL 与 VITE_SUPABASE_PUBLISHABLE_KEY；Run #6 构建日志确认变量注入成功。
+- [x] 创建个人 Supabase Auth 用户并关闭公开注册（由项目所有者完成）。
+- [x] 修复 TypeScript TS6133：移除 App.tsx 未使用的 Layers3 import。
+- [x] GitHub Actions Run #6（49944164160）：TypeScript、Vite build、Pages artifact upload、Deploy 均成功。
+- [x] GitHub Actions Run #7（49944168643）：Supabase 配置校验、TypeScript、Vite build、Pages artifact upload 均成功；部署任务已进入等待队列/执行调度。
+- [ ] 在真实浏览器中完成个人账号登录验收。
+- [ ] 生成并提交 package-lock.json，之后将 CI 安装命令从 npm install 改为 npm ci。
 
-说明：当前执行环境无法连接 npm registry，因此没有声称本地 npm build 已通过。必须检查仓库 Actions 工作流结果才算完成部署验收。
+### CI 故障记录
+
+- 原失败原因：src/App.tsx 导入但未使用 Layers3，严格 TypeScript 检查报 TS6133。
+- 修复：删除未使用 import。
+- 次要诊断：早期 Run #5 日志中的 Supabase 环境变量为空；项目所有者随后已配置。Run #6 日志确认 URL 和 Publishable Key 已注入。最新 deploy.yml 兼容 repository Variables 或 Secrets，并在构建前验证变量存在及 key 类型。
+- 当前 CI 依赖 npm install，直到锁文件提交后才切换 npm ci。
+
+说明：本地执行环境无法访问 npm registry，因此没有声称在此环境完成 npm 本地构建。GitHub Actions 已成功完成生产构建及一次 Pages 正式部署。
 
 ## 第二阶段：知识库
 
