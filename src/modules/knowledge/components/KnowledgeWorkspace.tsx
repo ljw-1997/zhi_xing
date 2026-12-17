@@ -570,13 +570,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       <div className="folder-section">
         <div className="folder-section-heading"><span>文件夹</span><button onClick={() => setShowFolderDialog(true)} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
         {folders.length === 0 ? <p className="folder-empty">还没有文件夹</p> :
-          folders.map((folder) => <div className="folder-row" key={folder.id}>
+          <div className="folder-list">{folders.map((folder) => <div className="folder-row" key={folder.id}>
             <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null) }}>
               <Folder size={16}/><span>{folder.name}</span>
               <small>{documents.filter((item) => item.folder_id === folder.id && !item.is_archived).length}</small>
             </button>
             <button className="folder-delete" onClick={() => void deleteFolder(folder)} aria-label={'删除文件夹 ' + folder.name} title="删除文件夹"><Trash2 size={13}/></button>
-          </div>)}
+          </div>)}</div>}
       </div>
       <div className="sidebar-bottom">
         <div className={isOnline ? 'cloud-state' : 'cloud-state offline'}>{isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}<span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span></div>
