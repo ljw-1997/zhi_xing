@@ -384,3 +384,5 @@
 - [x] Supabase migration history 已与仓库文件名对齐：20261217074725、20261217074828；profiles grants、public default ACL、trigger functions 均已复核。
 - [x] GitHub Actions Run #178（ID 50004453109；commit 67163b1）：npm audit、npm test、Supabase 前端配置校验、TypeScript、Vite build、Pages artifact、GitHub Pages Deploy 全部成功。
 - [ ] 浏览器 E2E 与真实设备人工验收仍未执行，CI 通过不能替代此项。
+
+- [x] 生产权限第三道加固：应用 migration `20261217075405_revoke_global_public_function_execute`，撤销 postgres 新建函数默认继承的全局 PUBLIC EXECUTE；事务内创建临时函数/表/序列验证 anon 与 authenticated 默认都无执行/读取/使用权限，随后回滚测试对象。

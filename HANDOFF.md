@@ -361,3 +361,6 @@ The status and formatting rows now sit directly against each other without an ex
 
 
 最终审查提交：`67163b12a332f4c63c33afee4d193bc9d68f0f28`；GitHub Actions Run #178（50004453109）Build 与 Deploy 全部成功，包含 npm audit 与 Node 单元测试。真实浏览器 E2E 仍待执行。
+
+
+Supabase 新建函数安全边界：global default privileges 已执行 `ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`。不要只做 `IN SCHEMA public` revoke，因为 schema-specific default privileges 不能覆盖全局 PUBLIC grant。生产版本号为 20261217075405；事务内临时函数探测验证 anon/authenticated 的 EXECUTE 均为 false。

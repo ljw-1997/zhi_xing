@@ -11,7 +11,7 @@
 
 审计确认了两个需要优先处理的数据完整性问题：保存请求进行期间继续输入，原代码可能在请求成功后把较旧快照写回 React 草稿；保存后紧接着执行收藏/归档/移动，可能仍用旧 version 请求更新。这两处已改正。备份导入另有 manifest 在读取前未限制解压大小的问题，也已增加 inflate 前大小检查与文件校验边界。
 
-生产数据库的 RLS 行级策略总体正确，但 profiles 曾继承过宽的默认权限，且 public schema 对未来表/函数/序列的 default privileges 过宽。本轮加入两条权限加固 migration，并在应用后复核生产权限和 default ACL。
+生产数据库的 RLS 行级策略总体正确，但 profiles 曾继承过宽的默认权限，且 public schema 对未来表/函数/序列的 default privileges 过宽。本轮加入三条权限加固 migration，并在应用后复核生产权限和 default ACL。
 
 结论：**适合继续作为个人知识库稳定迭代；尚不能称为经过全面端到端验证的高保证数据系统。** 最大残余风险是缺少真实浏览器自动化/人工验收，以及备份恢复跨 PostgreSQL 与 Storage 的非原子边界。
 
@@ -131,3 +131,15 @@
 - 最终审查 HEAD：`67163b12a332f4c63c33afee4d193bc9d68f0f28`。
 - GitHub Actions Run #178（ID `50004453109`）已完成 success：dependency audit、5 个 Node 单元测试、Supabase 前端配置校验、TypeScript、Vite build、Pages artifact 与 Deploy 全部通过。
 - 本次自动化验证不包括登录后真实浏览器 E2E、跨设备压力测试和恢复故障注入。
+
+
+## 最终 global function ACL 复核
+
+Supabase / PostgreSQL 对 function 的 PUBLIC EXECUTE 是全局默认权限，单纯指定 `IN SCHEMA public` 的 default privilege revoke 不能覆盖它。已追加生产 migration `20261217075405_revoke_global_public_function_execute.sql`：
+
+```sql
+alter default privileges for role postgres
+  revoke execute on functions from public;
+```
+
+已在事务中临时创建 public function、table（含 bigserial）并检查新对象默认权限：anon/authenticated 对新函数 EXECUTE 均为 false；对新表 SELECT 均为 false；对新序列 USAGE 均为 false；事务最后 rollback。结合最终 default ACL 查询，public 新对象默认权限现为 opt-in。Storage schema 默认 ACL 保留 Supabase 平台自己的配置，未修改。

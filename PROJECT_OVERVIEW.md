@@ -197,3 +197,8 @@ On desktop, the sticky note list panel is sized to fit the visible region below 
 
 
 最新工程审查代码基线：`67163b12a332f4c63c33afee4d193bc9d68f0f28`。GitHub Actions Run #178（50004453109）已通过 npm audit、Node tests、TypeScript、Vite build 和 Pages Deploy。
+
+
+## Supabase 新对象权限最终规则
+
+public schema 新建对象默认不给 anon、authenticated、service_role 权限；对函数还必须在 postgres 全局 default privileges 撤销 PUBLIC 的 EXECUTE，单独的 `IN SCHEMA public` revoke 不足以覆盖全局 PUBLIC 默认权限。当前生产迁移链：20261217074725（profiles 与 public 表/函数/序列 schema 默认权限）、20261217074828（序列默认 ACL）、20261217075405（全局函数 PUBLIC EXECUTE）。新对象需显式 GRANT，并在需要时编写 RLS。
