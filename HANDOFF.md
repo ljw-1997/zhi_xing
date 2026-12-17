@@ -222,10 +222,21 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## Stage 16：笔记隔离与底部操作栏
 
-- KnowledgeEditor 的 onUpdate 直接同步发出编辑结果，不用 queueMicrotask 延迟回调；Workspace 在 onChange 中验证 draftRef.current.documentId === activeDocument.id，跨文档迟到回调不能写入当前草稿。
+- KnowledgeEditor 的 onUpdate 直接同步发出编辑结果，不用 queueMicrotask 延迟回调；Workspace 将 title/contentJson/tags 放在 EditableDocumentDraft { documentId, ... } 中，渲染时只接受与 activeDocument.id 匹配的草稿。所有字段更新经 updateActiveDraft，并在 state updater 内检查 selectedDocumentIdRef。onChange 还需校验来源文档 ID。
 - 切换笔记必须保留 KnowledgeEditor 的 documentId React key 生命周期边界；不要移除 key，也不要在旧编辑器回调里直接调用共享 setContentJson 而不检查文档 ID。
 - 本机草稿恢复除了更新 Workspace 的 contentJson，还必须更新活动 editor（当前实现使用 activeEditor.commands.setContent(..., { emitUpdate:false })），否则 UI 可能仍呈现旧的云端正文。
 - 保存栏放在 .note-editor 的正文和 AttachmentsPanel 之后，使用 .editor-footer-bottom sticky bottom 样式；禁止再放回标题上方。操作栏需提供足够背景/边框/阴影以便与长正文区分，但不可遮挡输入内容。
-- 桌面 .notes-panel 使用 sticky，内部 .notes-list 独立滚动且面板高度 clamp 视口；<=760px 解除 sticky/固定高度，维持自然页面滚动，不能给手机列表再套纵向滚动容器。
+- 桌面整个 .notes-panel（包括 .panel-heading 和 .notes-list）使用 position:sticky; top:16px; height:clamp(240px, calc(100dvh - 32px), 900px)，标题固定且仅列表区内部滚动；<=760px 解除 sticky/固定高度，维持自然页面滚动，不能给手机列表再套纵向滚动容器。
 - Supabase 只读核查当前 14 篇文档：12 篇为空白初始正文，2 篇各自有不同的非空正文；并未发现正文完全相同的已填写记录。用户报告的视觉串文应优先复查前端切换、编辑器生命周期和本机草稿状态；不要擅自批量改写/删除任何笔记。
 - 必做浏览器验收：打开 A 编辑、快速切 B/C、编辑后等待保存、重新打开 A/B 核验；恢复本机草稿；桌面 761px 以上不同视口高度 sticky 列表；手机 760px 以下自然滚动；操作栏 sticky 期间不遮挡正文/附件。CI 不代替真实浏览器验收。
+
+
+## Stage 17：编辑状态隔离与工具栏归属
+
+- 编辑数据只能放在按文档 ID 隔离的 EditableDocumentDraft 中。activeDraft 必须先比较 documentDraft.documentId === activeDocument.id；不匹配时在同一渲染阶段回退到当前文档云端字段，不能等待 effect 再重置。
+- updateActiveDraft 是标题、正文和标签的唯一写入口；在 functional setState 执行期间再次比较 selectedDocumentIdRef 与目标 ID，阻止旧回调晚到时写入另一个文档。
+- 选择文档统一走 selectDocumentState。相同 ID 的 refresh 不得重置 draftRef.hasChanges/version；不同 ID 切换才更新 echo guard。异步筛选选择和手动点击必须通过 selectionRequestRef 丢弃过期请求。
+- KnowledgeToolbar 必须在 KnowledgeEditor 内部，与同一 editor 的 EditorContent 同挂载、同卸载，并处在文档 key 生命周期中。不要再在 Workspace 外部依赖 editorBinding 条件渲染 toolbar。媒体回调传入发起上传的 editor 实例，插入前检查它仍有效且文档 ID 未变。
+- 对同一 ID 重新加载远端数据（Realtime / loadCloudVersion / backup restore）前要清空 documentDraft，再增加 editorReloadKey，以免新 Editor 初始化时拿到旧的同 ID 本地草稿。
+- 桌面完整笔记列表面板（标题+卡片）sticky，面板高度贴合视口，列表内容单独滚动；移动端 <=760px 解除 sticky 与固定高度，保持自然页面滚动。
+- 必测：为 A/B/C 三笔记分别写入不同标记文本，快速连续切换并等待自动保存，再重新打开逐一核对；检查 toolbar 不闪断、不绑定旧 editor、各格式按钮状态随选区变化；同时测 realtime echo、离线草稿恢复、远端载入和备份恢复。
