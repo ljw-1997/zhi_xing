@@ -34,6 +34,13 @@ export type KnowledgeAttachment = {
   downloadUrl: string
 }
 
+export type EmbeddedMediaUpload = {
+  path: string
+  name: string
+  size: number
+  contentType: string
+}
+
 type StorageEntry = { name: string; id: string | null; created_at?: string | null; metadata?: unknown }
 type StoredFile = { path: string; name: string; createdAt: string | null; metadata: Record<string, unknown> }
 
@@ -77,6 +84,101 @@ async function listStoredFiles(client: SupabaseClient, userId: string, documentI
     if (entries.length < PAGE_SIZE) break
   }
   return files
+}
+
+async function listAllStoredFiles(client: SupabaseClient, userId: string, documentId: string): Promise<StoredFile[]> {
+  const prefix = getDocumentPrefix(userId, documentId)
+  const storage = client.storage.from(BUCKET)
+  const files: StoredFile[] = []
+  const visited = new Set<string>()
+
+  async function walk(directory: string): Promise<void> {
+    if (visited.has(directory)) return
+    visited.add(directory)
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await storage.list(directory, { limit: PAGE_SIZE, offset, sortBy: { column: 'name', order: 'asc' } })
+      if (error) throw error
+      const entries = (data ?? []) as StorageEntry[]
+      for (const entry of entries) {
+        const path = directory + '/' + entry.name
+        if (entry.id == null && entry.metadata == null) {
+          await walk(path)
+        } else {
+          files.push({
+            path,
+            name: entry.name,
+            createdAt: entry.created_at ?? null,
+            metadata: (entry.metadata ?? {}) as Record<string, unknown>,
+          })
+        }
+      }
+      if (entries.length < PAGE_SIZE) break
+    }
+  }
+
+  await walk(prefix)
+  return files
+}
+
+function validateEmbeddedMediaPath(userId: string, documentId: string, path: string): void {
+  const prefix = getDocumentPrefix(userId, documentId) + '/embedded-media/'
+  const filename = path.startsWith(prefix) ? path.slice(prefix.length) : ''
+  if (!filename || filename.includes('/') || filename === '.' || filename === '..' || /[\\\\\u0000-\u001f\u007f]/.test(filename)) {
+    throw new Error('媒体路径与当前笔记不匹配，已拒绝访问。')
+  }
+}
+
+export async function uploadEmbeddedMedia(
+  client: SupabaseClient,
+  userId: string,
+  documentId: string,
+  file: File,
+  kind: 'image' | 'attachment',
+): Promise<EmbeddedMediaUpload> {
+  const prefix = getDocumentPrefix(userId, documentId)
+  if (file.size <= 0) throw new Error('不能插入空文件。')
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个图片或附件不能超过 20 MB。')
+  const contentType = resolveContentType(file)
+  if (kind === 'image' && !contentType.startsWith('image/')) {
+    throw new Error('请选择 JPG、PNG、WebP、GIF 或 AVIF 图片。')
+  }
+  const safeName = sanitizeFileName(file.name)
+  const path = prefix + '/embedded-media/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeName
+  const { error } = await client.storage.from(BUCKET).upload(path, file, {
+    cacheControl: '3600', contentType, upsert: false,
+  })
+  if (error) throw error
+  return { path, name: safeName, size: file.size, contentType }
+}
+
+export async function createEmbeddedMediaSignedUrl(
+  client: SupabaseClient,
+  userId: string,
+  documentId: string,
+  path: string,
+  downloadName?: string,
+): Promise<string> {
+  validateEmbeddedMediaPath(userId, documentId, path)
+  const options = downloadName ? { download: sanitizeFileName(downloadName) } : undefined
+  const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS, options)
+  if (error) throw error
+  if (!data?.signedUrl) throw new Error('无法生成媒体访问链接。')
+  return data.signedUrl
+}
+
+export async function removeEmbeddedMediaObjects(
+  client: SupabaseClient,
+  userId: string,
+  documentId: string,
+  paths: string[],
+): Promise<void> {
+  const uniquePaths = [...new Set(paths)]
+  for (const path of uniquePaths) validateEmbeddedMediaPath(userId, documentId, path)
+  const storage = client.storage.from(BUCKET)
+  for (let offset = 0; offset < uniquePaths.length; offset += 100) {
+    const { error } = await storage.remove(uniquePaths.slice(offset, offset + 100))
+    if (error) throw error
+  }
 }
 
 export async function listKnowledgeAttachments(client: SupabaseClient, userId: string, documentId: string): Promise<KnowledgeAttachment[]> {
@@ -141,7 +243,7 @@ export async function removeKnowledgeAttachment(client: SupabaseClient, userId: 
 }
 
 export async function removeKnowledgeAttachments(client: SupabaseClient, userId: string, documentId: string): Promise<void> {
-  const files = await listStoredFiles(client, userId, documentId)
+  const files = await listAllStoredFiles(client, userId, documentId)
   const storage = client.storage.from(BUCKET)
   for (let offset = 0; offset < files.length; offset += 100) {
     const { error } = await storage.remove(files.slice(offset, offset + 100).map((file) => file.path))
