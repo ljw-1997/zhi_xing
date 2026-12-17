@@ -172,7 +172,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## Stage 13：正文格式、图片和附件（当前实现）
 
-- 斜体：KnowledgeEditor.tsx 使用独立 ItalicMark；StarterKit 配置 italic:false，避免内置 mark 与自定义 mark 冲突。工具栏执行 toggleMark('italic')；解析 <em> / <i>，输出 <em>，CSS 要保持 .tiptap-content em{font-style:italic}。不要恢复内置/自定义重复注册。
+- 斜体：KnowledgeEditor.tsx 使用 StarterKit 内置 italic 扩展（不要配置为 false，也不要另建同名 ItalicMark）；工具栏使用 `toggleItalic()`，按钮状态使用 `isActive('italic')`。CSS 保持 `.tiptap-content em{font-style:italic}`。
 - 颜色：textColor Mark 保存 data-text-color / color 属性；highlight Mark 保存高亮 color 属性。颜色面板通过 ColorMenu 修改 mark；颜色值必须通过 normalizeHexColor() 校验，新增颜色需保持 HEX 白名单。
 - 正文媒体节点只有两个：embeddedImage、embeddedAttachment，定义在 EmbeddedMedia.tsx。图片节点由 Tiptap Core 原生 ResizableNodeView 实现拖拽缩放；附件节点使用 ReactNodeViewRenderer。禁止手动 createEditor/另建 toolbar。
 - 媒体 Storage 路径：<user_uuid>/<document_uuid>/embedded-media/<unique_filename>。content_json 只保存路径、名称、MIME、文件大小、alt 与 width/height 像素尺寸；不可保存 signed URL 或 data URL。读取时 createEmbeddedMediaSignedUrl() 按当前 user/document 校验路径并签发 1 小时 URL，NodeView 定期刷新。
@@ -195,3 +195,11 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - Toast 成功提示优先简短表达动作结果，不追加当前视图保持不变等实现细节；新建笔记提示只显示创建结果。冲突和本机草稿恢复等需要用户采取后续操作的消息，可保留必要操作说明。
 - Stage 11 代码提交 `f3b6003869b26d27931de2c1477f777a43496338`；GitHub Actions Run #89（49965651338）Build 与 Deploy 成功。文档提交 `1e2904ec797273ed42cc4c7c250e6945870c511f`；Run #90（49965693816）Build 与 Deploy 成功。
 - 实际浏览器状态仍须由用户设备验证：硬刷新后编辑正文 JSONB、标题和标签，确认自动保存状态回到「已同步至云端」；另需验收 toolbar/contenteditable 单实例、PC/手机吸顶、附件上传预览、离线草稿恢复与多端冲突。CI 成功不能替代浏览器端端到端验收。
+
+
+## Stage 14：斜体与保存成功提示
+
+- 斜体必须保留 StarterKit 内置 italic 扩展；工具栏调用 `editor.chain().focus().toggleItalic().run()`，按钮状态通过 `isActive('italic')` 读取。不要重复注册自定义 `ItalicMark`，也不要把 StarterKit 的 italic 关闭。
+- `persistDraft(confirmRecovery, showSaveNotice)` 的第二个参数只在明确的手动保存入口传 `true)：编辑器底部「立即保存」与 Ctrl/⌘ + S。约 900ms 自动保存、切换笔记前保存、新建/文件夹/归档等流程调用默认保持静默。
+- 仅手动保存成功时显示「已保存到云端」或离线时的本机保存提示。自动保存成功不弹 Toast；自动保存失败、冲突和本机草稿失败仍通过错误 Toast 提示。手动保存若加入已有自动保存 Promise，应在 Promise 成功后补发一次手动成功提示。
+- 必须在真实浏览器确认：斜体点击/选区状态/重载持久化；自动保存无成功 Toast；手动按钮与 Ctrl/⌘ + S 各显示一次成功 Toast。CI 不代替浏览器验收。
