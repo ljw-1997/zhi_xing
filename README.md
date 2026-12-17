@@ -38,7 +38,7 @@
 2. 复制 .env.example 为 .env.local，填写 Supabase URL 和 Publishable Key。
 3. 执行 npm run dev。
 
-质量检查：npm run typecheck；生产构建：npm run build。首次 npm install 生成的 package-lock.json 应提交；之后 CI 改用 npm ci。
+质量检查：npm run typecheck；生产构建：npm run build。仓库已提交 package-lock.json 锁定依赖版本；本地与 GitHub Actions 使用 npm ci 安装锁定依赖。
 
 ## 首次配置
 

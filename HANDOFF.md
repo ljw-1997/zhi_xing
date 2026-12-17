@@ -17,7 +17,7 @@
 3. 设置 VITE_SUPABASE_URL 和 VITE_SUPABASE_PUBLISHABLE_KEY。
 4. npm run dev
 
-检查：npm run typecheck；构建：npm run build；预览：npm run preview。首次安装后应提交 package-lock.json；之后 CI 使用 npm ci。
+检查：npm run typecheck；构建：npm run build；预览：npm run preview。仓库已提交 package-lock.json（lockfileVersion 3）；本地与 GitHub Actions 使用 npm ci。
 
 ## 目录约定
 

@@ -28,7 +28,7 @@
 - [x] GitHub Actions Run #6（49944164160）：TypeScript、Vite build、Pages artifact upload、Deploy 均成功。
 - [x] GitHub Actions Run #7（49944168643）：Supabase 配置校验、TypeScript、Vite build、artifact 上传和 Pages Deploy 全部成功。
 - [ ] 在真实浏览器中完成个人账号登录验收、标签/归档及 IndexedDB 离线恢复验收。
-- [ ] 生成并提交 package-lock.json，之后将 CI 安装命令从 npm install 改为 npm ci。
+- [x] 生成并提交 package-lock.json（lockfileVersion 3）；GitHub Actions 安装切换为 npm ci。
 
 ### CI 故障记录
 
