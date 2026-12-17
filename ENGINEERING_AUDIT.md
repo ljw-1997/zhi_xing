@@ -11,7 +11,7 @@
 
 审计确认了两个需要优先处理的数据完整性问题：保存请求进行期间继续输入，原代码可能在请求成功后把较旧快照写回 React 草稿；保存后紧接着执行收藏/归档/移动，可能仍用旧 version 请求更新。这两处已改正。备份导入另有 manifest 在读取前未限制解压大小的问题，也已增加 inflate 前大小检查与文件校验边界。
 
-生产数据库的 RLS 行级策略总体正确，但 profiles 曾继承过宽的默认权限，且 public schema 对未来表/函数/序列的 default privileges 过宽。本轮加入权限加固 migration；应用前须以 migration history 和权限复查确认生产状态。
+生产数据库的 RLS 行级策略总体正确，但 profiles 曾继承过宽的默认权限，且 public schema 对未来表/函数/序列的 default privileges 过宽。本轮加入两条权限加固 migration，并在应用后复核生产权限和 default ACL。
 
 结论：**适合继续作为个人知识库稳定迭代；尚不能称为经过全面端到端验证的高保证数据系统。** 最大残余风险是缺少真实浏览器自动化/人工验收，以及备份恢复跨 PostgreSQL 与 Storage 的非原子边界。
 
@@ -45,7 +45,7 @@
 发现的权限卫生问题：
 - profiles 的 RLS 没有 anon policy，因此没有证据表明 anon 可以读取 profile 行；但 anon 表级权限曾为全权限，authenticated 也具有不需要的 DELETE 权限。
 - postgres role 在 public schema 创建的新表、函数和序列默认 ACL 会自动授予 anon、authenticated、service_role。RLS 不能替代函数 EXECUTE 权限治理。
-- 加固 migration 只改变 public 默认 ACL 与 profiles / trigger helper grants，不修改 storage schema 默认权限，不触碰用户数据。
+- 加固 migrations 只改变 public 默认 ACL 与 profiles / trigger helper grants，不修改 storage schema 默认权限，不触碰用户数据；已复核 public 的 table/function/sequence 默认授权仅保留 postgres 所有者权限。
 
 ## 架构评估
 
@@ -110,3 +110,10 @@
 - 数据库变更追加 migration，不编辑已应用 migration。
 - 不删除 unused index 或清理 Storage 暂存对象，除非确认数据引用及备份。
 - 不把 CI 成功描述为浏览器 E2E 成功。
+
+
+## 生产权限加固复核补充
+
+- migration `20261217074725_harden_public_api_defaults` 已应用；profiles 的 anon CRUD 全部为 false，authenticated 仅 select/insert/update，DELETE 为 false。
+- trigger-only 的 touch_knowledge_folder / touch_knowledge_document 已撤销 PUBLIC、anon、authenticated、service_role 的直接 EXECUTE；restore 和 usage RPC 保持 authenticated only、SECURITY INVOKER。
+- 第一次查询发现 sequence default ACL 仍有 UPDATE，因此追加 `20261217131500_revoke_public_sequence_update_defaults.sql` 清理剩余权限；待本次追加 migration 完成后再次查询确认。

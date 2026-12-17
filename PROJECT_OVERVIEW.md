@@ -188,3 +188,6 @@ On desktop, the sticky note list panel is sized to fit the visible region below 
 - Supabase Data API 新对象采用 opt-in 权限：公开 schema 新表、函数、序列创建后都要显式 GRANT；RLS 继续作为行级数据边界。权限加固只作用于 public 默认权限，不更改 Supabase Storage 系统 schema 默认权限。
 - 工程 CI 包含 Node 单元测试、npm audit --audit-level=high、严格 TypeScript 和 Vite 生产构建。Dependabot 每周检查 npm 依赖和 GitHub Actions。
 - 见 ENGINEERING_AUDIT.md 获取审计发现、残余风险和验收清单。
+
+
+序列默认权限必须通过 `REVOKE ALL ON SEQUENCES` 撤销，不应仅撤销 USAGE / SELECT，否则 PostgreSQL 默认 ACL 可能残留 UPDATE。

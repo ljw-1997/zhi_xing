@@ -372,3 +372,6 @@
 - [ ] 真实浏览器人工验收保存过程中继续输入、连续切换、离线恢复、媒体恢复、窄屏双吸附及覆盖恢复失败场景。
 
 本轮工程审计未变更任何个人笔记数据或 Storage 对象。审计报告见 ENGINEERING_AUDIT.md。CI 成功仅证明静态类型、单元测试、依赖审计、生产构建与部署流程通过，不等同于浏览器端到端验收。
+
+
+- [x] 补充 sequence default ACL 二次核对：追加 migration `20261217131500_revoke_public_sequence_update_defaults.sql`，撤销初次权限加固后仍残留的 sequence UPDATE 默认权限；部署后再次核查默认 ACL。

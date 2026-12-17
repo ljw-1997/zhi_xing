@@ -349,3 +349,6 @@ The status and formatting rows now sit directly against each other without an ex
 本轮工程审计识别并修复两个客户端数据完整性风险（保存期间新输入被旧快照覆盖、保存后元数据操作可能拿旧 version）和 ZIP manifest 预解压大小校验缺口；新增备份验证单元测试、CI 依赖安全审计和 Dependabot。Supabase 权限加固 migration 为 20261217130000_harden_public_api_defaults.sql，生产变更必须以 migration 已应用及权限核查为准。详细风险评级、验证证据和未完成事项见 ENGINEERING_AUDIT.md。
 
 保持真实边界：GitHub Actions 通过不代表真实桌面/手机浏览器 E2E 完成；恢复流程涉及 PostgreSQL 与 Storage 两个独立服务，不具备跨服务原子事务。不要在没有备份/恢复演练的前提下对恢复 saga 做大规模重构。
+
+
+权限加固补充 migration：`20261217131500_revoke_public_sequence_update_defaults.sql`。初次 migration 之后复核发现序列默认 ACL 仍保留 UPDATE，因此追加撤销全部序列权限；新建序列若需 API 权限必须显式 GRANT。
