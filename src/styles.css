@@ -1106,3 +1106,77 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   .tool-color-palette{top:calc(100% + 6px);grid-template-columns:repeat(4,26px);min-width:118px;gap:5px}
   .tool-color-swatch{width:24px;height:24px}
 }
+
+/* Stage 15: compact responsive quote blocks and independent desktop note-list scrolling. */
+.tiptap-content blockquote{
+  margin:.85em 0;
+  padding:.55em 1em;
+  border-left:3px solid #9fb79d;
+  border-radius:0 9px 9px 0;
+  background:#f5f8f3;
+  color:#687b6c;
+  font-size:.94em;
+  line-height:1.72;
+}
+.tiptap-content blockquote> :first-child{margin-top:0}
+.tiptap-content blockquote>p{
+  margin:0 0 .55em;
+  font-size:inherit;
+  line-height:inherit;
+}
+.tiptap-content blockquote> :last-child{margin-bottom:0}
+.tiptap-content blockquote ul,
+.tiptap-content blockquote ol{margin:.4em 0 .55em;line-height:inherit}
+.tiptap-content blockquote li{margin:.15em 0}
+
+@media(min-width:761px){
+  .notes-panel{
+    align-self:start;
+    height:min(720px,max(360px,calc(100dvh - 250px)));
+    min-height:360px;
+    overflow:hidden;
+  }
+  .notes-panel>.panel-heading{flex:0 0 54px}
+  .notes-panel>.notes-list{
+    flex:1 1 auto;
+    min-height:0;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-gutter:stable;
+    scrollbar-width:thin;
+    scrollbar-color:#d5e0d4 transparent;
+  }
+  .notes-panel>.notes-empty,
+  .notes-panel>.panel-placeholder{
+    flex:1 1 auto;
+    min-height:280px;
+  }
+  .notes-panel>.notes-list>.note-item{flex:none}
+}
+@media(max-width:760px){
+  .notes-panel{
+    align-self:stretch;
+    height:auto;
+    min-height:0;
+    max-height:none;
+    overflow:visible;
+  }
+  .notes-panel>.panel-heading{flex:0 0 54px}
+  .notes-panel>.notes-list{
+    display:grid;
+    flex:none;
+    min-height:0;
+    max-height:none;
+    overflow:visible;
+    overscroll-behavior:auto;
+    scrollbar-width:none;
+  }
+  .tiptap-content blockquote{
+    margin:.78em 0;
+    padding:.5em .85em;
+    font-size:.94em;
+    line-height:1.7;
+  }
+}
+
