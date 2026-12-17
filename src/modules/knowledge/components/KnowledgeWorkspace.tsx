@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
@@ -11,7 +11,7 @@ import {
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
-import { KnowledgeEditor, KnowledgeToolbar } from './KnowledgeEditor'
+import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
@@ -21,6 +21,13 @@ import {
 } from '../types'
 
 type FilterMode = 'all' | 'favorites' | 'archived' | 'folder' | 'tag'
+
+type EditableDocumentDraft = {
+  documentId: string
+  title: string
+  contentJson: TiptapDocument
+  tags: string[]
+}
 
 function formatDate(value: string) {
   const date = new Date(value)
@@ -66,14 +73,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const userId = session.user.id
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
-  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
+  const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
+  const selectedDocumentIdRef = useRef<string | null>(null)
+  const documentsRef = useRef<KnowledgeDocument[]>([])
+  const selectionRequestRef = useRef(0)
+  const [documentDraft, setDocumentDraft] = useState<EditableDocumentDraft | null>(null)
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [title, setTitle] = useState('')
-  const [contentJson, setContentJson] = useState<TiptapDocument>(plainTextToDocument(''))
-  const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -137,10 +145,68 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     return () => window.clearTimeout(timer)
   }, [localDraftAvailable])
 
+  documentsRef.current = documents
+  selectedDocumentIdRef.current = selectedDocumentId
+
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
   )
+
+  const activeDraft = activeDocument && documentDraft?.documentId === activeDocument.id
+    ? documentDraft
+    : null
+  const title = activeDraft?.title ?? activeDocument?.title ?? ''
+  const contentJson = activeDraft?.contentJson ?? activeDocument?.content_json ?? plainTextToDocument('')
+  const tags = activeDraft?.tags ?? activeDocument?.tags ?? []
+
+  const selectDocumentState = useCallback((documentId: string | null) => {
+    selectedDocumentIdRef.current = documentId
+    const nextDocument = documentId ? documentsRef.current.find((item) => item.id === documentId) : null
+    draftRef.current = {
+      documentId,
+      hasChanges: false,
+      version: nextDocument?.version ?? 0,
+    }
+    setSelectedDocumentIdState(documentId)
+  }, [])
+
+  const updateActiveDraft = useCallback((
+    update: (draft: EditableDocumentDraft) => EditableDocumentDraft,
+  ) => {
+    if (!activeDocument) return
+    const targetDocumentId = activeDocument.id
+    setDocumentDraft((current) => {
+      // A delayed event from a previous note must never recreate or overwrite
+      // the draft currently being edited.
+      if (selectedDocumentIdRef.current !== targetDocumentId) return current
+      const base: EditableDocumentDraft = current?.documentId === targetDocumentId
+        ? current
+        : {
+            documentId: targetDocumentId,
+            title: activeDocument.title,
+            contentJson: activeDocument.content_json,
+            tags: [...(activeDocument.tags ?? [])],
+          }
+      return update(base)
+    })
+  }, [activeDocument])
+
+  const setTitle = useCallback((value: string) => {
+    updateActiveDraft((draft) => ({ ...draft, title: value }))
+  }, [updateActiveDraft])
+
+  const setContentJson = useCallback((value: TiptapDocument) => {
+    updateActiveDraft((draft) => ({ ...draft, contentJson: value }))
+  }, [updateActiveDraft])
+
+  const setTags = useCallback((value: SetStateAction<string[]>) => {
+    updateActiveDraft((draft) => ({
+      ...draft,
+      tags: typeof value === 'function' ? value(draft.tags) : [...value],
+    }))
+  }, [updateActiveDraft])
+
   const notify = useCallback((message: string, type: 'success' | 'error') => {
     if (type === 'error') setError(message)
     else setNotice(message)
@@ -193,32 +259,34 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       ])
       setFolders(nextFolders)
       setDocuments(nextDocuments)
-      setSelectedDocumentId((current) => {
-        if (current && nextDocuments.some((document) => document.id === current)) return current
-        return nextDocuments[0]?.id ?? null
-      })
+      const preferredId = selectedDocumentIdRef.current
+      const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
+        ? preferredId
+        : nextDocuments[0]?.id ?? null
+      selectDocumentState(nextId)
     } catch (loadError) {
       setError('无法读取知识库：' + getErrorMessage(loadError))
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [client])
+  }, [client, selectDocumentState])
 
   useEffect(() => { void refresh() }, [refresh])
 
   useEffect(() => {
     if (!activeDocument) {
-      setTitle('')
-      setContentJson(plainTextToDocument(''))
-      setTags([])
+      setDocumentDraft(null)
       setTagInput('')
       setLocalDraftAvailable(null)
       setRecoveryPending(false)
       return
     }
-    setTitle(activeDocument.title)
-    setContentJson(activeDocument.content_json)
-    setTags(activeDocument.tags ?? [])
+    setDocumentDraft({
+      documentId: activeDocument.id,
+      title: activeDocument.title,
+      contentJson: activeDocument.content_json,
+      tags: [...(activeDocument.tags ?? [])],
+    })
     setTagInput('')
     setLocalDraftAvailable(null)
     setRecoveryPending(false)
@@ -434,10 +502,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       const nextId = visibleDocuments[0]?.id ?? null
       void (async () => {
         const saved = await persistDraft()
-        if (saved) setSelectedDocumentId(nextId)
+        if (saved) selectDocumentState(nextId)
       })()
     }
-  }, [visibleDocuments, selectedDocumentId, loading, persistDraft])
+  }, [visibleDocuments, selectedDocumentId, loading, persistDraft, selectDocumentState])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -462,18 +530,21 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) return
     if (mediaUploading) { setError('媒体上传完成后再切换笔记。'); return }
+    const requestId = ++selectionRequestRef.current
     const saved = await persistDraft()
-    if (saved) setSelectedDocumentId(documentId)
+    if (saved && requestId === selectionRequestRef.current) selectDocumentState(documentId)
   }
 
   async function insertMediaFiles(
     files: File[],
     kind: 'image' | 'attachment',
-    selection: { from: number; to: number } | null = null,
+    selection: { from: number; to: number } | null,
+    sourceEditor: Editor,
   ) {
     if (!files.length) return
-    if (!activeDocument || !activeEditor) {
-      setError('请先打开一篇笔记。')
+    if (!activeDocument || sourceEditor.isDestroyed ||
+      selectedDocumentIdRef.current !== activeDocument.id) {
+      setError('笔记已切换，请在当前笔记中重新插入媒体。')
       return
     }
     if (!isOnline) {
@@ -482,7 +553,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
 
     const targetDocumentId = activeDocument.id
-    const targetEditor = activeEditor
+    const targetEditor = sourceEditor
     setMediaUploading(true)
     try {
     const nodes: Array<Record<string, unknown>> = []
@@ -638,7 +709,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       await removeKnowledgeDocument(client, userId, activeDocument.id)
       const remaining = documents.filter((item) => item.id !== activeDocument.id)
       setDocuments(remaining)
-      setSelectedDocumentId(remaining[0]?.id ?? null)
+      selectDocumentState(remaining[0]?.id ?? null)
       void deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
       try {
         await removeKnowledgeAttachments(client, userId, activeDocument.id)
@@ -886,12 +957,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <small>最多 12 个标签 · Enter 或逗号添加</small>
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
-                {activeEditor && <KnowledgeToolbar editor={activeEditor} mediaUploading={mediaUploading}
-                  onInsertImages={(files, selection) => { void insertMediaFiles(files, 'image', selection) }}
-                  onInsertAttachments={(files, selection) => { void insertMediaFiles(files, 'attachment', selection) }}/>}
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
-                  client={client} userId={userId} documentId={activeDocument.id} content={activeDocument.content_json}
-                  onChange={(value) => { if (draftRef.current.documentId === activeDocument.id) setContentJson(value) }} onEditorReady={handleEditorReady}/>
+                  client={client} userId={userId} documentId={activeDocument.id} content={contentJson}
+                  mediaUploading={mediaUploading}
+                  onInsertImages={(files, selection, editor) => { void insertMediaFiles(files, 'image', selection, editor) }}
+                  onInsertAttachments={(files, selection, editor) => { void insertMediaFiles(files, 'attachment', selection, editor) }}
+                  onChange={(value) => {
+                    if (selectedDocumentIdRef.current === activeDocument.id) setContentJson(value)
+                  }}
+                  onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               <div className="editor-footer editor-footer-bottom">
                   <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : mediaUploading ? '正在上传媒体…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
