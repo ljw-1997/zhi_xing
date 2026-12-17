@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import {
   ArrowRight, ArrowUpRight, BookOpenText, CheckCircle2, Cloud,
-  Database, HardDrive, KeyRound, Layers3, LockKeyhole, LogOut, Mail, ShieldCheck,
+  Database, HardDrive, KeyRound, LockKeyhole, LogOut, Mail, ShieldCheck,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
