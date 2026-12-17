@@ -70,7 +70,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 - knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
 - 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。笔记附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；对象按用户 UUID / 文档 UUID 分目录存储，单文件上限 20 MB，复用私有桶的 MIME allow list 和 Storage RLS。数据库不把 HTML 设为唯一数据源。
+当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。下划线/高亮/链接 mark 与文本对齐属性一起持久化在 ProseMirror JSONB 的 `content_json` 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。笔记附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；对象按用户 UUID / 文档 UUID 分目录存储，单文件上限 20 MB，复用私有桶的 MIME allow list 和 Storage RLS。数据库不把 HTML 设为唯一数据源。
 
 工作台滚动规则（Stage 5，后由 Stage 10 调整）：PC 端侧栏固定为视口高度（100dvh）并设置 `overflow:hidden`，侧栏整体不滚动；只有标签列表 `.tag-list` 与文件夹列表 `.folder-list` 各自使用独立纵向滚动。账号信息位于侧栏底部状态区上方，在线/离线云端状态位于最底部。顶部工具栏保持吸顶。手机端（<=760px）侧栏恢复自然布局，标签和文件夹列表分别横向滚动，笔记列表与正文随页面自然展开，不设置固定纵向高度或裁切。真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
 
@@ -88,6 +88,16 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 - Realtime 冲突保护忽略正在本机保存的回声和不高于当前文档版本的旧事件；只有云端版本确实更新且本地仍有未保存修改时才进入冲突状态。成功保存后先同步推进本机版本引用，再更新 React 状态，避免迟到的本机回声被误判为远端冲突。
 - 自动保存脏状态比较使用递归排序对象键的 `stableSerialize()` 比较 Tiptap JSON，避免 JSONB 键顺序不同造成假脏状态；标题按 trim 后的值比较，标签数组仍保持顺序敏感。
 - 操作成功/错误提示统一由工作台右上角 Toast 展示，支持手动关闭并自动消失；成功约 3.8 秒、错误约 6.5 秒、本机草稿恢复提示约 12 秒后收起。恢复和冲突的关键操作在 Toast 消失后仍保留在编辑器底部。Toast 最大宽度约 330px。
+
+
+## 5.3 富文本工具扩展（Stage 12）
+
+- 工具栏保持单一 React 挂载点，由 `KnowledgeWorkspace` 渲染；`KnowledgeEditor` 只负责唯一的 `EditorContent` 正文视图。
+- 新增本地 Tiptap 扩展 `underline`、`highlight`、`safeLink` 和 `textAlignment`，不额外增加 npm 运行时依赖。
+- 工具栏除基础文字样式外，支持链接插入/取消、正文与三级标题、段落对齐、引用、水平分隔线和清除格式。
+- 链接输入只接受 `http://`、`https://` 与 `mailto:`；HTML 渲染附加 `target="_blank"` 和 `rel="noopener noreferrer nofollow"`。无效协议不会生成链接。
+- 所有工具按钮通过统一 `ToolButton` 组件阻止 mousedown 默认行为，保留编辑器文本选区；在 760px 以下视口自动换行。
+- 本阶段需人工验收各种格式经自动保存/重载后仍能正确解析与显示，尤其是高亮、链接和文本对齐。
 
 ## 6. 跨设备同步与冲突处理
 
