@@ -22,16 +22,6 @@ function isSafeLinkHref(value: unknown): value is string {
     !/[\u0000-\u001F\u007F]/.test(value)
 }
 
-const ItalicMark = Mark.create({
-  name: 'italic',
-  parseHTML() {
-    return [{ tag: 'em' }, { tag: 'i' }]
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ['em', HTMLAttributes, 0]
-  },
-})
-
 const UnderlineMark = Mark.create({
   name: 'underline',
   parseHTML() {
@@ -215,8 +205,7 @@ export function KnowledgeEditor({ client, userId, documentId, content, onChange,
   onChangeRef.current = onChange
 
   const extensions = useMemo(() => [
-    StarterKit.configure({ italic: false }),
-    ItalicMark,
+    StarterKit.configure({ italic: true }),
     UnderlineMark,
     HighlightMark,
     TextColorMark,
@@ -326,7 +315,7 @@ export function KnowledgeToolbar({
 
   return <div className="tiptap-toolbar" role="toolbar" aria-label="文本格式" data-editor-toolbar="singleton">
     <ToolButton title="粗体" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></ToolButton>
-    <ToolButton title="斜体" active={state.italic} onClick={() => editor.chain().focus().toggleMark('italic').run()}><Italic size={16}/></ToolButton>
+    <ToolButton title="斜体" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16}/></ToolButton>
     <ToolButton title="下划线" active={state.underline} onClick={() => editor.chain().focus().toggleMark('underline').run()}><UnderlineIcon size={16}/></ToolButton>
     <ToolButton title="删除线" active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16}/></ToolButton>
     <ToolButton title={state.link ? '取消链接' : '插入链接'} active={state.link} onClick={toggleLink}><Link2 size={16}/></ToolButton>
