@@ -309,7 +309,7 @@ export async function restoreBackup(
 ): Promise<{ folders: number; documents: number; attachments: number; warnings: string[] }> {
   const token = crypto.randomUUID()
   const stagePrefix = userId + '/.zhi-xing-stage-' + token
-  const staged: Array<{ source: string; destination: string }> = []
+  const staged: Array<{ source: string; relativePath: string }> = []
   try {
     for (const attachment of backup.attachments) {
       const source = stagePrefix + '/' + attachment.relativePath
@@ -317,18 +317,7 @@ export async function restoreBackup(
         upsert: false, contentType: attachment.contentType,
       })
       if (error) throw error
-      staged.push({
-        source,
-        destination: (() => {
-          if (mode === 'replace') return userId + '/' + attachment.relativePath
-          const separator = attachment.relativePath.indexOf('/')
-          const sourceDocumentId = separator > 0 ? attachment.relativePath.slice(0, separator) : ''
-          const targetDocumentId = documentIdMap[sourceDocumentId]
-          return targetDocumentId && separator > 0
-            ? userId + '/' + targetDocumentId + '/' + attachment.relativePath.slice(separator + 1)
-            : userId + '/imported-' + token + '/' + attachment.relativePath
-        })(),
-      })
+      staged.push({ source, relativePath: attachment.relativePath })
     }
   } catch (error) {
     await cleanStaged(client, staged.map((item) => item.source))
@@ -357,7 +346,18 @@ export async function restoreBackup(
   }
   if (warnings.length === 0) {
     for (const item of staged) {
-      const { error } = await client.storage.from(BUCKET).move(item.source, item.destination)
+      let destination: string
+      if (mode === 'replace') {
+        destination = userId + '/' + item.relativePath
+      } else {
+        const separator = item.relativePath.indexOf('/')
+        const sourceDocumentId = separator > 0 ? item.relativePath.slice(0, separator) : ''
+        const targetDocumentId = documentIdMap[sourceDocumentId]
+        destination = targetDocumentId && separator > 0
+          ? userId + '/' + targetDocumentId + '/' + item.relativePath.slice(separator + 1)
+          : userId + '/imported-' + token + '/' + item.relativePath
+      }
+      const { error } = await client.storage.from(BUCKET).move(item.source, destination)
       if (error) {
         warnings.push('部分附件未能移动到恢复目录。请保留当前提示并重新备份核对。')
         break
