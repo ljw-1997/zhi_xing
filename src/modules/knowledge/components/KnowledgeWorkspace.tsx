@@ -36,6 +36,15 @@ function normalizeTags(value: string): string[] {
   return value.split(/[,，\n]/g).map((tag) => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean)
 }
 
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? String(value)
+  if (Array.isArray(value)) return '[' + value.map(stableSerialize).join(',') + ']'
+  const record = value as Record<string, unknown>
+  return '{' + Object.keys(record).sort()
+    .map((key) => JSON.stringify(key) + ':' + stableSerialize(record[key]))
+    .join(',') + '}'
+}
+
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
@@ -149,9 +158,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   )
   const activeFolder = folders.find((folder) => folder.id === activeFolderId) ?? null
   const hasChanges = Boolean(activeDocument && (
-    title !== activeDocument.title ||
-    JSON.stringify(contentJson) !== JSON.stringify(activeDocument.content_json) ||
-    JSON.stringify(tags) !== JSON.stringify(activeDocument.tags ?? [])
+    title.trim() !== activeDocument.title ||
+    stableSerialize(contentJson) !== stableSerialize(activeDocument.content_json) ||
+    stableSerialize(tags) !== stableSerialize(activeDocument.tags ?? [])
   ))
   draftRef.current = { documentId: selectedDocumentId, hasChanges, version: activeDocument?.version ?? 0 }
 
@@ -657,8 +666,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>)}</div>}
       </div>
       <div className="sidebar-bottom">
-        <div className={isOnline ? 'cloud-state' : 'cloud-state offline'}>{isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}<span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span></div>
         <div className="sidebar-account"><span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span><span className="account-email">{session.user.email}</span><button onClick={() => void signOut()} aria-label="退出登录" title="退出登录"><LogOut size={16}/></button></div>
+        <div className={isOnline ? 'cloud-state' : 'cloud-state offline'}>{isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}<span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span></div>
       </div>
     </aside>
 
