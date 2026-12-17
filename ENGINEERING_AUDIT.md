@@ -180,3 +180,11 @@ alter default privileges for role postgres
 - 浏览器支持时使用 Fullscreen API；API 不可用或请求失败时使用 CSS fixed fallback。两种模式均提供状态栏退出入口，fallback 支持 Esc；原生模式由浏览器处理 Esc 并通过 fullscreenchange 同步状态。
 - 仅为前端表现层变化，不修改数据库、RLS、Storage、文件对象或文档格式。
 - CI 只验证依赖审计、单元测试、类型检查和构建部署；真实浏览器与移动端显示仍需人工验收。
+
+
+## Stage 33 — 页面全屏与编辑体验调整（2026-12-17）
+
+- 页面全屏的目标节点由 `.note-editor` 调整为 `.knowledge-shell`，因此浏览器 Fullscreen API 进入整个知识工作台；CSS fallback 不再隐藏侧栏、顶部栏、笔记列表和页面标题。全屏下编辑面板与正文容器以 flex/min-height 0 约束适配视口，桌面正文宽度上限为 1100px，移动端全宽。
+- 段间距通过 Tiptap paragraph global attribute 持久化为文档 JSON：0/8/12/18/24/32px，默认 18px。比单纯设置临时 CSS margin 更可靠，重新加载与同步后属性仍在节点中。
+- 标签容器内部改为独立横向滚动，Tag 图标 sticky pinned-left，所有标签均渲染，避免标签过多时首部被滚出视口。
+- 无 Supabase migration、表结构、bucket 配置、RLS 或 Storage 权限调整。仍需在真实桌面浏览器和移动浏览器验证 Fullscreen API/fallback、段间距菜单和标签横向滑动；CI 不代替人工 UI 验收。

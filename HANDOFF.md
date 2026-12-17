@@ -393,6 +393,13 @@ Progress UI is wired into AttachmentsPanel, editor statusbar, and DataManagement
 Manual browser acceptance still required: interrupt a >6 MiB upload and reselect the same file to resume; test 50 MiB PDF/PNG/ZIP; restore an archive with a large attachment; test duplicate file selection from two browser tabs. TUS server upload URLs are documented as valid up to 24 hours.
 
 
-## Current handoff — Stage 32 fullscreen editor
+## Superseded handoff — Stage 32 fullscreen editor
 
 The note status bar now has a fullscreen toggle. It requests native browser fullscreen for the note editor and falls back to an app-level fixed viewport layout if the Fullscreen API is unavailable or rejected. The fallback hides workspace navigation/list chrome; both modes have an exit control, and Escape exits native fullscreen or the CSS fallback. This is a presentation-only change: no database, Supabase, Storage, or note schema changes. Verify the matching GitHub Actions run before describing the change as deployed; manual desktop and mobile browser acceptance remains separate from CI.
+
+
+## Current handoff — Stage 33 full-page layout and editor controls
+
+The fullscreen target is now the complete `.knowledge-shell` workbench. Native fullscreen and the CSS fallback keep the sidebar, top navigation, note list, page heading, and editor visible; the editor panel and text surface resize with the available viewport, with a wider 1100px text measure on desktop and full width on mobile. The status-bar control now says “页面全屏”.
+
+Paragraph spacing is a persistent Tiptap paragraph attribute. The toolbar offers 0, 8, 12, 18, 24, or 32px; older paragraphs default to 18px. The tag strip scrolls independently and keeps its tag icon pinned to the left edge. No database, Supabase, Storage, or RLS changes are included. Verify the exact commit's Actions run before describing it as deployed; desktop/mobile browser acceptance remains separate from CI.

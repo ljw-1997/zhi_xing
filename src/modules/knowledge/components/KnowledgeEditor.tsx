@@ -5,7 +5,7 @@ import StarterKit from '@tiptap/starter-kit'
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Code2, FilePlus2, Heading1, Heading2, Heading3,
   Highlighter, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Palette, 
-  Pilcrow, Quote, Redo2, RemoveFormatting, Strikethrough, Underline as UnderlineIcon, Undo2,
+  Pilcrow, Quote, Redo2, RemoveFormatting, Rows3, Strikethrough, Underline as UnderlineIcon, Undo2,
 } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { TiptapDocument } from '../types'
@@ -133,6 +133,42 @@ const TextAlignment = Extension.create({
   },
 })
 
+const PARAGRAPH_SPACING_VALUES = [0, 8, 12, 18, 24, 32] as const
+const PARAGRAPH_SPACING_OPTIONS = [
+  { value: 0, label: '无间距' },
+  { value: 8, label: '紧凑' },
+  { value: 12, label: '较紧' },
+  { value: 18, label: '标准' },
+  { value: 24, label: '宽松' },
+  { value: 32, label: '更宽' },
+] as const
+
+function normalizeParagraphSpacing(value: unknown): number {
+  const numeric = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
+  return PARAGRAPH_SPACING_VALUES.includes(numeric as typeof PARAGRAPH_SPACING_VALUES[number]) ? numeric : 18
+}
+
+const ParagraphSpacing = Extension.create({
+  name: 'paragraphSpacing',
+  addGlobalAttributes() {
+    return [{
+      types: ['paragraph'],
+      attributes: {
+        paragraphSpacing: {
+          default: 18,
+          parseHTML: (element: HTMLElement) => {
+            const dataValue = element.getAttribute('data-paragraph-spacing')
+            return normalizeParagraphSpacing(dataValue ?? element.style.marginBottom)
+          },
+          renderHTML: (attributes) => ({
+            'data-paragraph-spacing': String(normalizeParagraphSpacing(attributes.paragraphSpacing)),
+          }),
+        },
+      },
+    }]
+  },
+})
+
 const TEXT_COLORS = ['#334155', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#2563eb', '#9333ea']
 const HIGHLIGHT_COLORS = ['#fff2a8', '#ffd8d8', '#ffe2c4', '#d9f5d2', '#d8ebff', '#eadcff']
 
@@ -241,6 +277,7 @@ export function KnowledgeEditor({
         TextColorMark,
         SafeLinkMark,
         TextAlignment,
+        ParagraphSpacing,
         EmbeddedImageNode.configure({ client, userId, getDocumentId: () => documentId }),
         EmbeddedAttachmentNode.configure({ client, userId, getDocumentId: () => documentId }),
       ],
@@ -300,6 +337,7 @@ export function KnowledgeToolbar({
   const imageInputRef = useRef<HTMLInputElement>(null)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const savedSelectionRef = useRef<SavedEditorSelection | null>(null)
+  const [paragraphSpacingOpen, setParagraphSpacingOpen] = useState(false)
 
   // Capture ProseMirror's selection before focus moves to a toolbar control,
   // then restore it in the same command chain.
@@ -347,6 +385,7 @@ export function KnowledgeToolbar({
         blockquote: currentEditor.isActive('blockquote'),
         codeBlock: currentEditor.isActive('codeBlock'),
         textAlign: currentEditor.getAttributes(blockType).textAlign ?? 'left',
+        paragraphSpacing: normalizeParagraphSpacing(currentEditor.getAttributes('paragraph').paragraphSpacing),
         canUndo: currentEditor.can().undo(),
         canRedo: currentEditor.can().redo(),
       }
@@ -407,6 +446,23 @@ export function KnowledgeToolbar({
     <ToolButton title="一级标题" active={state.heading1} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 1 }) })}><Heading1 size={17}/></ToolButton>
     <ToolButton title="二级标题" active={state.heading2} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 2 }) })}><Heading2 size={17}/></ToolButton>
     <ToolButton title="三级标题" active={state.heading3} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 3 }) })}><Heading3 size={17}/></ToolButton>
+
+    <div className="tool-paragraph-spacing">
+      <ToolButton title="段间距" active={paragraphSpacingOpen} disabled={!state.paragraph}
+        onClick={() => setParagraphSpacingOpen((value) => !value)}><Rows3 size={16}/></ToolButton>
+      {paragraphSpacingOpen && <div className="tool-spacing-menu" role="group" aria-label="段间距">
+        {PARAGRAPH_SPACING_OPTIONS.map((option) => <button key={option.value} type="button"
+          className={state.paragraphSpacing === option.value ? 'tool-spacing-option active' : 'tool-spacing-option'}
+          aria-pressed={state.paragraphSpacing === option.value}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            runToolbarCommand((chain) => { chain.updateAttributes('paragraph', { paragraphSpacing: option.value }) })
+            setParagraphSpacingOpen(false)
+          }}>
+          <span>{option.label}</span><small>{option.value} px</small>
+        </button>)}
+      </div>}
+    </div>
 
     <span className="tool-divider" aria-hidden="true"/>
     <ToolButton title="左对齐" active={state.textAlign === 'left'} onClick={() => setTextAlignment('left')}><AlignLeft size={16}/></ToolButton>

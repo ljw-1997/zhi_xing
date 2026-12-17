@@ -84,6 +84,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
+  const knowledgeShellRef = useRef<HTMLDivElement>(null)
   const documentsRef = useRef<KnowledgeDocument[]>([])
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
@@ -95,7 +96,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [tagInput, setTagInput] = useState('')
-  const [showAllStatusTags, setShowAllStatusTags] = useState(false)
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
   const [mediaUploading, setMediaUploading] = useState(false)
@@ -114,7 +114,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [localDraftError, setLocalDraftError] = useState('')
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
   const [folderBusy, setFolderBusy] = useState(false)
-  const [isEditorFullscreen, setIsEditorFullscreen] = useState(false)
+  const [isWorkspaceFullscreen, setIsEditorFullscreen] = useState(false)
   const [cssFullscreenFallback, setCssFullscreenFallback] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
   const [editorBinding, setEditorBinding] = useState<{ documentId: string; editor: Editor } | null>(null)
@@ -375,7 +375,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   useEffect(() => { void refresh() }, [refresh])
 
   useEffect(() => {
-    setShowAllStatusTags(false)
     if (!activeDocument) {
       setTagInput('')
       setLocalDraftAvailable(null)
@@ -625,7 +624,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   useEffect(() => {
     function onFullscreenChange() {
-      const isNativeFullscreen = document.fullscreenElement === noteEditorRef.current
+      const isNativeFullscreen = document.fullscreenElement === knowledgeShellRef.current
       if (isNativeFullscreen) {
         setCssFullscreenFallback(false)
         setIsEditorFullscreen(true)
@@ -998,10 +997,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }
 
   async function toggleEditorFullscreen() {
-    const target = noteEditorRef.current
+    const target = knowledgeShellRef.current
     if (!target) return
 
-    if (isEditorFullscreen) {
+    if (isWorkspaceFullscreen) {
       if (document.fullscreenElement === target) {
         try {
           await document.exitFullscreen()
@@ -1029,7 +1028,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
-  return <div className={cssFullscreenFallback ? 'knowledge-shell editor-fullscreen-fallback' : 'knowledge-shell'}>
+  return <div ref={knowledgeShellRef} className={cssFullscreenFallback ? 'knowledge-shell workspace-fullscreen-fallback' : 'knowledge-shell'}>
     <aside className="knowledge-sidebar">
       <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
       <div className="sidebar-label">知识空间</div>
@@ -1137,10 +1136,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       <ChevronDown size={12} className="statusbar-folder-chevron" aria-hidden="true"/>
                     </label>
                     <span className="statusbar-taxonomy-divider" aria-hidden="true"/>
-                    <div className={showAllStatusTags ? 'statusbar-tags expanded' : 'statusbar-tags'} aria-label="笔记标签">
-                      <Tag size={13}/>
-                      {tags.slice(0, showAllStatusTags ? tags.length : 2).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
-                      {tags.length > 2 && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={showAllStatusTags} aria-label={showAllStatusTags ? '收起其余标签' : '查看其余标签'} title={showAllStatusTags ? '收起标签' : '查看其余标签'}>{showAllStatusTags ? '收起' : '+' + (tags.length - 2)}</button>}
+                    <div className="statusbar-tags" aria-label="笔记标签">
+                      <Tag size={13} aria-hidden="true"/>
+                      {tags.map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
                       <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                     </div>
                   </div>
@@ -1156,7 +1154,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   </div>
                   <div className="statusbar-actions" aria-label="笔记操作">
                     {localDraftAvailable && !showLocalDraftToast && <button className="statusbar-text-action" type="button" onClick={restoreLocalDraft} title="恢复本机草稿">恢复草稿</button>}
-                    <button className="editor-icon-button statusbar-icon-button" type="button" onClick={() => void toggleEditorFullscreen()} aria-label={isEditorFullscreen ? '退出全屏编辑' : '全屏编辑'} title={isEditorFullscreen ? '退出全屏编辑（Esc）' : '全屏编辑'}>{isEditorFullscreen ? <Minimize2 size={14}/> : <Maximize2 size={14}/>}</button>
+                    <button className="editor-icon-button statusbar-icon-button" type="button" onClick={() => void toggleEditorFullscreen()} aria-label={isWorkspaceFullscreen ? '退出页面全屏' : '页面全屏'} title={isWorkspaceFullscreen ? '退出页面全屏（Esc）' : '页面全屏'}>{isWorkspaceFullscreen ? <Minimize2 size={14}/> : <Maximize2 size={14}/>}</button>
                     <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={14} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
                     <button className="editor-icon-button statusbar-icon-button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}>{activeDocument.is_archived ? <ArchiveRestore size={14}/> : <Archive size={14}/>}</button>
                     <button className="editor-icon-button danger-icon statusbar-icon-button" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={14}/></button>
