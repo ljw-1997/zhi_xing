@@ -104,7 +104,8 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       mimeType: { default: 'image/png', parseHTML: (element: HTMLElement) => element.getAttribute('data-mime-type') ?? 'image/png', renderHTML: (attrs) => ({ 'data-mime-type': attrs.mimeType }) },
       alt: { default: '', parseHTML: (element: HTMLElement) => element.querySelector('img')?.getAttribute('alt') ?? '', renderHTML: () => ({}) },
       width: { default: 100, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-width') ?? 100), renderHTML: (attrs) => ({ 'data-width': attrs.width }) },
-      height: { default: null, parseHTML: (element: HTMLElement) => Number(element.querySelector('img')?.getAttribute('height')) || null, renderHTML: (attrs) => attrs.height ? { height: attrs.height } : {} },
+      height: { default: null, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-image-height')) || null, renderHTML: (attrs) => attrs.height ? { 'data-image-height': attrs.height } : {} },
+      nativeResized: { default: false, parseHTML: (element: HTMLElement) => element.getAttribute('data-native-resized') === 'true', renderHTML: (attrs) => attrs.nativeResized ? { 'data-native-resized': 'true' } : {} },
     }
   },
 
@@ -114,8 +115,9 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
 
   renderHTML({ node, HTMLAttributes }) {
     const storedWidth = Number(node.attrs.width)
-    const width = storedWidth > 100 ? storedWidth + 'px' : Math.max(20, Math.min(100, storedWidth || 100)) + '%'
-    const height = Number(node.attrs.height)
+    const nativeResized = Boolean(node.attrs.nativeResized)
+    const width = nativeResized ? storedWidth + 'px' : Math.max(20, Math.min(100, storedWidth || 100)) + '%'
+    const height = nativeResized ? Number(node.attrs.height) : 0
     return ['figure', mergeAttributes(HTMLAttributes, {
       'data-embedded-image': 'true',
       style: 'width:' + width + (height > 0 ? ';height:' + height + 'px' : ''),
@@ -178,7 +180,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       const applySize = (target: typeof currentNode) => {
         const storedWidth = Number(target.attrs.width)
         const storedHeight = Number(target.attrs.height)
-        if (storedWidth > 100 && storedHeight > 0) {
+        if (target.attrs.nativeResized && storedWidth > 0 && storedHeight > 0) {
           figure.style.width = storedWidth + 'px'
           figure.style.height = storedHeight + 'px'
         } else {
@@ -198,8 +200,8 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       const legacyWidth = Number(node.attrs.width)
       const normalizedNode = node.type.create({
         ...node.attrs,
-        width: legacyWidth > 100 ? legacyWidth : null,
-        height: Number(node.attrs.height) > 0 ? Number(node.attrs.height) : null,
+        width: node.attrs.nativeResized && legacyWidth > 0 ? legacyWidth : null,
+        height: node.attrs.nativeResized && Number(node.attrs.height) > 0 ? Number(node.attrs.height) : null,
       }, node.content, node.marks)
 
       const resizeView = new ResizableNodeView({
@@ -220,6 +222,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
             ...current.attrs,
             width: Math.round(width),
             height: Math.round(height),
+            nativeResized: true,
           }))
         },
         onUpdate: (updatedNode) => {
