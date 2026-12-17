@@ -1,20 +1,133 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { Extension, Mark, mergeAttributes } from '@tiptap/core'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import {
-  Bold, Code2, Heading1, Heading2, Italic, List, ListOrdered, Redo2,
-  Strikethrough, Undo2,
+  AlignCenter, AlignLeft, AlignRight, Bold, Code2, Heading1, Heading2, Heading3,
+  Highlighter, Italic, Link2, List, ListOrdered, Minus, Pilcrow, Quote,
+  Redo2, RemoveFormatting, Strikethrough, Underline as UnderlineIcon, Undo2,
 } from 'lucide-react'
 import type { TiptapDocument } from '../types'
 
-const KNOWLEDGE_EDITOR_EXTENSIONS = [StarterKit]
+function isSafeLinkHref(value: unknown): value is string {
+  return typeof value === 'string' &&
+    /^(https?:\/\/|mailto:)/i.test(value.trim()) &&
+    !/[\u0000-\u001F\u007F]/.test(value)
+}
+
+const UnderlineMark = Mark.create({
+  name: 'underline',
+  parseHTML() {
+    return [{ tag: 'u' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['u', HTMLAttributes, 0]
+  },
+})
+
+const HighlightMark = Mark.create({
+  name: 'highlight',
+  parseHTML() {
+    return [{ tag: 'mark' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['mark', mergeAttributes(HTMLAttributes, { class: 'tiptap-highlight' }), 0]
+  },
+})
+
+const SafeLinkMark = Mark.create({
+  name: 'safeLink',
+  inclusive: false,
+  addAttributes() {
+    return {
+      href: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const href = element.getAttribute('href')
+          return isSafeLinkHref(href) ? href.trim() : null
+        },
+      },
+    }
+  },
+  parseHTML() {
+    return [{
+      tag: 'a[href]',
+      getAttrs: (element) => {
+        const href = (element as HTMLElement).getAttribute('href')
+        return isSafeLinkHref(href) ? null : false
+      },
+    }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    const href = HTMLAttributes.href
+    if (!isSafeLinkHref(href)) return ['span', {}, 0]
+    return ['a', mergeAttributes(HTMLAttributes, {
+      href: href.trim(),
+      target: '_blank',
+      rel: 'noopener noreferrer nofollow',
+    }), 0]
+  },
+})
+
+const TextAlignment = Extension.create({
+  name: 'textAlignment',
+  addGlobalAttributes() {
+    return [{
+      types: ['paragraph', 'heading'],
+      attributes: {
+        textAlign: {
+          default: null,
+          parseHTML: (element: HTMLElement) => {
+            const value = element.style.textAlign
+            return ['left', 'center', 'right', 'justify'].includes(value) ? value : null
+          },
+          renderHTML: (attributes) => {
+            const value = String(attributes.textAlign ?? '')
+            return ['left', 'center', 'right', 'justify'].includes(value)
+              ? { style: 'text-align: ' + value }
+              : {}
+          },
+        },
+      },
+    }]
+  },
+})
+
+const KNOWLEDGE_EDITOR_EXTENSIONS = [
+  StarterKit,
+  UnderlineMark,
+  HighlightMark,
+  SafeLinkMark,
+  TextAlignment,
+]
 
 interface KnowledgeEditorProps {
   documentId: string
   content: TiptapDocument
   onChange: (value: TiptapDocument) => void
   onEditorReady: (documentId: string, editor: Editor | null) => void
+}
+
+type ToolButtonProps = {
+  title: string
+  active?: boolean
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}
+
+function ToolButton({ title, active = false, disabled = false, onClick, children }: ToolButtonProps) {
+  return <button
+    type="button"
+    className={active ? 'tool-button active' : 'tool-button'}
+    title={title}
+    aria-label={title}
+    aria-pressed={active}
+    disabled={disabled}
+    onMouseDown={(event) => event.preventDefault()}
+    onClick={onClick}
+  >{children}</button>
 }
 
 /**
@@ -62,43 +175,79 @@ export function KnowledgeEditor({ documentId, content, onChange, onEditorReady }
 export function KnowledgeToolbar({ editor }: { editor: Editor }) {
   const state = useEditorState({
     editor,
-    selector: ({ editor: currentEditor }) => ({
-      bold: currentEditor.isActive('bold'),
-      italic: currentEditor.isActive('italic'),
-      strike: currentEditor.isActive('strike'),
-      heading1: currentEditor.isActive('heading', { level: 1 }),
-      heading2: currentEditor.isActive('heading', { level: 2 }),
-      bulletList: currentEditor.isActive('bulletList'),
-      orderedList: currentEditor.isActive('orderedList'),
-      codeBlock: currentEditor.isActive('codeBlock'),
-      canUndo: currentEditor.can().undo(),
-      canRedo: currentEditor.can().redo(),
-    }),
+    selector: ({ editor: currentEditor }) => {
+      const blockType = currentEditor.isActive('heading') ? 'heading' : 'paragraph'
+      return {
+        bold: currentEditor.isActive('bold'),
+        italic: currentEditor.isActive('italic'),
+        underline: currentEditor.isActive('underline'),
+        strike: currentEditor.isActive('strike'),
+        highlight: currentEditor.isActive('highlight'),
+        link: currentEditor.isActive('safeLink'),
+        paragraph: currentEditor.isActive('paragraph'),
+        heading1: currentEditor.isActive('heading', { level: 1 }),
+        heading2: currentEditor.isActive('heading', { level: 2 }),
+        heading3: currentEditor.isActive('heading', { level: 3 }),
+        bulletList: currentEditor.isActive('bulletList'),
+        orderedList: currentEditor.isActive('orderedList'),
+        blockquote: currentEditor.isActive('blockquote'),
+        codeBlock: currentEditor.isActive('codeBlock'),
+        textAlign: currentEditor.getAttributes(blockType).textAlign ?? 'left',
+        canUndo: currentEditor.can().undo(),
+        canRedo: currentEditor.can().redo(),
+      }
+    },
   })
 
+  function setTextAlignment(alignment: 'left' | 'center' | 'right') {
+    const blockType = editor.isActive('heading') ? 'heading' : 'paragraph'
+    editor.chain().focus().updateAttributes(blockType, { textAlign: alignment }).run()
+  }
+
+  function toggleLink() {
+    if (editor.isActive('safeLink')) {
+      editor.chain().focus().unsetMark('safeLink').run()
+      return
+    }
+    const value = window.prompt('输入链接地址（支持 http、https 或 mailto）')
+    if (!value) return
+    if (!isSafeLinkHref(value)) {
+      window.alert('链接仅支持 http、https 或 mailto 地址。')
+      return
+    }
+    editor.chain().focus().setMark('safeLink', { href: value.trim() }).run()
+  }
+
   return <div className="tiptap-toolbar" role="toolbar" aria-label="文本格式" data-editor-toolbar="singleton">
-    <button type="button" className={state.bold ? 'tool-button active' : 'tool-button'} title="粗体" aria-label="粗体"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></button>
-    <button type="button" className={state.italic ? 'tool-button active' : 'tool-button'} title="斜体" aria-label="斜体"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16}/></button>
-    <button type="button" className={state.strike ? 'tool-button active' : 'tool-button'} title="删除线" aria-label="删除线"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16}/></button>
+    <ToolButton title="粗体" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></ToolButton>
+    <ToolButton title="斜体" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16}/></ToolButton>
+    <ToolButton title="下划线" active={state.underline} onClick={() => editor.chain().focus().toggleMark('underline').run()}><UnderlineIcon size={16}/></ToolButton>
+    <ToolButton title="删除线" active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16}/></ToolButton>
+    <ToolButton title="文本高亮" active={state.highlight} onClick={() => editor.chain().focus().toggleMark('highlight').run()}><Highlighter size={16}/></ToolButton>
+    <ToolButton title={state.link ? '取消链接' : '插入链接'} active={state.link} onClick={toggleLink}><Link2 size={16}/></ToolButton>
+
     <span className="tool-divider" aria-hidden="true"/>
-    <button type="button" className={state.heading1 ? 'tool-button active' : 'tool-button'} title="一级标题" aria-label="一级标题"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}><Heading1 size={17}/></button>
-    <button type="button" className={state.heading2 ? 'tool-button active' : 'tool-button'} title="二级标题" aria-label="二级标题"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17}/></button>
+    <ToolButton title="正文段落" active={state.paragraph} onClick={() => editor.chain().focus().setParagraph().run()}><Pilcrow size={16}/></ToolButton>
+    <ToolButton title="一级标题" active={state.heading1} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}><Heading1 size={17}/></ToolButton>
+    <ToolButton title="二级标题" active={state.heading2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17}/></ToolButton>
+    <ToolButton title="三级标题" active={state.heading3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}><Heading3 size={17}/></ToolButton>
+
     <span className="tool-divider" aria-hidden="true"/>
-    <button type="button" className={state.bulletList ? 'tool-button active' : 'tool-button'} title="项目符号列表" aria-label="项目符号列表"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={17}/></button>
-    <button type="button" className={state.orderedList ? 'tool-button active' : 'tool-button'} title="编号列表" aria-label="编号列表"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></button>
-    <button type="button" className={state.codeBlock ? 'tool-button active' : 'tool-button'} title="代码块" aria-label="代码块"
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().toggleCodeBlock().run()}><Code2 size={16}/></button>
+    <ToolButton title="左对齐" active={state.textAlign === 'left'} onClick={() => setTextAlignment('left')}><AlignLeft size={16}/></ToolButton>
+    <ToolButton title="居中对齐" active={state.textAlign === 'center'} onClick={() => setTextAlignment('center')}><AlignCenter size={16}/></ToolButton>
+    <ToolButton title="右对齐" active={state.textAlign === 'right'} onClick={() => setTextAlignment('right')}><AlignRight size={16}/></ToolButton>
+
+    <span className="tool-divider" aria-hidden="true"/>
+    <ToolButton title="项目符号列表" active={state.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={17}/></ToolButton>
+    <ToolButton title="编号列表" active={state.orderedList} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></ToolButton>
+    <ToolButton title="引用" active={state.blockquote} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote size={16}/></ToolButton>
+    <ToolButton title="代码块" active={state.codeBlock} onClick={() => editor.chain().focus().toggleCodeBlock().run()}><Code2 size={16}/></ToolButton>
+    <ToolButton title="插入分隔线" onClick={() => editor.chain().focus().setHorizontalRule().run()}><Minus size={16}/></ToolButton>
+
+    <span className="tool-divider" aria-hidden="true"/>
+    <ToolButton title="清除格式" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={16}/></ToolButton>
     <span className="tool-spacer"/>
-    <button type="button" className="tool-button" title="撤销" aria-label="撤销" disabled={!state.canUndo}
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16}/></button>
-    <button type="button" className="tool-button" title="重做" aria-label="重做" disabled={!state.canRedo}
-      onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16}/></button>
+    <ToolButton title="撤销" disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16}/></ToolButton>
+    <ToolButton title="重做" disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16}/></ToolButton>
   </div>
 }

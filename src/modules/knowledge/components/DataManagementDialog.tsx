@@ -56,7 +56,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       anchor.download = 'zhi-xing-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip'
       document.body.appendChild(anchor); anchor.click(); anchor.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      onNotify('完整 ZIP 备份已生成并开始下载。请将文件保存在安全位置。', 'success')
+      onNotify('备份已下载', 'success')
     } catch (backupError) {
       onNotify('备份失败：' + (backupError instanceof Error ? backupError.message : '请检查网络和存储权限。'), 'error')
     } finally { setBusy(false) }
@@ -70,7 +70,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     try {
       const next = await inspectBackup(file, userId)
       setPrepared(next); setFileName(file.name)
-      onNotify('备份清单、记录结构和 SHA-256 校验均已通过。', 'success')
+      onNotify('备份校验通过', 'success')
     } catch (inspectError) {
       onNotify('无法导入此备份：' + (inspectError instanceof Error ? inspectError.message : '文件校验失败。'), 'error')
     } finally { setBusy(false); event.target.value = '' }
@@ -85,8 +85,8 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       const result = await restoreBackup(client, userId, prepared, mode)
       await onRestored()
       setPrepared(null); setFileName('')
-      onNotify((mode === 'merge' ? '合并导入' : '覆盖恢复') + '完成：' +
-        result.folders + ' 个文件夹、' + result.documents + ' 篇笔记、' + result.attachments + ' 个附件。' +
+      onNotify((mode === 'merge' ? '合并导入完成' : '覆盖恢复完成') + '：' +
+        result.documents + ' 篇笔记、' + result.attachments + ' 个附件。' +
         (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : ''), 'success')
       await refreshUsage()
     } catch (restoreError) {
@@ -102,7 +102,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     try {
       const result = await resetPersonalData(client, userId)
       await onRestored()
-      onNotify(result.warnings.length ? result.warnings.join(' ') : '个人知识库数据已清空，登录账号保持不变。', 'success')
+      onNotify(result.warnings.length ? result.warnings.join(' ') : '个人知识库已清空', 'success')
       setPrepared(null); setFileName('')
       await refreshUsage()
     } catch (resetError) {

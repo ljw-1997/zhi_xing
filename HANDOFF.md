@@ -145,6 +145,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 ## Stage 9：编辑器与吸顶工具栏（当前实现，以本节为准）
 
 - `KnowledgeEditor.tsx` 使用 `@tiptap/react` 的 `useEditor + EditorContent`；禁止手动 `new Editor()`、ref host、`replaceChildren()` 或另起第二个 ProseMirror view。
+- Stage 12 工具集：粗体、斜体、下划线、删除线、高亮、安全链接、正文/一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、分隔线、清除格式、撤销/重做。下划线/高亮/链接/对齐由本地 Tiptap extensions 实现，不新增运行时依赖；链接仅接受 http/https/mailto，并在渲染时加 `noopener noreferrer nofollow`。新增 extension 的 mark/attributes 会持久化在 `content_json` JSONB。
 - `KnowledgeEditor` 只负责正文编辑，不得渲染格式工具栏。
 - `KnowledgeWorkspace.tsx` 在当前笔记编辑区域只渲染一个 `KnowledgeToolbar`；它位于 `KnowledgeEditor` 外部，绑定当前文档的 Editor 实例。不要将 toolbar 搬回编辑器组件或在其他层重复挂载。
 - 父级通过 `editorBinding.documentId` 与当前 activeDocument 对齐，并忽略已销毁实例；`KnowledgeEditor` 的 key 继续使用 `documentId + ':' + editorReloadKey`。
@@ -171,5 +172,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - `.sidebar-bottom` 在桌面端使用 `margin-top:auto`；账号信息 `.sidebar-account` 排在云端状态 `.cloud-state` 上方，分割线是 `.sidebar-account` 的 `border-top`；云端在线/离线文字始终是侧栏最下方项目。不要将云端状态放回账号上方。
 - `KnowledgeWorkspace.tsx` 的 `hasChanges` 必须使用 `stableSerialize()` 比较 Tiptap JSON，以递归排序对象键的方式消除 JSONB 键顺序变化；标题使用 `title.trim()` 与云端标题比较，tags 保持顺序敏感。不要恢复 `JSON.stringify(contentJson) !== JSON.stringify(activeDocument.content_json)` 这种直接比较。
 - Toast 样式目标最大宽度 330px，采用更紧凑的 padding / gap / shadow。继续让 `error`、`notice`、`localDraftError` 自动消失；草稿恢复 toast 必须保留恢复/丢弃按钮和 toast 收起后的 footer 恢复入口。
+- Stage 12 扩充工具栏时保持唯一 `KnowledgeToolbar` 挂载点；新增工具必须使用 `ToolButton` 保留 mousedown preventDefault，避免点击工具栏丢失正文选区。不要在 `KnowledgeEditor` 内再渲染工具栏。
+- Toast 成功提示优先简短表达动作结果，不追加当前视图保持不变等实现细节；新建笔记提示只显示创建结果。冲突和本机草稿恢复等需要用户采取后续操作的消息，可保留必要操作说明。
 - Stage 11 代码提交 `f3b6003869b26d27931de2c1477f777a43496338`；GitHub Actions Run #89（49965651338）Build 与 Deploy 成功。文档提交 `1e2904ec797273ed42cc4c7c250e6945870c511f`；Run #90（49965693816）Build 与 Deploy 成功。
 - 实际浏览器状态仍须由用户设备验证：硬刷新后编辑正文 JSONB、标题和标签，确认自动保存状态回到「已同步至云端」；另需验收 toolbar/contenteditable 单实例、PC/手机吸顶、附件上传预览、离线草稿恢复与多端冲突。CI 成功不能替代浏览器端端到端验收。

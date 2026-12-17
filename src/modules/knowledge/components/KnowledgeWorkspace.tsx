@@ -425,9 +425,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       const created = await createKnowledgeDocument(client, userId, targetFolderId)
       setDocuments((current) => [created, ...current])
       const targetFolder = folders.find((folder) => folder.id === targetFolderId)
-      setNotice(targetFolder
-        ? '已在「' + targetFolder.name + '」中新建笔记，当前文件夹视图保持不变。'
-        : '笔记已创建，当前视图保持不变。')
+      setNotice(targetFolder ? '已在「' + targetFolder.name + '」中新建笔记' : '笔记已创建')
       // Preserve filter, folder, scroll position and current editor selection.
       // The new note is added to the current list without navigating away.
     } catch (createError) {
@@ -533,7 +531,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         return
       }
       setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
-      setNotice(updated.is_archived ? '笔记已归档，可在归档列表中恢复。' : '笔记已恢复到全部笔记。')
+      setNotice(updated.is_archived ? '笔记已归档' : '笔记已恢复')
       if (!updated.is_archived && filterMode === 'archived') {
         setFilterMode('all')
       }
