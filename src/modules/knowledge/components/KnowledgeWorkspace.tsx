@@ -92,6 +92,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [tagInput, setTagInput] = useState('')
+  const [showAllStatusTags, setShowAllStatusTags] = useState(false)
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
   const [mediaUploading, setMediaUploading] = useState(false)
@@ -337,6 +338,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   useEffect(() => { void refresh() }, [refresh])
 
   useEffect(() => {
+    setShowAllStatusTags(false)
     if (!activeDocument) {
       setTagInput('')
       setLocalDraftAvailable(null)
@@ -1033,29 +1035,35 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             {activeDocument ? <>
               <div className="note-editor" ref={noteEditorRef}>
                 <div className="note-statusbar" role="group" aria-label="笔记状态栏">
-                  {notesCollapsed && <button type="button" className="statusbar-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
-                  <input className="note-title-input statusbar-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
-                  <span className="statusbar-divider" aria-hidden="true"/>
-                  <label className="statusbar-folder" title="笔记分类">
-                    <Folder size={13}/>
-                    <select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
-                      <option value="">未分类</option>
-                      {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
-                    </select>
-                  </label>
-                  <span className="statusbar-divider" aria-hidden="true"/>
-                  <div className="statusbar-tags" aria-label="笔记标签">
-                    <Tag size={13}/>
-                    {tags.map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
-                    <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
+                  <div className="statusbar-primary">
+                    {notesCollapsed && <button type="button" className="statusbar-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                    <input className="note-title-input statusbar-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
                   </div>
                   <span className="statusbar-divider" aria-hidden="true"/>
-                  <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span>
-                  <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
-                  <span className="statusbar-divider" aria-hidden="true"/>
-                  <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'} title={saving ? '正在保存到云端' : mediaUploading ? '正在上传媒体' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
-                    {saving ? '保存中' : mediaUploading ? '上传中' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
-                  </span>
+                  <div className="statusbar-taxonomy">
+                    <label className="statusbar-folder" title="笔记分类">
+                      <Folder size={13}/>
+                      <select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
+                        <option value="">未分类</option>
+                        {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
+                      </select>
+                    </label>
+                    <span className="statusbar-taxonomy-divider" aria-hidden="true"/>
+                    <div className={showAllStatusTags ? 'statusbar-tags expanded' : 'statusbar-tags'} aria-label="笔记标签">
+                      <Tag size={13}/>
+                      {tags.slice(0, showAllStatusTags ? tags.length : 2).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                      {tags.length > 2 && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={showAllStatusTags} aria-label={showAllStatusTags ? '收起其余标签' : '查看其余标签'} title={showAllStatusTags ? '收起标签' : '查看其余标签'}>{showAllStatusTags ? '收起' : '+' + (tags.length - 2)}</button>}
+                      <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
+                    </div>
+                  </div>
+                  <div className="statusbar-meta">
+                    <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span>
+                    <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
+                    <span className="statusbar-divider" aria-hidden="true"/>
+                    <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'} title={saving ? '正在保存到云端' : mediaUploading ? '正在上传媒体' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
+                      {saving ? '保存中' : mediaUploading ? '上传中' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
+                    </span>
+                  </div>
                   <div className="statusbar-actions" aria-label="笔记操作">
                     {localDraftAvailable && !showLocalDraftToast && <button className="statusbar-text-action" type="button" onClick={restoreLocalDraft} title="恢复本机草稿">恢复草稿</button>}
                     <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={14} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>

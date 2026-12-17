@@ -892,3 +892,187 @@
     max-width: 112px;
   }
 }
+
+
+/* Stage 26: refine the one-line status bar into left, metadata and action zones. */
+.note-editor > .note-statusbar {
+  gap: 9px;
+  padding: 4px 8px;
+}
+.statusbar-primary {
+  display: flex;
+  align-items: center;
+  flex: 1 1 205px;
+  min-width: 145px;
+  max-width: 310px;
+  gap: 7px;
+}
+.note-statusbar .statusbar-title-input {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex: 1 1 auto;
+}
+.statusbar-taxonomy {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 390px;
+  gap: 9px;
+}
+.statusbar-taxonomy-divider {
+  width: 1px;
+  height: 16px;
+  flex: 0 0 1px;
+  background: #e9eee7;
+}
+.statusbar-tags {
+  width: auto;
+  min-width: 78px;
+  max-width: 224px;
+  flex: 0 1 224px;
+  overflow: hidden;
+}
+.statusbar-tags.expanded {
+  max-width: 300px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.statusbar-tags-more {
+  flex: 0 0 auto;
+  min-width: 27px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid #e3ebe1;
+  border-radius: 6px;
+  background: #f6f9f4;
+  color: #66846a;
+  font-size: 9px;
+  cursor: pointer;
+}
+.statusbar-tags-more:hover {
+  border-color: #cbdcc8;
+  background: #edf4eb;
+}
+.statusbar-meta {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 9px;
+  min-width: 0;
+  margin-left: auto;
+  padding-left: 7px;
+}
+.statusbar-updated {
+  gap: 4px;
+  font-size: 9px;
+}
+.statusbar-actions {
+  position: sticky;
+  right: 0;
+  z-index: 4;
+  flex: 0 0 auto;
+  margin-left: 0;
+  padding-left: 7px;
+  background: linear-gradient(90deg, rgba(250,252,249,0), rgba(250,252,249,.98) 12px);
+  box-shadow: -7px 0 10px rgba(39,65,47,.035);
+}
+.statusbar-actions::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7px;
+  pointer-events: none;
+}
+.statusbar-text-action {
+  padding: 0 7px;
+}
+.note-statusbar .statusbar-icon-button {
+  width: 27px;
+  height: 27px;
+  flex-basis: 27px;
+}
+.note-statusbar .statusbar-save-button {
+  width: 29px;
+  height: 29px;
+}
+@media (min-width: 761px) {
+  .note-editor > .note-statusbar {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+@media (max-width: 1100px) {
+  .statusbar-primary {
+    flex-basis: 175px;
+    min-width: 130px;
+    max-width: 230px;
+  }
+  .statusbar-taxonomy {
+    gap: 7px;
+    max-width: 300px;
+  }
+  .statusbar-tags {
+    max-width: 155px;
+  }
+  .statusbar-updated {
+    font-size: 8px;
+  }
+  .statusbar-meta {
+    gap: 6px;
+  }
+}
+@media (max-width: 760px) {
+  .note-editor > .note-statusbar {
+    gap: 7px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .statusbar-primary {
+    flex: 0 0 155px;
+    min-width: 135px;
+    max-width: 155px;
+  }
+  .statusbar-taxonomy {
+    flex: 0 0 auto;
+    max-width: 260px;
+  }
+  .statusbar-tags {
+    max-width: 145px;
+  }
+  .statusbar-tags.expanded {
+    max-width: 235px;
+  }
+  .statusbar-meta {
+    margin-left: 0;
+    gap: 7px;
+    padding-left: 0;
+  }
+  .statusbar-actions {
+    right: 0;
+    padding-left: 7px;
+  }
+  .note-editor > .tiptap-toolbar {
+    top: 45px;
+  }
+}
+@media (max-width: 420px) {
+  .statusbar-primary {
+    flex-basis: 140px;
+    min-width: 120px;
+    max-width: 140px;
+  }
+  .statusbar-taxonomy {
+    gap: 6px;
+  }
+  .statusbar-tags {
+    max-width: 120px;
+  }
+  .statusbar-tags.expanded {
+    max-width: 190px;
+  }
+  .statusbar-version {
+    display: none;
+  }
+}
