@@ -27,7 +27,7 @@
 - [x] 创建个人 Supabase Auth 用户并关闭公开注册（由项目所有者完成）。
 - [x] 修复 TypeScript TS6133：移除 App.tsx 未使用的 Layers3 import。
 - [x] GitHub Actions Run #6（49944164160）：TypeScript、Vite build、Pages artifact upload、Deploy 均成功。
-- [x] GitHub Actions Run #7（49944168643）：Supabase 配置校验、TypeScript、Vite build、Pages artifact upload 均成功；部署任务已进入等待队列/执行调度。
+- [x] GitHub Actions Run #7（49944168643）：Supabase 配置校验、TypeScript、Vite build、Pages artifact upload 和 Pages Deploy 全部成功。
 - [ ] 在真实浏览器中完成个人账号登录验收。
 - [ ] 生成并提交 package-lock.json，之后将 CI 安装命令从 npm install 改为 npm ci。
 
