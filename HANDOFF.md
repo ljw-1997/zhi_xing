@@ -109,6 +109,9 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - PC： `.knowledge-sidebar` 使用 sticky + 100dvh；当前 Stage 10 将侧栏固定为视口总高度，标签 `.tag-list` 和文件夹 `.folder-list` 独立纵向滚动，禁止让整个侧栏出现纵向滚动条。顶部 `.knowledge-topbar` 使用 sticky，保持搜索和数据/备份入口可访问。
 - 手机（<=760px）：侧栏恢复普通文档流；顶部工具栏吸顶。标签区 `.tag-section` 和文件夹容器 `.folder-list` 使用横向滚动，文件夹 DOM 必须保留 `.folder-list` 包裹层。
 - 手机笔记列表取消 330px max-height 与 hidden 裁切，采用自然展开；正文也保持页面自然纵向滚动，不擅自给 Tiptap 正文添加独立纵向滚动条。
+- 桌面笔记列表：.notes-panel 使用 min(720px, max(360px, calc(100dvh - 250px))) 高度，.notes-panel > .notes-list 为 flex:1; min-height:0; overflow-y:auto; overscroll-behavior-y:contain，标题 .panel-heading 固定 54px 不随列表挤压。笔记项保持自然高度，由列表内部滚动。
+- 手机（<=760px）：覆盖桌面限制，.notes-panel 高度 auto、overflow:visible，.notes-list 自然展开、overflow:visible，避免列表内部嵌套纵向滚动；沿用 760px 双列、420px 单列。
+- 引用块 Stage 15：.tiptap-content blockquote 使用相对字号（.94em）、1.72 桌面/1.7 手机行高、紧凑 .55em 段落间距和相对内边距；第一子元素顶部与最后子元素底部 margin 清零，长引用高度随内容自然增长，不固定高度。
 - 涉及滚动行为的 CSS 集中在 `src/styles.css` 的 Stage 5 追加区，避免随意改动历史断点规则；若调整断点，需一并检查 760px、420px。
 - 尚未完成人工设备验收：360px / 390px 手机、平板、桌面短视口；检查 sticky 行为、横向滑动、键盘焦点、弹窗 z-index 和减少动态效果设置。
 
@@ -207,3 +210,11 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 工具栏在根容器的 `onPointerDownCapture` 记录 ProseMirror `{from,to}`，所有格式化/结构命令通过 `runToolbarCommand()` 先 focus 再 setTextSelection，最后在同一 chain 内运行命令。新增工具或改动菜单时必须沿用该 helper；不要直接写 `editor.chain().focus().<command>()`，否则容易丢失外部工具栏点击前的文本选区。
 - 字体颜色/高亮弹出面板使用同一 `runToolbarCommand`；链接输入框弹窗在显示期间保留保存的选区；插入文件时将工具栏捕获的选区随文件选择回调传入，在异步上传后恢复位置再 insertContent。
 - 保存状态与手动保存按钮在笔记顶部、标题输入框之前；保持移动端同一行可换行，冲突时仍使用「载入云端版本」替代保存按钮。
+
+
+## Stage 15：引用块与笔记列表滚动
+
+- 引用块样式在 styles.css 末尾 Stage 15：用相对字号和行高跟随编辑器 desktop/mobile 字体缩放；块容器不固定高度，段落间距及首尾 margin 受控。不要恢复旧的 12px/line-height 1.9 基础引用样式。
+- 桌面笔记列表是独立滚动容器，面板标题保持固定；滚动条只出现在列表内容区，列表项不能被压扁（flex:none）。父列表的 overscroll-behavior-y:contain 防止滚动到列表底部时意外滚动页面。
+- 手机笔记列表必须保持自然展开、页面自然纵向滚动，不要恢复旧的 330px max-height 或 overflow:hidden。760px 以下覆盖 desktop 独立滚动，420px 以下单列卡片。
+- 验收：桌面长列表内部滚动；手机列表无内部纵向滚动；短/长引用、引用中的多段文字和列表均无多余上下留白。
