@@ -380,3 +380,11 @@
     transition: none;
   }
 }
+
+
+/* Collapsing the list on narrow screens must also collapse its reserved grid row. */
+@media (max-width: 760px) {
+  .knowledge-workarea.notes-collapsed {
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
