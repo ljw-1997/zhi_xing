@@ -208,9 +208,9 @@ function ColorMenu({
 }
 
 /**
- * The Tiptap React adapter owns the ProseMirror view lifecycle.
- * React renders exactly one EditorContent host; no imperative DOM mounting.
- * The parent key is the lifecycle boundary for document switches/restores.
+ * One persistent React host owns the editor surface. Tiptap Core instances
+ * are explicitly created and destroyed on document transitions, so the host
+ * can contain only one ProseMirror view at a time.
  */
 export function KnowledgeEditor({
   client, userId, documentId, editorReloadKey, content, mediaUploading,
