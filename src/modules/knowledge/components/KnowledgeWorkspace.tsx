@@ -331,9 +331,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   async function loadCloudVersion() {
     if (!window.confirm('载入云端版本会放弃当前本地草稿，是否继续？')) return
-    setConflict(false)
     await refresh(true)
     setEditorReloadKey((current) => current + 1)
+    setConflict(false)
     setError('')
     setNotice('已载入云端最新版本')
   }
