@@ -147,7 +147,7 @@ interface KnowledgeEditorProps {
   onInsertImages: (files: File[], selection: SavedEditorSelection | null, editor: Editor) => void
   onInsertAttachments: (files: File[], selection: SavedEditorSelection | null, editor: Editor) => void
   onChange: (value: TiptapDocument) => void
-  onEditorReady: (documentId: string, editor: Editor | null) => void
+  onEditorReady: (documentId: string, editor: Editor | null, owner?: Editor) => void
 }
 
 type SavedEditorSelection = { from: number; to: number }
@@ -253,7 +253,7 @@ export function KnowledgeEditor({
   useEffect(() => {
     if (!editor) return
     onEditorReady(documentId, editor)
-    return () => onEditorReady(documentId, null)
+    return () => onEditorReady(documentId, null, editor)
   }, [documentId, editor, onEditorReady])
 
   return <div className="tiptap-editor" data-document-id={documentId}>
