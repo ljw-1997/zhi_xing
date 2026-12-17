@@ -165,3 +165,10 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 「删除全部笔记」未执行：该操作涉及不可逆地删除当前账户的所有笔记及其 Storage 附件。只有收到项目所有者对清空范围的明确确认后才可操作；普通 UI 修改不得调用批量删除。
 - 附件和备份子组件：`AttachmentsPanel`、`DataManagementDialog` 通过 `onNotify(message, 'success' | 'error')` 将结果消息交给 Workspace 的 Toast；禁止在这些组件内部重新增加 `error` / `notice` 结果条幅。上传进度、忙碌状态和用量加载状态仍可在对应操作区域内显示。
 - Realtime echo guard：`persistDraft()` 收到成功更新后，必须在 `setDocuments()` 前同步推进 `draftRef.current.version`，避免 React 下一次 render 前迟到的本机 Realtime echo 被识别成云端冲突。
+
+## Stage 11：保存状态与侧栏底部规范
+
+- `.sidebar-bottom` 在桌面端使用 `margin-top:auto`；账号信息 `.sidebar-account` 排在云端状态 `.cloud-state` 上方，分割线是 `.sidebar-account` 的 `border-top`；云端在线/离线文字始终是侧栏最下方项目。不要将云端状态放回账号上方。
+- `KnowledgeWorkspace.tsx` 的 `hasChanges` 必须使用 `stableSerialize()` 比较 Tiptap JSON，以递归排序对象键的方式消除 JSONB 键顺序变化；标题使用 `title.trim()` 与云端标题比较，tags 保持顺序敏感。不要恢复 `JSON.stringify(contentJson) !== JSON.stringify(activeDocument.content_json)` 这种直接比较。
+- Toast 样式目标最大宽度 330px，采用更紧凑的 padding / gap / shadow。继续让 `error`、`notice`、`localDraftError` 自动消失；草稿恢复 toast 必须保留恢复/丢弃按钮和 toast 收起后的 footer 恢复入口。
+- Stage 11 改动提交 f3b6003；实际编辑状态在用户设备仍需验证是否回到「已同步至云端」，尤其是正文 JSONB、标题和标签分别修改后。
