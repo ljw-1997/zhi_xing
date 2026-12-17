@@ -128,7 +128,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## Stage 8：附件折叠与返回顶部
 
-- `AttachmentsPanel.tsx` 的附件区默认折叠；使用 `useId`、`aria-expanded` 和 `aria-controls` 管理可访问性。上传时自动展开；附件数、刷新与上传入口常驻，错误/成功消息在折叠时可见。
+- `AttachmentsPanel.tsx` 的附件区默认折叠；使用 `useId`、`aria-expanded` 和 `aria-controls` 管理可访问性。上传时自动展开；附件数、刷新与上传入口常驻。Stage 10 起上传/删除/刷新结果统一经 `onNotify` 进入 Workspace 右上角 Toast，不在附件面板内部重复显示结果横幅，因此面板折叠时提示仍可见。
 - `KnowledgeWorkspace.tsx` 的返回顶部按钮在 window.scrollY > 560 时显示；点击时检测 prefers-reduced-motion 决定 smooth 或 auto。
 - `src/styles.css` 的 Stage 8 区域负责附件折叠控件和返回顶部按钮的样式，浮动按钮 z-index 低于 sticky 顶栏和弹窗。
 - 人工验收仍待完成：附件区开合与上传自动展开、离线提示、手机安全区与返回顶部，以及工具栏无重复渲染。

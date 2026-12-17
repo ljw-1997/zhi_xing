@@ -78,7 +78,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 Stage 6 优化编辑器长文体验：正文阅读列最大宽度约 760px；桌面正文 15px / 1.95 行高，手机正文 16px / 1.9 行高；标题、列表、引用和代码块采用独立间距与行高。编辑器上方的元信息、标签和正文提示区垂直留白已收紧。早期曾因编辑器生命周期管理不当出现重复 toolbar/contenteditable；Stage 7 的 `@tiptap/core new Editor()`、手动 ref host 与 `replaceChildren()` 方案已废弃，不得恢复。当前 Stage 9 采用 Tiptap 官方 React 集成 `useEditor + EditorContent` 管理唯一编辑器实例，`KnowledgeEditor` 只负责正文；唯一格式工具栏由 `KnowledgeWorkspace` 在编辑器外部挂载，并通过 `useEditorState` 读取状态。工具栏桌面端 `top:82px`、手机端 `top:65px` 吸顶；正文仍保持页面自然滚动。真实浏览器单实例、选区格式化及移动端吸顶验收仍待完成。
 
-Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认折叠，标题行保留附件数量、刷新与上传入口；展开使用 aria-expanded / aria-controls，点击上传会自动展开，错误/成功提示在折叠时仍可见。页面滚动超过 560px 后显示返回顶部浮动按钮，并尊重 prefers-reduced-motion。附件折叠、上传流程和浮动按钮的真实设备验收仍待完成。
+Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认折叠，标题行保留附件数量、刷新与上传入口；展开使用 aria-expanded / aria-controls，点击上传会自动展开。Stage 10 起附件操作结果通过工作台统一 Toast 通知，提示不依赖附件面板是否展开。页面滚动超过 560px 后显示返回顶部浮动按钮，并尊重 prefers-reduced-motion。附件折叠、上传流程和浮动按钮的真实设备验收仍待完成。
 
 
 ## 5.2 工作台操作、保存状态与通知（Stage 10–11）
@@ -113,4 +113,4 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 
 ## 10. 质量门槛
 
-严格 TypeScript；package-lock.json（lockfileVersion 3）已提交，GitHub Actions 使用 npm ci；提交前跑 npm run typecheck 和 npm run build。每次数据库迁移后核验表、索引、GRANT、RLS 和 Storage policies。业务查询需有加载、空和错误状态。移动端覆盖 360px；键盘操作使用 :focus-visible 焦点环；动效响应 prefers-reduced-motion。 页面滚动验收需覆盖 360px/390px 手机、平板与桌面视口高度；检查固定顶栏、侧栏自身滚动、横向分类、焦点可见性和弹窗层级。
+严格 TypeScript；package-lock.json（lockfileVersion 3）已提交，GitHub Actions 使用 npm ci；提交前跑 npm run typecheck 和 npm run build。每次数据库迁移后核验表、索引、GRANT、RLS 和 Storage policies。业务查询需有加载、空和错误状态。移动端覆盖 360px；键盘操作使用 :focus-visible 焦点环；动效响应 prefers-reduced-motion。 页面滚动验收需覆盖 360px/390px 手机、平板与桌面视口高度；检查固定顶栏、PC 侧栏固定及标签/文件夹列表独立滚动、手机分类横向滚动、焦点可见性和弹窗层级。
