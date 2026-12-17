@@ -687,6 +687,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (outdated && !window.confirm('本机草稿基于云端旧版本（本地版本 ' + localDraftAvailable.base_version + '，当前云端版本 ' + activeDocument.version + '）。恢复后需要你手动确认保存，保存可能覆盖云端当前内容。确定恢复到编辑器？')) return
     setTitle(localDraftAvailable.title)
     setContentJson(localDraftAvailable.content_json)
+    if (activeEditor && !activeEditor.isDestroyed) {
+      activeEditor.commands.setContent(localDraftAvailable.content_json, { emitUpdate: false })
+    }
     setTags(localDraftAvailable.tags ?? [])
     setLocalDraftAvailable(null)
     setConflict(false)
