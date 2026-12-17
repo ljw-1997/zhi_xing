@@ -63,7 +63,7 @@ export async function updateKnowledgeDocument(
   client: SupabaseClient,
   userId: string,
   document: Pick<KnowledgeDocument, 'id' | 'version'>,
-  patch: Partial<Pick<KnowledgeDocument, 'title' | 'content_json' | 'folder_id' | 'is_favorite' | 'is_archived'>>,
+  patch: Partial<Pick<KnowledgeDocument, 'title' | 'content_json' | 'folder_id' | 'tags' | 'is_favorite' | 'is_archived'>>,
 ): Promise<KnowledgeDocument | null> {
   const { data, error } = await client
     .from('knowledge_documents')

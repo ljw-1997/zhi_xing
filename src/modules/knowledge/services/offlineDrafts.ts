@@ -23,7 +23,7 @@ function openDatabase(): Promise<IDBDatabase> {
   }
   if (databasePromise) return databasePromise
 
-  databasePromise = new Promise((resolve, reject) => {
+  const openingPromise: Promise<IDBDatabase> = new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
     request.onupgradeneeded = () => {
       const database = request.result
@@ -38,11 +38,12 @@ function openDatabase(): Promise<IDBDatabase> {
     }
     request.onerror = () => reject(request.error ?? new Error('无法打开本机草稿数据库。'))
     request.onblocked = () => reject(new Error('本机草稿数据库正在被其他页面升级，请关闭重复的知行标签页后重试。'))
-  }).catch((error: unknown) => {
-    databasePromise = null
-    throw error
   })
-  return databasePromise
+  databasePromise = openingPromise
+  void openingPromise.catch(() => {
+    if (databasePromise === openingPromise) databasePromise = null
+  })
+  return openingPromise
 }
 
 function transactionDone(transaction: IDBTransaction): Promise<void> {
