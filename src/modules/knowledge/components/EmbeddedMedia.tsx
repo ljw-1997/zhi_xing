@@ -178,7 +178,7 @@ export const EmbeddedAttachmentNode = Node.create<EmbeddedMediaOptions>({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ['div', mergeAttributes(HTMLAttributes, { 'data-embedded-attachment': 'true' }), 0]
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-embedded-attachment': 'true' }), ['span', {}, String(HTMLAttributes['data-file-name'] ?? '附件')]]
   },
 
   addNodeView() {
