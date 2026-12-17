@@ -250,10 +250,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (type === 'error') setError(message)
     else setNotice(message)
   }, [])
-  const handleEditorReady = useCallback((documentId: string, editor: Editor | null) => {
+  const handleEditorReady = useCallback((
+    documentId: string,
+    editor: Editor | null,
+    owner?: Editor,
+  ) => {
     setEditorBinding((current) => {
-      if (!editor) return current?.documentId === documentId ? null : current
-      if (editor.isDestroyed) return current?.documentId === documentId ? null : current
+      if (!editor) return owner && current?.editor === owner ? null : current
+      if (editor.isDestroyed) return current?.editor === editor ? null : current
       return { documentId, editor }
     })
   }, [])
@@ -895,14 +899,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   async function loadCloudVersion() {
     if (mediaUploading) { setError('媒体上传完成后再载入云端版本。'); return }
+    const targetDocumentId = activeDocument?.id
+    if (!targetDocumentId) return
     if (!window.confirm('载入云端版本会放弃当前本地草稿，是否继续？')) return
-    if (activeDocument) await deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
+    await deleteOfflineDraft(userId, targetDocumentId).catch(() => undefined)
     await refresh(true)
-    if (activeDocument) clearDocumentDraft(activeDocument.id)
+    clearDocumentDraft(targetDocumentId)
     setLocalDraftAvailable(null)
-    setDocumentRecoveryPending(activeDocument.id, false)
+    setDocumentRecoveryPending(targetDocumentId, false)
     setEditorReloadKey((current) => current + 1)
-    setDocumentConflict(activeDocument.id, false)
+    setDocumentConflict(targetDocumentId, false)
     setError('')
     setNotice('已载入云端最新版本')
   }
