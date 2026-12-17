@@ -5,7 +5,7 @@ import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Code2, FilePlus2, Heading1, Heading2, Heading3,
-  Highlighter, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Palette, Paperclip,
+  Highlighter, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Palette, 
   Pilcrow, Quote, Redo2, RemoveFormatting, Strikethrough, Underline as UnderlineIcon, Undo2,
 } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
