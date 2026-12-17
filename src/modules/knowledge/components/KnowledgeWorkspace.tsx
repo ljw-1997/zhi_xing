@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Pencil, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, LogOut, Maximize2, Minimize2, Pencil, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -114,6 +114,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [localDraftError, setLocalDraftError] = useState('')
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
   const [folderBusy, setFolderBusy] = useState(false)
+  const [isEditorFullscreen, setIsEditorFullscreen] = useState(false)
+  const [cssFullscreenFallback, setCssFullscreenFallback] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
   const [editorBinding, setEditorBinding] = useState<{ documentId: string; editor: Editor } | null>(null)
   const savingDocumentIdsRef = useRef(new Set<string>())
@@ -622,7 +624,27 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [visibleDocuments, selectedDocumentId, loading, persistDraft, selectDocumentState, preserveActiveDraftLocally, scrollSelectedNoteToTop])
 
   useEffect(() => {
+    function onFullscreenChange() {
+      const isNativeFullscreen = document.fullscreenElement === noteEditorRef.current
+      if (isNativeFullscreen) {
+        setCssFullscreenFallback(false)
+        setIsEditorFullscreen(true)
+      } else if (!cssFullscreenFallback) {
+        setIsEditorFullscreen(false)
+      }
+    }
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange)
+  }, [cssFullscreenFallback])
+
+  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && cssFullscreenFallback) {
+        event.preventDefault()
+        setCssFullscreenFallback(false)
+        setIsEditorFullscreen(false)
+        return
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
         void persistDraft(true, true)
@@ -639,7 +661,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
-  }, [persistDraft])
+  }, [persistDraft, cssFullscreenFallback])
 
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) {
@@ -975,9 +997,39 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (signOutError) setError('退出登录失败：' + signOutError.message)
   }
 
+  async function toggleEditorFullscreen() {
+    const target = noteEditorRef.current
+    if (!target) return
+
+    if (isEditorFullscreen) {
+      if (document.fullscreenElement === target) {
+        try {
+          await document.exitFullscreen()
+        } catch {
+          setError('无法退出浏览器全屏，请按 Esc 退出。')
+        }
+      } else {
+        setCssFullscreenFallback(false)
+        setIsEditorFullscreen(false)
+      }
+      return
+    }
+
+    if (typeof target.requestFullscreen === 'function') {
+      try {
+        await target.requestFullscreen()
+        return
+      } catch {
+        // Fall back to an app-level fullscreen layout when browser fullscreen is unavailable.
+      }
+    }
+    setCssFullscreenFallback(true)
+    setIsEditorFullscreen(true)
+  }
+
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
-  return <div className="knowledge-shell">
+  return <div className={cssFullscreenFallback ? 'knowledge-shell editor-fullscreen-fallback' : 'knowledge-shell'}>
     <aside className="knowledge-sidebar">
       <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
       <div className="sidebar-label">知识空间</div>
@@ -1104,6 +1156,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   </div>
                   <div className="statusbar-actions" aria-label="笔记操作">
                     {localDraftAvailable && !showLocalDraftToast && <button className="statusbar-text-action" type="button" onClick={restoreLocalDraft} title="恢复本机草稿">恢复草稿</button>}
+                    <button className="editor-icon-button statusbar-icon-button" type="button" onClick={() => void toggleEditorFullscreen()} aria-label={isEditorFullscreen ? '退出全屏编辑' : '全屏编辑'} title={isEditorFullscreen ? '退出全屏编辑（Esc）' : '全屏编辑'}><{ 'Minimize2' if False else 'Minimize2' } size={14}/></button>
                     <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={14} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
                     <button className="editor-icon-button statusbar-icon-button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}>{activeDocument.is_archived ? <ArchiveRestore size={14}/> : <Archive size={14}/>}</button>
                     <button className="editor-icon-button danger-icon statusbar-icon-button" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={14}/></button>

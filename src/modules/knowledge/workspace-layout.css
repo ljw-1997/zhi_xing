@@ -1259,3 +1259,105 @@
     margin: 0 -9px 0;
   }
 }
+
+
+/* Stage 32: distraction-free fullscreen editing, with a mobile-safe CSS fallback. */
+.note-editor:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100vh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: #fbfcfa;
+  box-shadow: none;
+}
+.note-editor:fullscreen > .note-statusbar {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+.note-editor:fullscreen > .tiptap-toolbar {
+  top: var(--note-statusbar-height, 46px);
+}
+
+.knowledge-shell.editor-fullscreen-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100vh;
+  max-height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: #f7f9f6;
+}
+.knowledge-shell.editor-fullscreen-fallback > .knowledge-sidebar,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-topbar,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-heading,
+.knowledge-shell.editor-fullscreen-fallback .notes-panel,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-footnote {
+  display: none !important;
+}
+.knowledge-shell.editor-fullscreen-fallback > .knowledge-main {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.knowledge-shell.editor-fullscreen-fallback .knowledge-content {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.knowledge-shell.editor-fullscreen-fallback .knowledge-workarea {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: block;
+  overflow: hidden;
+  gap: 0;
+}
+.knowledge-shell.editor-fullscreen-fallback .editor-panel {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.knowledge-shell.editor-fullscreen-fallback .note-editor {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: #fbfcfa;
+}
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .note-statusbar {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+}

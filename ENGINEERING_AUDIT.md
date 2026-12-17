@@ -172,3 +172,11 @@ alter default privileges for role postgres
 - 三个 UI 场景显示进度；进度事件来自 tus-js-client 的 chunk upload callbacks，状态区显示当前文件、百分比和字节数。
 - 未更改 Supabase 表、bucket、MIME、RLS 或 50 MiB 限制。npm audit、单元测试、typecheck、build 与 Pages Deploy 仍以本提交对应 CI 结果为准。
 - 未完成的人工验收：制造网络中断后恢复、重新选择同一文件续传；50 MiB 边界 PDF/PNG/ZIP；长文件恢复备份进度；两个标签页选同一文件时的并发行为。
+
+
+## Stage 32 — 全屏编辑模式审查补充
+
+- 新增状态栏全屏编辑切换按钮，编辑区进入全视口模式；隐藏应用侧栏、全局导航、笔记列表和页面说明。
+- 浏览器支持时使用 Fullscreen API；API 不可用或请求失败时使用 CSS fixed fallback。两种模式均提供状态栏退出入口，fallback 支持 Esc；原生模式由浏览器处理 Esc 并通过 fullscreenchange 同步状态。
+- 仅为前端表现层变化，不修改数据库、RLS、Storage、文件对象或文档格式。
+- CI 只验证依赖审计、单元测试、类型检查和构建部署；真实浏览器与移动端显示仍需人工验收。
