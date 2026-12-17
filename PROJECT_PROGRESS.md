@@ -115,7 +115,7 @@
 - [x] 由父组件 `key={documentId + editorReloadKey}` 作为唯一生命周期边界；不再使用 Tiptap React `useEditor` 的依赖数组触发编辑器实例替换。
 - [x] 每篇笔记只渲染一个 `role="toolbar"`，一个 mount host；工具栏状态通过 Editor transaction/selection 事件更新，React 状态更新排入 microtask。
 - [x] 保留普通文档流工具栏、正文阅读排版、自动保存回调、笔记切换和恢复后的重新挂载。
-- [ ] 最新提交 CI：TypeScript、Vite build、Pages artifact 和 GitHub Pages Deploy 正在执行；完成后以该次 Actions 为准。
+- [x] GitHub Actions Run #78（commit 0fdab0b）：TypeScript、Vite build、Pages artifact 和 GitHub Pages Deploy 全部成功。
 - [ ] 人工浏览器复验：硬刷新后页面只出现一组工具栏和一个正文区；切换笔记、恢复数据、连续编辑后仍保持单实例。
 
 
