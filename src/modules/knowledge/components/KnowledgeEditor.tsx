@@ -142,6 +142,9 @@ interface KnowledgeEditorProps {
   userId: string
   documentId: string
   content: TiptapDocument
+  mediaUploading: boolean
+  onInsertImages: (files: File[], selection: SavedEditorSelection | null, editor: Editor) => void
+  onInsertAttachments: (files: File[], selection: SavedEditorSelection | null, editor: Editor) => void
   onChange: (value: TiptapDocument) => void
   onEditorReady: (documentId: string, editor: Editor | null) => void
 }
@@ -209,7 +212,10 @@ function ColorMenu({
  * React renders exactly one EditorContent host; no imperative DOM mounting.
  * The parent key is the lifecycle boundary for document switches/restores.
  */
-export function KnowledgeEditor({ client, userId, documentId, content, onChange, onEditorReady }: KnowledgeEditorProps) {
+export function KnowledgeEditor({
+  client, userId, documentId, content, mediaUploading,
+  onInsertImages, onInsertAttachments, onChange, onEditorReady,
+}: KnowledgeEditorProps) {
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
@@ -249,15 +255,23 @@ export function KnowledgeEditor({ client, userId, documentId, content, onChange,
     return () => onEditorReady(documentId, null)
   }, [documentId, editor, onEditorReady])
 
-  return <div className="tiptap-editor">
-    {editor ? <EditorContent editor={editor}/> : <div className="tiptap-loading">正在准备编辑器…</div>}
+  return <div className="tiptap-editor" data-document-id={documentId}>
+    {editor ? <>
+      <KnowledgeToolbar
+        key={documentId + ':toolbar'}
+        editor={editor}
+        mediaUploading={mediaUploading}
+        onInsertImages={(files, selection) => onInsertImages(files, selection, editor)}
+        onInsertAttachments={(files, selection) => onInsertAttachments(files, selection, editor)}
+      />
+      <EditorContent editor={editor}/>
+    </> : <div className="tiptap-loading">正在准备编辑器…</div>}
   </div>
 }
 
 /**
- * A single toolbar lives in KnowledgeWorkspace, outside the editor view.
- * useEditorState subscribes to selection/transaction changes without creating
- * another editor or another toolbar DOM tree.
+ * The toolbar is mounted inside the document-keyed editor lifecycle.
+ * It can only observe and command the editor that owns this note.
  */
 export function KnowledgeToolbar({
   editor,
@@ -274,8 +288,8 @@ export function KnowledgeToolbar({
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const savedSelectionRef = useRef<SavedEditorSelection | null>(null)
 
-  // The toolbar sits outside EditorContent. Capture ProseMirror's selection
-  // before the browser moves focus, then restore it in the same command chain.
+  // Capture ProseMirror's selection before focus moves to a toolbar control,
+  // then restore it in the same command chain.
   function rememberSelection() {
     const { from, to } = editor.state.selection
     savedSelectionRef.current = { from, to }
