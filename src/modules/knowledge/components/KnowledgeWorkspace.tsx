@@ -242,6 +242,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const persistDraft = useCallback((confirmRecovery = false): Promise<boolean> => {
     if (savingPromiseRef.current) return savingPromiseRef.current
+    if (mediaUploading) return Promise.resolve(false)
     if (!activeDocument || !hasChanges) return Promise.resolve(true)
     if (recoveryPending && !confirmRecovery) return Promise.resolve(false)
     if (conflict) return Promise.resolve(false)
@@ -336,7 +337,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     })()
     savingPromiseRef.current = task
     return task
-  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags])
+  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading])
 
   useEffect(() => {
     if (!activeDocument || !hasChanges || conflict || recoveryPending) return
@@ -439,7 +440,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       }
     }
     function onBeforeUnload(event: BeforeUnloadEvent) {
-      if (!draftRef.current.hasChanges) return
+      if (!draftRef.current.hasChanges && !mediaUploading) return
       event.preventDefault()
       event.returnValue = ''
     }
@@ -874,11 +875,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   onChange={setContentJson} onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
                 <div className="editor-footer">
-                  <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
+                  <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : mediaUploading ? '正在上传媒体…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
                   {localDraftAvailable && !showLocalDraftToast && <button className="restore-draft-inline" type="button" onClick={restoreLocalDraft}>恢复本机草稿</button>}
                   {conflict
                     ? <button className="save-note-button conflict-load-button" type="button" onClick={() => void loadCloudVersion()}><Cloud size={15}/>载入云端版本</button>
-                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving}>{saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
+                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving || mediaUploading}>{mediaUploading ? '上传中…' : saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
                 </div>
               </div>
             </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
