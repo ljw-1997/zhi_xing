@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import {
-  Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
+  Archive, ArchiveRestore, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
   FileText, Folder, FolderPlus, LogOut, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
@@ -63,9 +63,17 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
   const [folderBusy, setFolderBusy] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
+  const [showBackToTop, setShowBackToTop] = useState(false)
   const savingRef = useRef(false)
   const savingPromiseRef = useRef<Promise<boolean> | null>(null)
   const draftRef = useRef({ documentId: null as string | null, hasChanges: false })
+
+  useEffect(() => {
+    const updateVisibility = () => setShowBackToTop(window.scrollY > 560)
+    updateVisibility()
+    window.addEventListener('scroll', updateVisibility, { passive: true })
+    return () => window.removeEventListener('scroll', updateVisibility)
+  }, [])
 
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
@@ -667,6 +675,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
       </div>
     </main>
+
+    {showBackToTop && <button type="button" className="back-to-top"
+      onClick={() => {
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
+      }}
+      aria-label="返回页面顶部" title="返回页面顶部"><ArrowUp size={18}/><span>顶部</span></button>}
 
     {showDataDialog && <DataManagementDialog client={client} userId={userId} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); setEditorReloadKey((current) => current + 1); setConflict(false); setError(""); }}/>} 
 
