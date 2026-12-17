@@ -121,9 +121,13 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## Stage 7：编辑工具栏重复显示修复
 
-- `KnowledgeWorkspace.tsx` 当前仅有一个 `KnowledgeEditor` 挂载点；`KnowledgeEditor.tsx` 仅输出一个 `role="toolbar"`。
-- 重复/残影问题通过撤销 `.tiptap-toolbar` 的 sticky、backdrop-filter 和阴影合成来规避；不要重新启用此组合，除非经过目标浏览器实测。
-- 保留正文最大宽度与字号/行高优化。Stage 7 的回归需检查切换笔记、恢复笔记、长文滚动后仍只有一个工具栏。
+- 当前 `KnowledgeWorkspace.tsx` 只有一个 `KnowledgeEditor` 挂载点，`KnowledgeEditor.tsx` 只有一份 `role="toolbar"` JSX 和一个内容 host。
+- 不再使用 `@tiptap/react` 的 `useEditor + EditorContent` 自动挂载流程；改为从 `@tiptap/core` 创建 `Editor`，通过唯一 `mountRef` 直接挂载。
+- 每次 effect setup 前执行 `mount.replaceChildren()`；cleanup 时执行 `instance.destroy()` 并再次清空 host，防止重复 ProseMirror/contenteditable 节点残留。不要删除这两处清理。
+- 父组件用 `key={activeDocument.id + ':' + editorReloadKey}` 控制每篇笔记/恢复后的生命周期；不要重新引入 `useEditor` deps 触发的额外实例替换。
+- Toolbar 的 active/undo/redo 状态通过 Tiptap transaction / selection 事件刷新；相关 React 状态更新用 `queueMicrotask` 排出同步事务回调。
+- 工具栏保持普通文档流；正文宽度和行距保留 Stage 6；编辑卡片保持 `overflow:hidden`。
+- 最新代码仍需人工浏览器验收：硬刷新后单个 toolbar + 单个 contenteditable，切换笔记、恢复数据、连续编辑后 DOM 数量始终为 1。
 
 ## Stage 8：附件折叠与返回顶部
 
