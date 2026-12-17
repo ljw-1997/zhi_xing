@@ -470,3 +470,11 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
     transform:none
   }
 }
+
+.attachments-tools{display:flex;align-items:center;gap:5px}
+.attachment-refresh{width:29px;height:29px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#86978a;transition:background .16s ease,color .16s ease,transform .16s ease}
+.attachment-refresh:hover:not(:disabled){background:#edf4eb;color:#547557;transform:rotate(12deg)}
+.attachment-refresh:disabled{opacity:.4;cursor:wait}
+.attachment-refresh:focus-visible{outline:2px solid #83a588;outline-offset:2px}
+@media(max-width:420px){.attachments-tools{gap:3px}.attachment-refresh{width:26px;height:26px}}
+@media(prefers-reduced-motion:reduce){.attachment-refresh{transition:none}.attachment-refresh:hover{transform:none}}
