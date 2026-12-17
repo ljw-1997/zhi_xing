@@ -146,7 +146,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [localDraftAvailable])
 
   documentsRef.current = documents
-  selectedDocumentIdRef.current = selectedDocumentId
 
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
@@ -161,13 +160,17 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const tags = activeDraft?.tags ?? activeDocument?.tags ?? []
 
   const selectDocumentState = useCallback((documentId: string | null) => {
-    selectedDocumentIdRef.current = documentId
-    const nextDocument = documentId ? documentsRef.current.find((item) => item.id === documentId) : null
-    draftRef.current = {
-      documentId,
-      hasChanges: false,
-      version: nextDocument?.version ?? 0,
+    const previousDocumentId = selectedDocumentIdRef.current
+    if (previousDocumentId !== documentId) {
+      selectionRequestRef.current += 1
+      const nextDocument = documentId ? documentsRef.current.find((item) => item.id === documentId) : null
+      draftRef.current = {
+        documentId,
+        hasChanges: false,
+        version: nextDocument?.version ?? 0,
+      }
     }
+    selectedDocumentIdRef.current = documentId
     setSelectedDocumentIdState(documentId)
   }, [])
 
@@ -482,7 +485,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           return
         }
         if (isActiveDocument) {
-          void refresh(true).then(() => setEditorReloadKey((current) => current + 1))
+          void refresh(true).then(() => {
+            setDocumentDraft(null)
+            setEditorReloadKey((current) => current + 1)
+          })
         } else {
           void refresh(true)
         }
@@ -500,9 +506,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (loading) return
     if (!visibleDocuments.some((document) => document.id === selectedDocumentId)) {
       const nextId = visibleDocuments[0]?.id ?? null
+      const requestId = ++selectionRequestRef.current
       void (async () => {
         const saved = await persistDraft()
-        if (saved) selectDocumentState(nextId)
+        if (saved && requestId === selectionRequestRef.current) selectDocumentState(nextId)
       })()
     }
   }, [visibleDocuments, selectedDocumentId, loading, persistDraft, selectDocumentState])
@@ -827,6 +834,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!window.confirm('载入云端版本会放弃当前本地草稿，是否继续？')) return
     if (activeDocument) await deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
     await refresh(true)
+    setDocumentDraft(null)
     setLocalDraftAvailable(null)
     setRecoveryPending(false)
     setEditorReloadKey((current) => current + 1)
