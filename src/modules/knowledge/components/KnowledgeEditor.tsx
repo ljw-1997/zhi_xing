@@ -270,7 +270,7 @@ export function KnowledgeEditor({
     }
   }, [client, userId, documentId, editorReloadKey])
 
-  return <div className="tiptap-editor" data-document-id={documentId}>
+  return <>
     {editor ? <KnowledgeToolbar
       key={documentId + ':toolbar'}
       editor={editor}
@@ -278,8 +278,8 @@ export function KnowledgeEditor({
       onInsertImages={(files, selection) => onInsertImages(files, selection, editor)}
       onInsertAttachments={(files, selection) => onInsertAttachments(files, selection, editor)}
     /> : <div className="tiptap-loading">正在准备编辑器…</div>}
-    <div ref={editorHostRef} className="tiptap-content-host"/>
-  </div>
+    <div ref={editorHostRef} className="tiptap-content-host" data-document-id={documentId}/>
+  </>
 }
 
 /**

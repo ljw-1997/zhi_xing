@@ -388,3 +388,81 @@
     grid-template-rows: minmax(0, 1fr);
   }
 }
+
+
+/* Stage 22: keep editor controls attached to the editor's actual scrollport. */
+/* The toolbar is now a direct child of .note-editor, so sticky positioning
+   follows the scrollport rather than the short-lived Tiptap layout wrapper. */
+.note-editor {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-editor > * {
+  flex-shrink: 0;
+}
+
+.note-editor > .tiptap-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 16;
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin: 12px 0 0;
+}
+
+.note-editor > .tiptap-content-host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 360px;
+  flex: 1 0 auto;
+}
+
+.note-editor > .tiptap-content-host > .tiptap-content {
+  display: block;
+  width: min(100%, 760px);
+  min-height: 360px;
+  height: auto;
+  flex: none;
+  margin-inline: auto;
+}
+
+.note-editor > .tiptap-loading {
+  flex: 1 0 340px;
+  min-height: 340px;
+}
+
+.note-editor > .attachments-panel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.note-editor > .editor-footer.editor-footer-bottom {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  z-index: 15;
+  align-self: stretch;
+  flex: 0 0 auto;
+  margin: 18px -10px 0;
+}
+
+@media (max-width: 760px) {
+  .note-editor > .tiptap-toolbar {
+    top: 0;
+    margin-top: 10px;
+  }
+
+  .note-editor > .editor-footer.editor-footer-bottom {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    margin: 16px -5px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-editor > .tiptap-toolbar {
+    scroll-behavior: auto;
+  }
+}
