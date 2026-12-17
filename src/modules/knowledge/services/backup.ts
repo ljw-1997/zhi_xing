@@ -56,6 +56,38 @@ function safeRelativePath(path: string): boolean {
   if (!path || path.length > 512 || path.startsWith('/') || path.includes('\\') || /[\u0000-\u001f]/.test(path)) return false
   return path.split('/').every((part) => part.length > 0 && part !== '.' && part !== '..')
 }
+function remapEmbeddedMediaPaths(value: unknown, sourcePrefix: string, targetPrefix: string): { value: unknown; changed: boolean } {
+  if (Array.isArray(value)) {
+    let changed = false
+    const next = value.map((item) => {
+      const result = remapEmbeddedMediaPaths(item, sourcePrefix, targetPrefix)
+      changed = changed || result.changed
+      return result.value
+    })
+    return { value: next, changed }
+  }
+  if (!value || typeof value !== 'object') return { value, changed: false }
+
+  const record = value as Record<string, unknown>
+  const next: Record<string, unknown> = {}
+  let changed = false
+  for (const [key, item] of Object.entries(record)) {
+    const result = remapEmbeddedMediaPaths(item, sourcePrefix, targetPrefix)
+    next[key] = result.value
+    changed = changed || result.changed
+  }
+
+  if ((record.type === 'embeddedImage' || record.type === 'embeddedAttachment') &&
+      record.attrs && typeof record.attrs === 'object') {
+    const attrs = next.attrs as Record<string, unknown>
+    const path = attrs.path
+    if (typeof path === 'string' && path.startsWith(sourcePrefix)) {
+      attrs.path = targetPrefix + path.slice(sourcePrefix.length)
+      changed = true
+    }
+  }
+  return { value: next, changed }
+}
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -334,6 +366,30 @@ export async function restoreBackup(
 
   const documentIdMap = ((restoreResult ?? {}) as { document_id_map?: Record<string, string> }).document_id_map ?? {}
   const warnings: string[] = []
+
+  // Merge restore allocates new document IDs. Update inline-media references in
+  // JSONB before moving staged objects from source IDs to their target folders.
+  if (mode === 'merge') {
+    for (const document of backup.documents) {
+      const targetDocumentId = documentIdMap[document.id]
+      if (!targetDocumentId) continue
+      const remapped = remapEmbeddedMediaPaths(
+        document.content_json,
+        userId + '/' + document.id + '/embedded-media/',
+        userId + '/' + targetDocumentId + '/embedded-media/',
+      )
+      if (!remapped.changed) continue
+      const { error } = await client.from('knowledge_documents')
+        .update({ content_json: remapped.value as DocumentRow['content_json'] })
+        .eq('id', targetDocumentId)
+        .eq('user_id', userId)
+      if (error) {
+        warnings.push('笔记已导入，但部分内嵌媒体引用未能更新；暂存附件已保留，请重新检查恢复结果。')
+        break
+      }
+    }
+  }
+
   if (mode === 'replace') {
     try {
       const currentObjects = await listUserStorageObjects(client, userId)
