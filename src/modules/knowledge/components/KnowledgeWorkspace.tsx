@@ -466,7 +466,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (saved) setSelectedDocumentId(documentId)
   }
 
-  async function insertMediaFiles(files: File[], kind: 'image' | 'attachment') {
+  async function insertMediaFiles(
+    files: File[],
+    kind: 'image' | 'attachment',
+    selection: { from: number; to: number } | null = null,
+  ) {
     if (!files.length) return
     if (!activeDocument || !activeEditor) {
       setError('请先打开一篇笔记。')
@@ -521,7 +525,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         return
       }
 
-      const inserted = targetEditor.chain().focus().insertContent(nodes).run()
+      const insertChain = targetEditor.chain().focus()
+      if (selection && selection.from >= 0 && selection.from <= selection.to &&
+        selection.to <= targetEditor.state.doc.content.size) {
+        insertChain.setTextSelection(selection)
+      }
+      const inserted = insertChain.insertContent(nodes).run()
       if (inserted) {
         setNotice(kind === 'image' ? '已插入 ' + nodes.length + ' 张图片' : '已插入 ' + nodes.length + ' 个附件')
       } else {
@@ -859,6 +868,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 </div>
               </div>
               <div className="note-editor">
+                <div className="editor-footer editor-footer-top">
+                  <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : mediaUploading ? '正在上传媒体…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
+                  {localDraftAvailable && !showLocalDraftToast && <button className="restore-draft-inline" type="button" onClick={restoreLocalDraft}>恢复本机草稿</button>}
+                  {conflict
+                    ? <button className="save-note-button conflict-load-button" type="button" onClick={() => void loadCloudVersion()}><Cloud size={15}/>载入云端版本</button>
+                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading}>{mediaUploading ? '上传中…' : saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
+                </div>
                 <input className="note-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
                 <div className="note-meta">
                   <label><Folder size={14}/><select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹"><option value="">未分类</option>{folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></label>
@@ -875,19 +891,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
                 {activeEditor && <KnowledgeToolbar editor={activeEditor} mediaUploading={mediaUploading}
-                  onInsertImages={(files) => { void insertMediaFiles(files, 'image') }}
-                  onInsertAttachments={(files) => { void insertMediaFiles(files, 'attachment') }}/>}
+                  onInsertImages={(files, selection) => { void insertMediaFiles(files, 'image', selection) }}
+                  onInsertAttachments={(files, selection) => { void insertMediaFiles(files, 'attachment', selection) }}/>}
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
                   client={client} userId={userId} documentId={activeDocument.id} content={activeDocument.content_json}
                   onChange={setContentJson} onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
-                <div className="editor-footer">
-                  <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : mediaUploading ? '正在上传媒体…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
-                  {localDraftAvailable && !showLocalDraftToast && <button className="restore-draft-inline" type="button" onClick={restoreLocalDraft}>恢复本机草稿</button>}
-                  {conflict
-                    ? <button className="save-note-button conflict-load-button" type="button" onClick={() => void loadCloudVersion()}><Cloud size={15}/>载入云端版本</button>
-                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading}>{mediaUploading ? '上传中…' : saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
-                </div>
+
               </div>
             </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
