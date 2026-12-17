@@ -400,13 +400,17 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!window.confirm('永久删除笔记「' + activeDocument.title + '」、其附件及未保存修改？此操作无法撤销。')) return
     setError('')
     try {
-      await removeKnowledgeAttachments(client, userId, activeDocument.id)
       await removeKnowledgeDocument(client, userId, activeDocument.id)
       const remaining = documents.filter((item) => item.id !== activeDocument.id)
       setDocuments(remaining)
       setSelectedDocumentId(remaining[0]?.id ?? null)
       void deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
-      setNotice('笔记已删除')
+      try {
+        await removeKnowledgeAttachments(client, userId, activeDocument.id)
+        setNotice('笔记及其附件已删除')
+      } catch (cleanupError) {
+        setError('笔记已删除，但附件清理失败；附件仍留在私有存储中。请稍后通过数据备份/空间清理复核。' + getErrorMessage(cleanupError))
+      }
     } catch (deleteError) {
       setError('删除笔记失败：' + getErrorMessage(deleteError))
     }
@@ -651,7 +655,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey} documentId={activeDocument.id}
                   content={activeDocument.content_json} onChange={setContentJson}/>
-                <AttachmentsPanel key={activeDocument.id} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline}/>
+                <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline}/>
                 <div className="editor-footer">
                   <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
                   <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving || conflict}>{saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>

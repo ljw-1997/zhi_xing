@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Download, File, FileText, Paperclip, Trash2, Upload } from 'lucide-react'
+import { Download, File, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
 import {
   listKnowledgeAttachments, removeKnowledgeAttachment, uploadKnowledgeAttachment,
   type KnowledgeAttachment,
@@ -87,11 +87,12 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
   return <section className="attachments-panel" aria-labelledby="attachments-heading">
     <div className="attachments-heading">
       <div><b id="attachments-heading"><Paperclip size={14}/>附件</b><span>{attachments.length} 个文件</span></div>
+      <div className="attachments-tools"><button type="button" className="attachment-refresh" onClick={() => void refresh()} disabled={loading || uploading} aria-label="刷新附件列表" title="刷新附件列表"><RefreshCw size={14}/></button>
       <label className={uploading || !isOnline ? 'attachment-upload disabled' : 'attachment-upload'}>
         <Upload size={14}/>{uploading ? '上传中…' : '添加附件'}
         <input type="file" multiple accept={ACCEPT} disabled={uploading || !isOnline}
           onChange={(event) => void handleFilesChange(event)} aria-label="选择要上传的附件"/>
-      </label>
+      </label></div>
     </div>
     <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX；单个文件最多 20 MB。文件仅对当前账号开放。</p>
     {uploadProgress && <div className="attachment-status" role="status" aria-live="polite">{uploadProgress}</div>}
