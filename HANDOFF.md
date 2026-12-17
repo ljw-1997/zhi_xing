@@ -105,9 +105,9 @@ Authentication → Users 创建个人账号。创建账号后关闭公开注册�
 - 文章与文件夹通过 (user_id, folder_id) 复合外键关联，删除文件夹会把 folder_id 置空，不会删除文章。
 - knowledge_documents.content_json 是 JSONB，结构与 Tiptap/ProseMirror 文档兼容；版本触发器在内容或元数据改变时递增 version。
 
-当前前端提供文件夹和文章 CRUD、收藏、搜索、Tiptap 3.35.2 StarterKit 富文本、约 0.9 秒防抖自动保存、手动立即保存、离开页面提醒，以及按当前用户过滤的 Realtime Postgres Changes 订阅。数据与备份入口使用 JSZip 3.10.1，导出分页读取知识库表和私有桶；manifest 记录 SHA-256，导入会检查文件路径、大小、账号 UUID、记录引用和每个文件哈希。单附件 20MB、ZIP 300MB、解压总量 500MB 为浏览器端安全上限。保存必须保留 id + user_id + version 条件；冲突时保留本地草稿并暂停自动保存，禁止静默覆盖。
+当前前端提供文件夹和文章 CRUD、收藏、搜索、Tiptap 3.35.2 StarterKit 富文本、约 0.9 秒防抖自动保存、手动立即保存、离开页面提醒，以及按当前用户过滤的 Realtime Postgres Changes 订阅。数据与备份入口使用 JSZip 3.10.1，导出分页读取知识库表和私有桶；manifest 记录 SHA-256，导入会检查文件路径、大小、账号 UUID、记录引用和每个文件哈希。单附件 50MB、ZIP 300MB、解压总量 500MB 为浏览器端安全上限。保存必须保留 id + user_id + version 条件；冲突时保留本地草稿并暂停自动保存，禁止静默覆盖。
 
-Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。标签/归档 UI、IndexedDB 本机草稿和每篇笔记附件管理 UI 已实现。附件以 user UUID / document UUID 为路径前缀，复用 private bucket 的 20 MB 限制与 MIME allow list；预览/下载只发放 1 小时签名 URL。合并恢复时由 RPC 的 document_id_map 将附件重新移动到目标笔记目录。仍需执行真实浏览器附件、备份、离线和多设备验收。
+Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。标签/归档 UI、IndexedDB 本机草稿和每篇笔记附件管理 UI 已实现。附件以 user UUID / document UUID 为路径前缀，复用 private bucket 的 50 MB 限制与 MIME allow list；预览/下载只发放 1 小时签名 URL。合并恢复时由 RPC 的 document_id_map 将附件重新移动到目标笔记目录。仍需执行真实浏览器附件、备份、离线和多设备验收。
 
 ## 数据库变更
 
@@ -364,3 +364,10 @@ The status and formatting rows now sit directly against each other without an ex
 
 
 Supabase 新建函数安全边界：global default privileges 已执行 `ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`。不要只做 `IN SCHEMA public` revoke，因为 schema-specific default privileges 不能覆盖全局 PUBLIC grant。生产版本号为 20261217075405；事务内临时函数探测验证 anon/authenticated 的 EXECUTE 均为 false。
+
+
+## Current handoff — Stage 29 50 MB attachment limit
+
+All application paths now share `src/modules/knowledge/services/attachmentLimits.ts`: `MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024` and label `50 MB`. Traditional attachments and embedded media enforce the same limit; backup export and restore use the same constant, so an accepted 50 MB file is also eligible for ZIP backup/restore subject to the separate 300 MB archive and 500 MB expanded-backup safety caps. UI copy and error messages say 50 MB.
+
+Production Supabase migration `20261217082723_increase_attachment_limit_to_50mb` is applied. The `knowledge-attachments` bucket was verified at `file_size_limit = 52428800` bytes and remains private with its original MIME allow-list and RLS policies. Supabase Free global upload size max is 50 MB; the global Storage Settings value remains authoritative and must not be lower than the bucket cap. Uploads above 6 MB are supported by standard upload, but Supabase recommends resumable/TUS for better reliability; adopting TUS is a separate future improvement.

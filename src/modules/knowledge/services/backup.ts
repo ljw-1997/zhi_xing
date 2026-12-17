@@ -1,12 +1,12 @@
 import JSZip from 'jszip'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize, remapEmbeddedMediaPaths } from './backupValidation'
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
 
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
 const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024
 const MAX_EXPANDED_BYTES = 500 * 1024 * 1024
-const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 const MAX_RECORDS = 20000
 const MAX_BACKUP_ATTACHMENTS = 10000
 
@@ -143,7 +143,7 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
 
   let expandedBytes = databaseFiles.reduce((sum, file) => sum + file.blob.size, 0)
   for (const object of storageObjects) {
-    if (object.size > MAX_ATTACHMENT_BYTES) throw new Error('附件超过 20 MB 限制，无法加入完整备份：' + object.path)
+    if (object.size > MAX_ATTACHMENT_BYTES) throw new Error('附件超过 ' + MAX_ATTACHMENT_SIZE_LABEL + ' 限制，无法加入完整备份：' + object.path)
     const { data, error } = await client.storage.from(BUCKET).download(object.path)
     if (error) throw error
     if (!data) throw new Error('无法下载附件：' + object.path)

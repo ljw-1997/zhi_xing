@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
 
 const BUCKET = 'knowledge-attachments'
-const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 const SIGNED_URL_SECONDS = 60 * 60
 const PAGE_SIZE = 1000
 
@@ -137,7 +137,7 @@ export async function uploadEmbeddedMedia(
 ): Promise<EmbeddedMediaUpload> {
   const prefix = getDocumentPrefix(userId, documentId)
   if (file.size <= 0) throw new Error('不能插入空文件。')
-  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个图片或附件不能超过 20 MB。')
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个图片或附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
   const contentType = resolveContentType(file)
   if (kind === 'image' && !contentType.startsWith('image/')) {
     throw new Error('请选择 JPG、PNG、WebP、GIF 或 AVIF 图片。')
@@ -222,7 +222,7 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
 export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, file: File): Promise<void> {
   const prefix = getDocumentPrefix(userId, documentId)
   if (file.size <= 0) throw new Error('不能上传空文件。')
-  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 20 MB。')
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
   const contentType = resolveContentType(file)
   const safeName = sanitizeFileName(file.name)
   const storagePath = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeName

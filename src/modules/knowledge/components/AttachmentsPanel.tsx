@@ -99,7 +99,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
       </div>
     </div>
     <div id={contentId} className="attachments-content" hidden={!expanded}>
-      <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX；单个文件最多 20 MB。文件仅对当前账号开放。</p>
+      <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX；单个文件最多 50 MB。文件仅对当前账号开放。</p>
       {uploadProgress && <div className="attachment-status" role="status" aria-live="polite">{uploadProgress}</div>}
       {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
         ? <div className="attachments-empty">这篇笔记还没有附件。</div>

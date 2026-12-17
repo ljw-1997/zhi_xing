@@ -39,7 +39,7 @@
 - 已应用 migration 与仓库原有迁移链一致；profiles、knowledge_folders、knowledge_documents 均启用 RLS。
 - knowledge_folders 与 knowledge_documents 对 authenticated 的 select/insert/update/delete policy 均限定 auth.uid() = user_id；UPDATE 同时具备 USING 与 WITH CHECK。
 - anon 对知识文件夹与笔记表的表级 CRUD 权限为 false。
-- knowledge-attachments bucket 为 private，上传上限 20 MiB，MIME allow-list 与应用一致；Storage 对象策略限制当前用户 UUID 根目录。
+- knowledge-attachments bucket 为 private，上传上限 50 MiB，MIME allow-list 与应用一致；Storage 对象策略限制当前用户 UUID 根目录。
 - restore_knowledge_snapshot 与 get_knowledge_usage 为 SECURITY INVOKER，执行权限只授予 authenticated，search_path 已固定。
 - Realtime publication 包含知识文件夹和笔记表。
 
@@ -143,3 +143,11 @@ alter default privileges for role postgres
 ```
 
 已在事务中临时创建 public function、table（含 bigserial）并检查新对象默认权限：anon/authenticated 对新函数 EXECUTE 均为 false；对新表 SELECT 均为 false；对新序列 USAGE 均为 false；事务最后 rollback。结合最终 default ACL 查询，public 新对象默认权限现为 opt-in。Storage schema 默认 ACL 保留 Supabase 平台自己的配置，未修改。
+
+
+## 附件上限调整补充（2026-12-17）
+
+- 应用端附件上传和正文嵌入媒体上限提高到 50 MiB（52,428,800 bytes），共用 `attachmentLimits.ts` 常量。
+- ZIP 导出和导入复用同一单文件限制；新增单元测试锁定此配额，避免上传成功但备份/恢复拒绝该文件。
+- 生产 migration `20261217082723_increase_attachment_limit_to_50mb` 已应用。查询确认 `storage.buckets.file_size_limit = 52428800`、`public = false)，原 MIME allow-list 未变化。
+- Supabase 文档：Free 项目全局上限最高 50 MB，Pro 及以上最高可配置 500 GB；bucket 限制不得超过项目全局上限。全局限制通过 Dashboard 的 Storage Settings 管理，bucket 行更新不能代替全局设置；若该设置曾被手动调低，需确保它至少为 50 MB。

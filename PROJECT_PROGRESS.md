@@ -386,3 +386,12 @@
 - [ ] 浏览器 E2E 与真实设备人工验收仍未执行，CI 通过不能替代此项。
 
 - [x] 生产权限第三道加固：应用 migration `20261217075405_revoke_global_public_function_execute`，撤销 postgres 新建函数默认继承的全局 PUBLIC EXECUTE；事务内创建临时函数/表/序列验证 anon 与 authenticated 默认都无执行/读取/使用权限，随后回滚测试对象。
+
+
+## Stage 29 — 附件上限提升至 50 MB
+
+- 附件和正文嵌入媒体统一使用 `attachmentLimits.ts` 中的单文件上限常量：50 MiB（52,428,800 bytes）。
+- ZIP 备份导出与导入复用同一个上限，避免出现“可以上传却无法备份/恢复”的限制不一致。
+- 上传区提示和超限错误同步更新为 50 MB；允许的 MIME 类型、私有 bucket、RLS 与签名 URL 机制不变。
+- 生产 Supabase migration `20261217082723_increase_attachment_limit_to_50mb` 已应用；`knowledge-attachments.file_size_limit` 已核验为 52,428,800，bucket 仍为 private。
+- Supabase Free 项目的全局单文件上传上限最高为 50 MB；bucket 级上限不能超过 Dashboard Storage Settings 中的项目全局上限。若全局设置被手动调低，仍需在 Dashboard 将其设为至少 50 MB。

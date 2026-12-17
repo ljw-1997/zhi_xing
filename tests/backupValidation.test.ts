@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize, remapEmbeddedMediaPaths } from '../src/modules/knowledge/services/backupValidation.ts'
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from '../src/modules/knowledge/services/attachmentLimits.ts'
 
 test('relative paths reject traversal, absolute paths, separators and controls', () => {
   assert.equal(isSafeRelativePath('user/doc/file.png'), true)
@@ -50,4 +51,9 @@ test('embedded paths are remapped deeply and only for owned media nodes', () => 
 test('documents without embedded media are returned unchanged', () => {
   const result = remapEmbeddedMediaPaths({type:'doc',content:[{type:'paragraph'}]},'user/a/','user/b/')
   assert.equal(result.changed,false)
+})
+
+test('attachment upload and restore limit matches Supabase Free maximum (50 MiB)', () => {
+  assert.equal(MAX_ATTACHMENT_BYTES, 50 * 1024 * 1024)
+  assert.equal(MAX_ATTACHMENT_SIZE_LABEL, '50 MB')
 })

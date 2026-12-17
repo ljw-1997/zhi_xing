@@ -70,7 +70,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 - knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
 - 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、字体颜色、多色高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。格式 mark 与文本对齐属性持久化在 ProseMirror JSONB 的 content_json 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。传统附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；正文内图片/附件由 EmbeddedMedia.tsx 的 Tiptap 自定义节点管理：图片采用 Tiptap Core 原生 ResizableNodeView 拖拽缩放，附件采用 Tiptap React NodeView；支持插入、图片尺寸持久化及附件下载。所有文件保存在用户 UUID / 笔记 UUID 的私有 Storage 路径下，正文媒体使用 embedded-media 子目录，单文件上限 20 MB，复用私有桶 MIME allow list 和 Storage RLS。正文 JSONB 仅保存对象路径与媒体元数据，不保存签名 URL；数据库不把 HTML 设为唯一数据源。
+当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、字体颜色、多色高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。格式 mark 与文本对齐属性持久化在 ProseMirror JSONB 的 content_json 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。传统附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；正文内图片/附件由 EmbeddedMedia.tsx 的 Tiptap 自定义节点管理：图片采用 Tiptap Core 原生 ResizableNodeView 拖拽缩放，附件采用 Tiptap React NodeView；支持插入、图片尺寸持久化及附件下载。所有文件保存在用户 UUID / 笔记 UUID 的私有 Storage 路径下，正文媒体使用 embedded-media 子目录，单文件上限 50 MB，复用私有桶 MIME allow list 和 Storage RLS。正文 JSONB 仅保存对象路径与媒体元数据，不保存签名 URL；数据库不把 HTML 设为唯一数据源。
 
 工作台滚动规则（Stage 5 / 10 / 15 / 16 / 17）：PC 端侧栏固定为视口高度（100dvh）并设置 overflow:hidden；标签 .tag-list、文件夹 .folder-list 各自独立纵向滚动。整个 .notes-panel（包括标题栏和卡片区）使用 sticky 固定，并按可用视口高度动态计算；只有列表卡片区内部滚动。保存状态与「立即保存」入口位于正文/附件之后的底部 sticky 操作栏。顶部格式工具栏跟随当前笔记编辑器挂载。手机端（<=760px）侧栏恢复自然布局，标签和文件夹列表分别横向滚动，笔记列表与正文随页面自然展开，不设置固定纵向高度、sticky 或纵向内滚动。真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
 
@@ -108,10 +108,10 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 - 正文图片和附件由 Tiptap 自定义原子节点 embeddedImage / embeddedAttachment 表示，React NodeView 负责呈现；KnowledgeEditor 仍只创建一个 EditorContent，工具栏仍由 KnowledgeWorkspace 单独挂载。
 - 媒体对象按当前用户和笔记分目录，具体路径为 <user_uuid>/<document_uuid>/embedded-media/<timestamp>-<random_uuid>-<filename>；正文 JSONB 只写 path、文件名、MIME、大小、alt 和图片 width/height 像素尺寸，不写入临时签名 URL。
 - 图片使用私有 Storage 限时签名 URL 显示，签名 URL 定期刷新；附件节点提供下载链接。尺寸调整采用 Tiptap Core 原生 ResizableNodeView 四角拖拽并保持纵横比；拖拽结束将像素 width/height 保存至图片节点 JSONB。旧版百分比宽度数据会兼容读取，不再提供自定义滑块/快捷比例调整条。
-- 插入前校验 MIME/扩展名和 20 MB 单文件限制；上传期间禁止切换/删除当前笔记、手动保存或退出，避免尚未关联到正文的对象被留在错误文档目录。
+- 插入前校验 MIME/扩展名和 50 MB 单文件限制；上传期间禁止切换/删除当前笔记、手动保存或退出，避免尚未关联到正文的对象被留在错误文档目录。
 - 删除正文媒体节点时，先通过现有 id + user_id + version 条件更新将新 content_json 保存成功，再调用 Supabase Storage API remove() 删除不再引用的对象；绝不通过 SQL 删除 storage.objects 行。Storage 清理失败会保留待删除路径并显示错误，后续保存会再次尝试。离线编辑时对象清理推迟到联网保存成功之后。
 - 删除整篇笔记时，附件清理服务会递归遍历该笔记目录，覆盖普通附件及 embedded-media 子目录。
-- 没有新增数据库表或放宽 Storage RLS；继续使用既有 private bucket、本人目录策略和 MIME/20 MB 限制。当前 Supabase bucket versioning_status 为 DISABLED，通过 Storage API 成功删除的对象不保留历史版本占用。
+- 没有新增数据库表或放宽 Storage RLS；继续使用既有 private bucket、本人目录策略和 MIME/50 MB 限制。当前 Supabase bucket versioning_status 为 DISABLED，通过 Storage API 成功删除的对象不保留历史版本占用。
 - ZIP 备份递归包含 embedded-media 对象。合并恢复会根据 RPC 返回的 document_id_map 同时重写已导入笔记 JSONB 中媒体路径，再将 Storage 对象移动到新笔记目录；覆盖恢复保留原笔记 ID，无需改写路径。
 - 仍须人工验收：图片/附件插入与下载、尺寸调整、删除后 Storage 对象消失、自动保存期间删除/撤销边界、离线删除后联网清理，以及合并/覆盖恢复后媒体完整性。
 
@@ -141,7 +141,7 @@ KnowledgeEditor 持有一个稳定 React host（.tiptap-content-host），使用
 
 ## 7. 备份与恢复
 
-已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入先核对 ZIP 中央目录声明的解压大小，再逐个读取并验证 SHA-256、路径安全、文件清单、账号归属、行结构、文件夹引用和 20MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
+已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入先核对 ZIP 中央目录声明的解压大小，再逐个读取并验证 SHA-256、路径安全、文件清单、账号归属、行结构、文件夹引用和 50MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
 
 提供恢复预览、合并导入和覆盖恢复。合并导入为笔记/文件夹重新分配 ID，并对同名文件夹添加“导入”后缀；覆盖恢复保留原 ID。Storage 附件（包括正文 embedded-media）先上传到当前用户目录下的暂存路径，数据库恢复成功后再移动；合并恢复按 document ID 映射改写 JSONB 媒体路径，覆盖恢复保留文档 ID 并在数据库原子替换成功后清理旧附件。PostgreSQL migrations `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard` 与 `20261217015055_attachment_document_id_map` 提供 RPC；`restore_knowledge_snapshot` 为 SECURITY INVOKER，沿用 authenticated GRANT 与现有 RLS，单次数据库替换在一个事务中执行；同时返回源/目标 folder 和 document ID 映射，合并恢复后将附件移动到新文档 UUID 目录。附件 Storage API 与数据库无法组成跨服务事务，因此如果附件清理/移动失败，界面会给出警告并保留暂存对象，避免删除唯一副本。
 
@@ -202,3 +202,8 @@ On desktop, the sticky note list panel is sized to fit the visible region below 
 ## Supabase 新对象权限最终规则
 
 public schema 新建对象默认不给 anon、authenticated、service_role 权限；对函数还必须在 postgres 全局 default privileges 撤销 PUBLIC 的 EXECUTE，单独的 `IN SCHEMA public` revoke 不足以覆盖全局 PUBLIC 默认权限。当前生产迁移链：20261217074725（profiles 与 public 表/函数/序列 schema 默认权限）、20261217074828（序列默认 ACL）、20261217075405（全局函数 PUBLIC EXECUTE）。新对象需显式 GRANT，并在需要时编写 RLS。
+
+
+## 附件容量上限（2026-12-17）
+
+当前附件与正文内嵌媒体单文件上限为 50 MiB（52,428,800 bytes），上传校验、ZIP 备份/恢复校验与 Storage bucket 配置统一。生产 migration：`20261217082723_increase_attachment_limit_to_50mb`。Supabase Free 全局单文件上限最高为 50 MB；项目的全局 Storage Settings 仍是最高约束，bucket limit 不得超过它。
