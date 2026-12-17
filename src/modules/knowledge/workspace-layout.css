@@ -1218,7 +1218,7 @@
   flex-basis: var(--note-statusbar-height);
   min-height: var(--note-statusbar-height);
   margin-top: 0;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 .note-editor > .tiptap-toolbar {
   position: sticky;
@@ -1241,7 +1241,7 @@
   }
   .note-editor > .note-statusbar {
     width: calc(100% + 24px);
-    margin: 0 -12px 7px;
+    margin: 0 -12px 0;
     border-radius: 0;
   }
   .note-editor > .tiptap-toolbar {
@@ -1256,6 +1256,6 @@
   }
   .note-editor > .note-statusbar {
     width: calc(100% + 18px);
-    margin: 0 -9px 7px;
+    margin: 0 -9px 0;
   }
 }

@@ -304,3 +304,5 @@ The folder selector uses a custom chevron with native select appearance removed 
 ## Current handoff — Stage 28 docked status and formatting bars
 
 The status bar now begins flush with the top edge of the editor scrollport: the editor's top padding is removed and the status row no longer relies on a negative top offset. The formatting toolbar is explicitly sticky as the second docked row, with its top offset tied to the status bar height (46px desktop, 44px mobile). The status row has the higher stacking level; the toolbar has an opaque background and subtle lower separation so body content scrolls beneath both rows. Horizontal editor padding, note content, tag management, attachments, save logic, lifecycle and Supabase data are unchanged. Verify long-note scrolling, toolbar wrapping, mobile safe-area behavior and status-bar horizontal scrolling in a real browser.
+
+The status and formatting rows now sit directly against each other without an extra vertical gap, forming one continuous docked editor control area.
