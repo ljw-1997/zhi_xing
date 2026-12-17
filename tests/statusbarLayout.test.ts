@@ -31,7 +31,7 @@ test('dragging a divider reallocates only its adjacent groups', () => {
 test('dragging respects the minimum width of the adjacent groups', () => {
   const after = resizeStatusbarGroupPair(DEFAULT_STATUSBAR_GROUP_SHARES, 1, 120, 180, 300, 110, 150)
   const pairTotal = DEFAULT_STATUSBAR_GROUP_SHARES[1] + DEFAULT_STATUSBAR_GROUP_SHARES[2]
-  assert.ok(Math.abs(after[1] - pairTotal * 130 / 300) < 1e-9)
+  assert.ok(Math.abs(after[1] - pairTotal * 150 / 300) < 1e-9)
 
   const reverse = resizeStatusbarGroupPair(DEFAULT_STATUSBAR_GROUP_SHARES, 1, 120, 180, -300, 110, 150)
   assert.ok(Math.abs(reverse[1] - pairTotal * 110 / 300) < 1e-9)
