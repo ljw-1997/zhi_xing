@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import {
@@ -10,14 +9,12 @@ import type { TiptapDocument } from '../types'
 interface KnowledgeEditorProps {
   documentId: string
   content: TiptapDocument
-  resetKey: number
   onChange: (value: TiptapDocument) => void
 }
 
 export function KnowledgeEditor({
   documentId,
   content,
-  resetKey,
   onChange,
 }: KnowledgeEditorProps) {
   const editor = useEditor({
@@ -35,11 +32,6 @@ export function KnowledgeEditor({
       onChange(currentEditor.getJSON() as TiptapDocument)
     },
   }, [documentId])
-
-  useEffect(() => {
-    if (!editor || resetKey === 0) return
-    editor.commands.setContent(content, { emitUpdate: false })
-  }, [editor, resetKey])
 
   if (!editor) return <div className="tiptap-loading">正在准备编辑器…</div>
 

@@ -159,7 +159,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         filter: 'user_id=eq.' + userId,
       }, (payload) => {
         const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as { id?: string } | undefined
-        if (row?.id && row.id === draftRef.current.documentId && draftRef.current.hasChanges && !savingRef.current) {
+        if (row?.id && row.id === draftRef.current.documentId && savingRef.current) {
+          return
+        }
+        if (row?.id && row.id === draftRef.current.documentId && draftRef.current.hasChanges) {
           setConflict(true)
           setError('另一设备修改了当前笔记。你的本地草稿仍保留，停止自动保存以避免覆盖。')
           return
@@ -272,7 +275,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   async function deleteDocument() {
     if (!activeDocument) return
-    if (!window.confirm('永久删除笔记「' + activeDocument.title + '」？此操作无法撤销。')) return
+    if (!window.confirm('永久删除笔记「' + activeDocument.title + '」及其未保存修改？此操作无法撤销。')) return
     setError('')
     try {
       await removeKnowledgeDocument(client, userId, activeDocument.id)
@@ -426,8 +429,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <span>版本 {activeDocument.version}</span>
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · Tiptap 富文本</small></div>
-                <KnowledgeEditor key={activeDocument.id} documentId={activeDocument.id} content={contentJson}
-                  resetKey={editorReloadKey} onChange={setContentJson}/>
+                <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey} documentId={activeDocument.id}
+                  content={activeDocument.content_json} onChange={setContentJson}/>
                 <div className="editor-footer">
                   <span className={conflict ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
                   <button className="save-note-button" type="button" onClick={() => void persistDraft()} disabled={!hasChanges || saving || conflict}>{saving ? '保存中…' : <><Check size={15}/>立即保存</>}</button>
