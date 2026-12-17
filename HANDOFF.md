@@ -415,3 +415,8 @@ The fullscreen action now targets only the selected note's `.note-editor` elemen
 ## Current handoff — Stage 35 layout edge cases
 
 The tag count button is now a flex sibling outside the horizontally clipped tag-chip strip. Only one tag chip is shown in the compact state, with the remaining count as a separate +N button; container queries compact the title/folder/meta layout when the editor column is narrow. Fullscreen native and fallback modes explicitly pin the note editor to the viewport edges and lock it to 100vw × 100dvh, independent of whether the note list was open or collapsed before entering fullscreen.
+
+
+## Current handoff — Stage 36
+
+Fullscreen content now uses the same full-width body geometry whether the note list was expanded or collapsed before entering fullscreen. This explicitly overrides the notes-collapsed width rule for fullscreen editor content. The status bar tag order is icon, scrollable chips, fixed +N/collapse counter, fixed add-tag input. Only the chip list may clip or scroll; both counter and add input stay outside that clipping region and the counter is immediately to the left of the add input.

@@ -206,3 +206,10 @@ alter default privileges for role postgres
 - 增加 .note-editor inline-size container query：列表展开导致编辑列收窄时，缩短标题/文件夹/标签输入占位并隐藏非关键日期与版本字段，优先保留计数与主要操作。
 - 原生 Fullscreen 和 CSS fallback 都使用固定视口定位与 100vw × 100dvh 尺寸，摆脱 workspace grid 在笔记列表展开/折叠时分配给编辑区的不同起始宽度。
 - 无后端或 Supabase schema / policy / Storage 修改。
+
+
+## Stage 36 — 正文宽度与标签计数/输入布局（2026-12-17）
+
+- 统一全屏下正文容器宽度规则：native fullscreen 和 CSS fallback 均强制正文使用编辑区 100% 宽度、无 max-width、左右 margin 归零；该规则优先于 notes-collapsed 的布局特例，避免展开列表时进入全屏的正文宽度与折叠列表时不同。
+- 标签条拆为独立 chip scrollport、计数按钮和新增标签输入框。按钮 +N 始终在新增输入框左侧，二者均不处于 overflow hidden/auto 的 chip 容器中；窄编辑区通过 container query 压缩其他非关键元素。
+- 不涉及 Supabase、数据库 schema、RLS 或 Storage 修改。

@@ -1139,10 +1139,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     <span className="statusbar-taxonomy-divider" aria-hidden="true"/>
                     <div className={showAllStatusTags ? 'statusbar-tags expanded' : 'statusbar-tags'} aria-label="笔记标签">
                       <Tag size={13} aria-hidden="true"/>
-                      {tags.slice(0, showAllStatusTags ? tags.length : 1).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                      <div className="statusbar-tag-list" aria-label="标签列表">
+                        {tags.slice(0, showAllStatusTags ? tags.length : 1).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                      </div>
+                      {tags.length > 1 && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={showAllStatusTags} aria-label={showAllStatusTags ? '收起其余标签' : '查看其余 ' + (tags.length - 1) + ' 个标签'} title={showAllStatusTags ? '收起标签' : '还有 ' + (tags.length - 1) + ' 个标签'}>{showAllStatusTags ? '收起' : '+' + (tags.length - 1)}</button>}
                       <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                     </div>
-                    {tags.length > 1 && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={showAllStatusTags} aria-label={showAllStatusTags ? '收起其余标签' : '查看其余 ' + (tags.length - 1) + ' 个标签'} title={showAllStatusTags ? '收起标签' : '还有 ' + (tags.length - 1) + ' 个标签'}>{showAllStatusTags ? '收起' : '+' + (tags.length - 1)}</button>}
                   </div>
                   <div className="statusbar-meta">
                     <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span>

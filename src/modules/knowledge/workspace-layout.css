@@ -1577,3 +1577,138 @@
   min-width: 0;
   flex: 1 0 auto;
 }
+
+
+/* Stage 36: identical fullscreen body geometry and visible tag-count/add controls. */
+.note-editor:fullscreen > .tiptap-content-host > .tiptap-content,
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content,
+.knowledge-workarea.notes-collapsed .note-editor:fullscreen > .tiptap-content-host > .tiptap-content {
+  width: 100% !important;
+  min-width: 0;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  flex: 1 0 auto;
+}
+
+/* Only the chip list may clip or scroll; the count and add input remain fixed siblings. */
+.note-statusbar .statusbar-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  flex: 1 1 150px;
+  overflow: visible;
+}
+.note-statusbar .statusbar-tags > svg {
+  position: static;
+  flex: 0 0 13px;
+  width: 13px;
+  height: 13px;
+}
+.note-statusbar .statusbar-tag-list {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.note-statusbar .statusbar-tag-list .tag-chip {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note-statusbar .statusbar-tags-more {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: max-content;
+  height: 22px;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: visible;
+}
+.note-statusbar .statusbar-tags > input {
+  display: block;
+  box-sizing: border-box;
+  flex: 0 0 50px;
+  width: 50px;
+  min-width: 50px;
+  height: 24px;
+  margin: 0;
+  padding: 0 2px;
+  overflow: visible;
+  white-space: nowrap;
+}
+@container note-editor (max-width: 900px) {
+  .note-statusbar .statusbar-primary {
+    flex: 0 1 130px;
+    min-width: 82px;
+    max-width: 130px;
+  }
+  .note-statusbar .statusbar-tags {
+    flex: 1 1 140px;
+    gap: 4px;
+  }
+  .note-statusbar .statusbar-tags-more {
+    min-width: max-content;
+    padding-inline: 5px;
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-tags > input {
+    flex-basis: 46px;
+    width: 46px;
+    min-width: 46px;
+    font-size: 9px;
+  }
+}
+@container note-editor (max-width: 620px) {
+  .note-statusbar .statusbar-primary {
+    flex-basis: 100px;
+    min-width: 72px;
+    max-width: 100px;
+  }
+  .note-statusbar .statusbar-tags {
+    flex-basis: 124px;
+    gap: 3px;
+  }
+  .note-statusbar .statusbar-tag-list .tag-chip {
+    max-width: 48px;
+  }
+  .note-statusbar .statusbar-tags-more {
+    min-width: max-content;
+    padding-inline: 4px;
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-tags > input {
+    flex-basis: 44px;
+    width: 44px;
+    min-width: 44px;
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-meta {
+    gap: 2px;
+    margin-left: 0;
+    padding-left: 0;
+  }
+  .note-statusbar .statusbar-sync {
+    max-width: 34px;
+    font-size: 7px;
+  }
+}
