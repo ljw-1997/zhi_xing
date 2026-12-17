@@ -1233,8 +1233,10 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
     position:sticky;
     top:16px;
     align-self:start;
-    height:clamp(240px,calc(100dvh - 32px),900px);
-    max-height:calc(100dvh - 32px);
+    /* The panel starts below the page title/intro. Reserve that space so
+       all four outer edges are visible even before the page begins scrolling. */
+    height:clamp(240px,calc(100dvh - 250px),760px);
+    max-height:calc(100dvh - 250px);
     min-height:0;
     overflow:hidden;
     z-index:2;
@@ -1275,3 +1277,7 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 @media(max-width:760px){
   .tiptap-editor>.tiptap-toolbar{top:65px}
 }
+
+
+/* Keep the selected note title clear of the sticky workspace header. */
+.note-editor{scroll-margin-top:84px}

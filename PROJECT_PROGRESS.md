@@ -243,3 +243,10 @@
 - Each document transition explicitly creates a Tiptap Core `Editor` into that stable host; cleanup destroys the previous instance and clears the host before the next instance is installed. This also isolates undo/redo history between notes.
 - Embedded image and attachment extensions resolve the document ID through the editor instance's document-scoped getter, preserving private signed-URL behavior without remounting the React editor host.
 - No Supabase rows, note contents, or Storage objects were changed.
+
+
+## Stage 20 — Full note-list panel and selected-note scroll position
+
+- Desktop note-list panel height now reserves the page title/intro region above the work area, so the panel's top, left, right, and bottom borders fit in the initial viewport; the list itself retains independent vertical scrolling.
+- Selecting a note scrolls the document to the selected note's title/top, using smooth scrolling unless reduced motion is enabled. Re-selecting the already-active item also returns to its top; automatic selection after filter changes does the same.
+- The target uses an 84px scroll margin to remain clear of the sticky workspace header.

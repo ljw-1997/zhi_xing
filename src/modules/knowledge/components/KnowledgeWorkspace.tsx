@@ -75,6 +75,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
+  const noteEditorRef = useRef<HTMLDivElement>(null)
   const documentsRef = useRef<KnowledgeDocument[]>([])
   const selectionRequestRef = useRef(0)
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
@@ -158,6 +159,19 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const tags = activeDraft?.tags ?? activeDocument?.tags ?? []
   const conflict = Boolean(activeDocument && conflictsByDocumentId[activeDocument.id])
   const recoveryPending = Boolean(activeDocument && recoveryPendingByDocumentId[activeDocument.id])
+
+  const scrollSelectedNoteToTop = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const target = noteEditorRef.current
+      if (!target) return
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      target.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+        inline: 'nearest',
+      })
+    })
+  }, [])
 
   const selectDocumentState = useCallback((documentId: string | null) => {
     const previousDocumentId = selectedDocumentIdRef.current
@@ -574,8 +588,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       preserveActiveDraftLocally()
       void persistDraft()
       selectDocumentState(nextId)
+      scrollSelectedNoteToTop()
     }
-  }, [visibleDocuments, selectedDocumentId, loading, persistDraft, selectDocumentState, preserveActiveDraftLocally])
+  }, [visibleDocuments, selectedDocumentId, loading, persistDraft, selectDocumentState, preserveActiveDraftLocally, scrollSelectedNoteToTop])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -598,13 +613,17 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [persistDraft])
 
   async function selectDocument(documentId: string) {
-    if (documentId === selectedDocumentId) return
+    if (documentId === selectedDocumentId) {
+      scrollSelectedNoteToTop()
+      return
+    }
     if (mediaUploading) { setError('媒体上传完成后再切换笔记。'); return }
     // Keep the current note's snapshot/save bound to its own ID, but never block
     // navigation to the requested note on a remote save or conflict result.
     preserveActiveDraftLocally()
     void persistDraft()
     selectDocumentState(documentId)
+    scrollSelectedNoteToTop()
   }
 
   async function insertMediaFiles(
@@ -1019,7 +1038,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <button className="editor-icon-button danger-icon" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={16}/></button>
                 </div>
               </div>
-              <div className="note-editor">
+              <div className="note-editor" ref={noteEditorRef}>
                   <input className="note-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
                 <div className="note-meta">
                   <label><Folder size={14}/><select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹"><option value="">未分类</option>{folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></label>

@@ -257,3 +257,8 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 ## Current handoff — Stage 19 editor lifecycle refactor
 
 The editor no longer uses Tiptap React's `EditorContent/useEditor` pair for document switching. `KnowledgeEditor` keeps one stable React-owned host and mounts a Tiptap Core `Editor` into it. On document ID or cloud-reload epoch changes, the old editor is destroyed and the host is cleared before the replacement editor is created. The parent no longer supplies a document-keyed React key. Embedded-media extensions use a scoped `getDocumentId()` callback so signed URLs remain bound to the selected document. This is intended to prevent accumulated toolbars/ProseMirror roots and prevent undo history crossing note boundaries. Cloud data was not modified. Verify the latest GitHub Actions Build + Deploy run before considering the change published; then refresh the live page and check repeated list selection.
+
+
+## Stage 20 — Layout and navigation behavior
+
+The desktop note-list panel height reserves approximately 250px for the sticky top bar, page heading and intro above the workspace. Use the final desktop .notes-panel rule in src/styles.css; its internal .notes-list remains independently scrollable. When a user selects a note, scrollSelectedNoteToTop() scrolls the .note-editor title area to the top of the viewport (84px scroll margin) and honors reduced-motion preferences. The same behavior applies to reselecting the active note and auto-selection after filters change. No cloud records or Storage objects are modified by this UI change.

@@ -155,3 +155,8 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 ## Editor lifecycle invariant
 
 The knowledge workspace owns one persistent React editor host. A note transition destroys the previous Tiptap Core editor instance, clears the host, then mounts the next instance into the same host. Do not add a document-specific React key to the editor host or use Tiptap React `useEditor` dependency recreation for this component; those paths caused stale editor DOM to accumulate in the live page. Embedded-media extensions receive a document-scoped getter for signed URL resolution. This preserves per-note editor history isolation while ensuring there is only one active ProseMirror root.
+
+
+## Note list visibility and navigation
+
+On desktop, the sticky note list panel is sized to fit the visible region below the page heading instead of using nearly the full viewport height; this keeps its four outer edges visible on initial load. Its note list has its own vertical scrolling area. Selecting a note scrolls to the top of the note editor/title area with clearance for the sticky workspace header and reduced-motion support.
