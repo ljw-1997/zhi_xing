@@ -594,3 +594,112 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   }
 }
 
+/* Stage 6: long-form writing and reading comfort. */
+/* Let sticky formatting controls follow the page scroll rather than being
+   trapped by the editor card's former overflow clipping. */
+.editor-panel{overflow:visible}
+.note-meta{gap:13px;margin-top:10px;padding-bottom:13px}
+.tag-editor{gap:6px;margin:10px 0 1px}
+.editor-format-hint{margin-top:13px}
+.tiptap-editor{margin-top:10px}
+.tiptap-toolbar{
+  position:sticky;
+  top:82px;
+  z-index:10;
+  min-height:42px;
+  padding:5px 7px;
+  border-color:#e3ebe1;
+  background:rgba(251,252,250,.94);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  box-shadow:0 5px 16px rgba(35,62,49,.055);
+}
+.tiptap-content{
+  width:min(100%,760px);
+  min-height:360px;
+  margin-inline:auto;
+  padding:23px clamp(10px,2.2vw,22px) 34px;
+  color:#4b6253;
+  font-size:15px;
+  line-height:1.95;
+  letter-spacing:.008em;
+  text-rendering:optimizeLegibility;
+  overflow-wrap:anywhere;
+}
+.tiptap-content p{margin:0 0 1.15em}
+.tiptap-content h1{
+  margin:1.45em 0 .65em;
+  font-size:27px;
+  line-height:1.42;
+  letter-spacing:-.025em;
+}
+.tiptap-content h2{
+  margin:1.35em 0 .6em;
+  font-size:21px;
+  line-height:1.5;
+}
+.tiptap-content ul,.tiptap-content ol{
+  margin: .65em 0 1.2em;
+  padding-left:1.65em;
+  line-height:1.9;
+}
+.tiptap-content li{padding-left:.15em;margin:.25em 0}
+.tiptap-content blockquote{
+  margin:1.1em 0;
+  padding:9px 15px;
+  border-left-width:3px;
+  border-radius:0 8px 8px 0;
+  line-height:1.85;
+}
+.tiptap-content pre{
+  max-width:100%;
+  margin:1.1em 0;
+  padding:15px 16px;
+  line-height:1.7;
+  tab-size:2;
+}
+.tiptap-content code{overflow-wrap:anywhere}
+.tiptap-content pre code{overflow-wrap:normal}
+.tiptap-content:focus-visible{outline-offset:2px}
+@media(max-width:1100px){
+  .tiptap-content{max-width:700px;padding-inline:14px}
+}
+@media(max-width:760px){
+  .note-meta{gap:9px;margin-top:8px;padding-bottom:11px}
+  .tag-editor{margin-top:9px}
+  .editor-format-hint{margin-top:11px}
+  .tiptap-toolbar{
+    top:63px;
+    min-height:40px;
+    padding:4px;
+  }
+  .tiptap-content{
+    width:100%;
+    max-width:720px;
+    min-height:320px;
+    padding:20px 4px 30px;
+    font-size:16px;
+    line-height:1.9;
+    letter-spacing:0;
+  }
+  .tiptap-content h1{font-size:24px;line-height:1.45}
+  .tiptap-content h2{font-size:20px;line-height:1.5}
+  .tiptap-content pre{padding:12px;font-size:12px}
+}
+@media(max-width:420px){
+  .tiptap-toolbar{
+    top:63px;
+    gap:1px;
+  }
+  .tiptap-content{
+    padding:18px 2px 28px;
+    font-size:16px;
+    line-height:1.9;
+  }
+  .tiptap-content h1{font-size:22px}
+  .tiptap-content h2{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){
+  .tiptap-toolbar{scroll-behavior:auto}
+}
+
