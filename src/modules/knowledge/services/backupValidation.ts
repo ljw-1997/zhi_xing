@@ -1,5 +1,5 @@
 export const MAX_BACKUP_MANIFEST_BYTES = 2 * 1024 * 1024
-import { ALLOWED_ATTACHMENT_MIME_TYPES } from './attachmentValidation'
+import { ALLOWED_ATTACHMENT_MIME_TYPES } from './attachmentValidation.ts'
 
 export const BACKUP_ALLOWED_MIME_TYPES = ALLOWED_ATTACHMENT_MIME_TYPES
 export function isSafeRelativePath(path: string): boolean {
