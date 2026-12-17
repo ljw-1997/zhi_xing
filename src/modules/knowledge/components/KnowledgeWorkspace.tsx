@@ -189,10 +189,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const getStatusbarMinimumWidths = useCallback((): [number, number, number, number] => {
     const editorWidth = noteEditorRef.current?.getBoundingClientRect().width ?? 1000
-    if (editorWidth <= 620) return [116, 78, 128, 104]
-    if (editorWidth <= 900) return [158, 104, 158, 122]
-    return [222, 132, 200, 148]
-  }, [])
+    if (editorWidth <= 620) return [116, showAllStatusTags ? 220 : 78, 136, 104]
+    if (editorWidth <= 900) return [158, showAllStatusTags ? 260 : 104, 150, 122]
+    return [222, showAllStatusTags ? 320 : 132, 164, 148]
+  }, [showAllStatusTags])
 
   const startStatusbarResize = useCallback((dividerIndex: 0 | 1 | 2, event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return
@@ -1263,7 +1263,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             {activeDocument ? <>
               <div className="note-editor" ref={noteEditorRef}>
                 <div
-                  className="note-statusbar"
+                  className={showAllStatusTags ? 'note-statusbar tags-expanded' : 'note-statusbar'}
                   ref={statusbarRef}
                   role="group"
                   aria-label="笔记状态栏"
@@ -1336,7 +1336,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   />
                   <div className="statusbar-meta" ref={(node) => { statusbarGroupRefs.current[2] = node }}>
                     <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
-                    <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
+                    <span className="statusbar-meta-divider" aria-hidden="true"/>
                     <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
                       title={saving ? '正在保存到云端' : mediaUploading ? (mediaUploadProgress?.fileName ?? '正在上传媒体') + (mediaUploadProgress?.progress.stage === 'retrying' ? ' · 网络波动，正在自动重试' : '') : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
                       {saving ? '保存中' : mediaUploading ? (mediaUploadProgress?.progress.stage === 'retrying' ? '重试 ' : '上传 ') + (mediaUploadProgress?.progress.percent ?? 0) + '%' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}

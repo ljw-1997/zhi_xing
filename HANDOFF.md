@@ -445,3 +445,8 @@ The editor status bar remains a single row and now has four groups: title + fold
 ## Current handoff — Stage 41
 
 Three visible separators are now interactive resize handles. Dragging changes only the adjacent groups; pointer/touch and keyboard arrow adjustments are supported, and double-click or Home restores defaults. Four group weights persist in localStorage under a key scoped to the signed-in Supabase user ID, so the same account on the same browser restores its last layout. Layout preferences are local to that browser/device and are not synced cross-device. Added pure helper tests for normalization, resizing and minimum widths. The note-title input now has a defined minimum width and receives independent flex space next to the folder control. Frontend-only; no database changes.
+
+
+## Current handoff — Stage 42
+
+When the tag strip is expanded, its grid track grows to provide a wider, independently horizontally scrollable chip region; the +N/collapse control and add-tag input remain visible outside the scrollport. Status-bar typography now has a stronger hierarchy: the note title is larger, while folder, chip, update-time and sync labels are slightly clearer. The version label has been removed. Updated time and sync state are separated by a subtle vertical rule, and metadata is right-aligned so there is no trailing blank area after the sync state. No backend or database changes.

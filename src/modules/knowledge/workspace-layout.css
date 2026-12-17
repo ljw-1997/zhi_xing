@@ -2584,3 +2584,199 @@
     gap: 1px;
   }
 }
+
+
+/* Stage 42: roomier expanded tag scrolling, clearer status typography and compact metadata. */
+.note-editor > .note-statusbar {
+  grid-template-columns:
+    minmax(222px, var(--statusbar-context-fr, 34fr))
+    12px
+    minmax(132px, var(--statusbar-tags-fr, 22fr))
+    12px
+    minmax(164px, var(--statusbar-meta-fr, 24fr))
+    12px
+    minmax(max-content, var(--statusbar-actions-fr, 20fr));
+}
+.note-editor > .note-statusbar.tags-expanded {
+  grid-template-columns:
+    minmax(222px, var(--statusbar-context-fr, 34fr))
+    12px
+    minmax(320px, var(--statusbar-tags-fr, 22fr))
+    12px
+    minmax(164px, var(--statusbar-meta-fr, 24fr))
+    12px
+    minmax(max-content, var(--statusbar-actions-fr, 20fr));
+}
+.note-statusbar .statusbar-tags.expanded {
+  gap: 5px;
+}
+.note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+  max-width: 220px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: thin;
+  scrollbar-color: #b9cdb8 transparent;
+  padding-bottom: 2px;
+}
+.note-statusbar .statusbar-tags.expanded .statusbar-tag-list .tag-chip {
+  flex: 0 0 auto;
+}
+.note-statusbar .statusbar-tags.expanded .statusbar-tag-list::-webkit-scrollbar {
+  display: block;
+  height: 4px;
+}
+.note-statusbar .statusbar-tags.expanded .statusbar-tag-list::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+  background: #b9cdb8;
+}
+.note-statusbar .statusbar-meta {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.note-statusbar .statusbar-meta-divider {
+  display: block;
+  width: 1px;
+  height: 15px;
+  flex: 0 0 1px;
+  border-radius: 1px;
+  background: #dce6da;
+}
+.note-statusbar .statusbar-context .statusbar-title-input {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  color: #2f4937;
+}
+.note-statusbar .statusbar-context .statusbar-folder-select {
+  font-size: 11px;
+  font-weight: 550;
+  color: #536c59;
+}
+.note-statusbar .statusbar-tags .tag-chip {
+  font-size: 10px;
+  font-weight: 550;
+  color: #54745b;
+}
+.note-statusbar .statusbar-tags-more {
+  font-size: 10px;
+  font-weight: 650;
+}
+.note-statusbar .statusbar-tags > input {
+  font-size: 10px;
+  color: #536d5a;
+}
+.note-statusbar .statusbar-updated {
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: .005em;
+  color: #647768;
+}
+.note-statusbar .statusbar-sync {
+  max-width: 76px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .005em;
+  color: #4f8058;
+}
+.note-statusbar .statusbar-sync.pending {
+  color: #98713f;
+}
+@container note-editor (max-width: 900px) {
+  .note-editor > .note-statusbar {
+    grid-template-columns:
+      minmax(158px, var(--statusbar-context-fr, 34fr))
+      12px
+      minmax(104px, var(--statusbar-tags-fr, 22fr))
+      12px
+      minmax(150px, var(--statusbar-meta-fr, 24fr))
+      12px
+      minmax(max-content, var(--statusbar-actions-fr, 20fr));
+  }
+  .note-editor > .note-statusbar.tags-expanded {
+    grid-template-columns:
+      minmax(158px, var(--statusbar-context-fr, 34fr))
+      12px
+      minmax(260px, var(--statusbar-tags-fr, 22fr))
+      12px
+      minmax(150px, var(--statusbar-meta-fr, 24fr))
+      12px
+      minmax(max-content, var(--statusbar-actions-fr, 20fr));
+  }
+  .note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
+    flex-basis: 160px;
+    max-width: 160px;
+  }
+  .note-statusbar .statusbar-context .statusbar-title-input {
+    font-size: 13px;
+  }
+  .note-statusbar .statusbar-context .statusbar-folder-select {
+    font-size: 9px;
+  }
+  .note-statusbar .statusbar-tags .tag-chip,
+  .note-statusbar .statusbar-tags-more,
+  .note-statusbar .statusbar-tags > input {
+    font-size: 9px;
+  }
+  .note-statusbar .statusbar-updated,
+  .note-statusbar .statusbar-sync {
+    font-size: 9px;
+  }
+  .note-statusbar .statusbar-meta {
+    gap: 6px;
+  }
+  .note-statusbar .statusbar-meta-divider {
+    height: 14px;
+  }
+}
+@container note-editor (max-width: 620px) {
+  .note-editor > .note-statusbar {
+    grid-template-columns:
+      minmax(116px, var(--statusbar-context-fr, 34fr))
+      10px
+      minmax(78px, var(--statusbar-tags-fr, 22fr))
+      10px
+      minmax(136px, var(--statusbar-meta-fr, 24fr))
+      10px
+      minmax(max-content, var(--statusbar-actions-fr, 20fr));
+  }
+  .note-editor > .note-statusbar.tags-expanded {
+    grid-template-columns:
+      minmax(116px, var(--statusbar-context-fr, 34fr))
+      10px
+      minmax(220px, var(--statusbar-tags-fr, 22fr))
+      10px
+      minmax(136px, var(--statusbar-meta-fr, 24fr))
+      10px
+      minmax(max-content, var(--statusbar-actions-fr, 20fr));
+  }
+  .note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
+    flex-basis: 120px;
+    max-width: 120px;
+  }
+  .note-statusbar .statusbar-context .statusbar-title-input {
+    font-size: 11.5px;
+  }
+  .note-statusbar .statusbar-context .statusbar-folder-select {
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-tags .tag-chip,
+  .note-statusbar .statusbar-tags-more,
+  .note-statusbar .statusbar-tags > input {
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-updated,
+  .note-statusbar .statusbar-sync {
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-meta {
+    gap: 5px;
+  }
+  .note-statusbar .statusbar-meta-divider {
+    height: 13px;
+  }
+}
