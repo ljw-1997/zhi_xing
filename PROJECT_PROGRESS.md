@@ -35,7 +35,10 @@
 - 原失败原因：src/App.tsx 导入但未使用 Layers3，严格 TypeScript 检查报 TS6133；已修复。
 - 早期 Run #5 日志中的 Supabase 环境变量为空；项目所有者随后已配置。Run #6 日志确认 URL 和 Publishable Key 已注入。
 - 最新 deploy.yml 支持 Repository Variables 或同名 Secrets fallback，并在构建前校验 URL 和 Publishable Key 类型。
-- GitHub Actions Run #49945840556（commit 8a09722）：知识库基础工作台 TypeScript、Vite Build、Pages artifact 与 Deploy 全部成功。
+- GitHub Actions Run #49945840556（commit 8a09722）：知识库基础工作台 build/deploy 全成功。
+- GitHub Actions Run #49946299684（commit c4ee4c1）：Tiptap、自动保存与 Realtime 第一版 build/deploy 全成功。
+- GitHub Actions Run #49946520718（commit bf7c7be）：编辑器切换/重载修正 build/deploy 全成功。
+- GitHub Actions Run #49946651390（commit b933878）：最终冲突载入修正 build/deploy 全成功。
 
 说明：本地执行环境无法访问 npm registry，因此没有声称在此环境完成 npm 本地构建。部署和构建结论以 GitHub Actions 为准。
 
@@ -51,7 +54,7 @@
 - [x] 接入 Tiptap 3.x StarterKit 工具栏：粗体、斜体、删除线、标题、项目/编号列表、代码块、撤销/重做；存储 ProseMirror JSONB。
 - [x] 约 0.9 秒防抖自动保存、手动立即保存、Ctrl/⌘ + S 和离开页面未保存提醒。
 - [ ] 标签编辑与归档管理界面。
-- [x] 两张知识库表加入 supabase_realtime publication；客户端按 user_id 过滤订阅，远端改动刷新列表并检测当前文章冲突。
+- [x] 两张知识库表加入 supabase_realtime publication；客户端按 user_id 过滤接收新增/更新，远端更新当前文章时保留草稿并检测冲突。RLS 表上的 DELETE 无法可靠按 user_id 过滤，远端删除通过页面刷新或下一次版本条件保存发现。
 - [ ] IndexedDB 离线草稿和恢复。
 - [ ] 真实浏览器端到端验收：登录、文件夹/文章 CRUD、Tiptap 格式保存、自动保存、PC/手机多端冲突测试。
 

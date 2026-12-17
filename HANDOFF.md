@@ -57,15 +57,17 @@ Authentication → Users 创建个人账号。创建账号后关闭公开注册�
 
 ### 知识库迁移
 
-- 已应用 migration version：20261217005118。
-- 文件：supabase/migrations/20261217005118_knowledge_base_foundation.sql。
+- 已应用 migration versions：20261217005118、20261217005636。
+- 文件：supabase/migrations/20261217005118_knowledge_base_foundation.sql、supabase/migrations/20261217005636_knowledge_realtime_publication.sql。
 - 表：knowledge_folders、knowledge_documents。
 - 两张表都启用 RLS，CRUD policy 通过 auth.uid() = user_id 限制拥有者。
 - 显式 GRANT 仅给 authenticated，撤销 anon 权限；不要通过开放 anon 来绕过 Data API 权限问题。
 - 文章与文件夹通过 (user_id, folder_id) 复合外键关联，删除文件夹会把 folder_id 置空，不会删除文章。
 - knowledge_documents.content_json 是 JSONB，结构与 Tiptap/ProseMirror 文档兼容；版本触发器在内容或元数据改变时递增 version。
 
-当前前端提供文件夹和文章 CRUD、收藏、搜索、手动保存与版本冲突检测。编辑器当前为纯文本，按段落序列化到 JSONB；Tiptap 富文本工具栏、自动保存、Realtime、离线草稿均未完成。保存必须保留 id + user_id + version 条件，禁止改成无版本保护的静默覆盖。
+当前前端提供文件夹和文章 CRUD、收藏、搜索、Tiptap 3.35.2 StarterKit 富文本、约 0.9 秒防抖自动保存、手动立即保存、离开页面提醒，以及按当前用户过滤的 Realtime Postgres Changes 订阅。保存必须保留 id + user_id + version 条件；冲突时保留本地草稿并暂停自动保存，禁止静默覆盖。
+
+Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。IndexedDB 离线草稿、标签/归档 UI 和端到端多设备验收仍未完成。
 
 ## 数据库变更
 

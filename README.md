@@ -11,7 +11,7 @@
 - Supabase Realtime 多端变更通知及版本冲突提示。
 - PC / 手机响应式工作台。
 
-编辑器使用 Tiptap StarterKit，支持常用段落格式、标题、列表和代码块；正文保存在 ProseMirror JSONB。自动保存采用版本号保护，远端并发修改时保留本地草稿。IndexedDB 离线草稿、标签/归档管理、附件管理、备份恢复和容量监控仍在后续开发中。
+编辑器使用 Tiptap StarterKit，支持常用段落格式、标题、列表和代码块；正文保存在 ProseMirror JSONB。自动保存采用版本号保护，远端并发修改时保留本地草稿。Realtime 对 RLS 表的 DELETE 通知受 Supabase 限制，远端删除在刷新或下一次保存时发现。IndexedDB 离线草稿、标签/归档管理、附件管理、备份恢复和容量监控仍在后续开发中。
 
 ## 技术栈
 

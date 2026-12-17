@@ -20,7 +20,7 @@ GitHub Pages（React + TypeScript + Vite 静态站点）
 Supabase 项目 zhi_xing（eu-west-1）
 - Auth：身份认证与会话刷新
 - PostgreSQL：个人资料、知识文档、文件夹、标签和设置
-- Realtime：后续推送数据库变更
+- Realtime：按用户过滤的 Postgres Changes（新增/更新通知）
 - Storage：私有附件桶，按用户目录授权
 
 GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据。浏览器直连 Supabase；数据库和 Storage 通过 RLS 与对象策略授权。
@@ -74,7 +74,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 知识库采用约 0.9 秒防抖自动保存，并保留手动立即保存和 Ctrl/⌘ + S。保存时使用 id + user_id + version 条件更新；版本不匹配时停止自动保存、保留本地草稿并显示载入云端版本操作，不静默覆盖。页面离开前若仍有未保存改动会触发浏览器提醒。
 
-`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端变更触发重新读取；若远端修改当前有草稿的文章，会锁住保存并提示冲突。离线草稿 IndexedDB 和多端端到端验收仍待完成。首版不做多人协同光标或 CRDT。
+`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端新增/更新触发重新读取；若远端修改当前有草稿的文章，会锁住保存并提示冲突。Supabase 当前对启用 RLS 的表不提供可按 user_id 可靠过滤的 DELETE 事件，因此远端删除通过刷新或下一次版本条件保存检测；不为接收删除事件而放宽 RLS。若未来要求即时删除通知，应采用带私有频道授权的 Broadcast 方案。离线草稿 IndexedDB 和多端端到端验收仍待完成。首版不做多人协同光标或 CRDT。
 
 ## 7. 备份与恢复
 
