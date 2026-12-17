@@ -72,6 +72,8 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。笔记附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；对象按用户 UUID / 文档 UUID 分目录存储，单文件上限 20 MB，复用私有桶的 MIME allow list 和 Storage RLS。数据库不把 HTML 设为唯一数据源。
 
+工作台滚动规则（Stage 5）：PC 端左侧知识空间导航在视口内吸顶，视口高度不足时侧栏自身可滚动；顶部工具栏在页面滚动时吸顶。手机端顶部工具栏吸顶，标签和文件夹分别使用横向滚动条收纳，笔记列表随页面自然展开，不设置固定最大高度或裁切；正文继续使用页面自然纵向滚动，避免多个纵向滚动容器造成触控操作冲突。当前 CSS 实现已提交，真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
+
 ## 6. 跨设备同步与冲突处理
 
 知识库采用约 0.9 秒防抖自动保存，并保留手动立即保存和 Ctrl/⌘ + S。保存时使用 id + user_id + version 条件更新；版本不匹配时停止自动保存、保留本地草稿并显示载入云端版本操作，不静默覆盖。页面离开前若仍有未保存改动会触发浏览器提醒。
@@ -96,4 +98,4 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 ## 10. 质量门槛
 
-严格 TypeScript；package-lock.json（lockfileVersion 3）已提交，GitHub Actions 使用 npm ci；提交前跑 npm run typecheck 和 npm run build。每次数据库迁移后核验表、索引、GRANT、RLS 和 Storage policies。业务查询需有加载、空和错误状态。移动端覆盖 360px；键盘操作使用 :focus-visible 焦点环；动效响应 prefers-reduced-motion。
+严格 TypeScript；package-lock.json（lockfileVersion 3）已提交，GitHub Actions 使用 npm ci；提交前跑 npm run typecheck 和 npm run build。每次数据库迁移后核验表、索引、GRANT、RLS 和 Storage policies。业务查询需有加载、空和错误状态。移动端覆盖 360px；键盘操作使用 :focus-visible 焦点环；动效响应 prefers-reduced-motion。 页面滚动验收需覆盖 360px/390px 手机、平板与桌面视口高度；检查固定顶栏、侧栏自身滚动、横向分类、焦点可见性和弹窗层级。
