@@ -11,7 +11,7 @@
 
 建立个人长期使用的数字工作空间。首个模块是知识库；后续可扩展任务、日记、文件和项目管理。网站只提供个人登录，不公开注册。
 
-首页与导航：第二阶段知识库工作台是已登录用户的默认应用首页。未登录时显示第一阶段品牌登录页；登录成功或刷新后恢复有效会话时，直接进入知识库工作台。左上角「知行」Logo 将当前视图重置为「全部笔记」，清除文件夹/收藏/搜索筛选，但不退出会话；切换前先保存当前笔记，若保存失败或存在版本冲突则留在当前视图，避免丢失本地草稿。
+首页与导航：第二阶段知识库工作台是已登录用户的默认应用首页。未登录时显示第一阶段品牌登录页；登录成功或刷新后恢复有效会话时，直接进入知识库工作台。工作台左上角「知行」Logo 仅作为静态品牌标识，不可点击、不触发导航或筛选变更；退出登录通过账号区的独立操作完成。
 
 ## 2. 总体架构
 
@@ -21,7 +21,7 @@ GitHub Pages（React + TypeScript + Vite 静态站点）
 → Supabase JS SDK + Publishable Key + 用户 JWT
 Supabase 项目 zhi_xing（eu-west-1）
 - Auth：身份认证与会话刷新
-- PostgreSQL：个人资料、知识文档、文件夹、标签和设置
+- PostgreSQL：个人资料（profiles）、知识文档（knowledge_documents）和文件夹（knowledge_folders）；标签保存在文档记录中
 - Realtime：按用户过滤的 Postgres Changes（新增/更新通知）
 - Storage：私有附件桶，按用户目录授权
 
@@ -59,7 +59,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 ## 5. 知识库数据模型
 
-已应用迁移：supabase/migrations/20261217005118_knowledge_base_foundation.sql（Supabase migration version 20261217005118）。
+仓库迁移文件按版本顺序为：`20261217003218_initial_foundation.sql`（profiles 与私有附件桶）、`20261217005118_knowledge_base_foundation.sql`（知识库表与 RLS）、`20261217005636_knowledge_realtime_publication.sql`（Realtime publication）、`20261217012434_stage3_backup_restore_usage.sql`（恢复 RPC 与用量函数）、`20261217012638_restore_mode_null_guard.sql`（恢复模式空值保护）、`20261217015055_attachment_document_id_map.sql`（恢复 ID 映射）。部署或排障时，应同时核对目标 Supabase 项目的 migration history，不能仅凭仓库文件存在就推断目标环境已应用。
 
 - profiles：个人资料，第一阶段建立。
 - knowledge_folders：文件夹；包含 id、user_id、name、created_at、updated_at。同一用户下文件夹名称不区分大小写且唯一。
@@ -72,19 +72,28 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。笔记附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；对象按用户 UUID / 文档 UUID 分目录存储，单文件上限 20 MB，复用私有桶的 MIME allow list 和 Storage RLS。数据库不把 HTML 设为唯一数据源。
 
-工作台滚动规则（Stage 5）：PC 端左侧知识空间导航在视口内吸顶，视口高度不足时侧栏自身可滚动；顶部工具栏在页面滚动时吸顶。手机端顶部工具栏吸顶，标签和文件夹分别使用横向滚动条收纳，笔记列表随页面自然展开，不设置固定最大高度或裁切；正文继续使用页面自然纵向滚动，避免多个纵向滚动容器造成触控操作冲突。当前 CSS 实现已提交，真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
+工作台滚动规则（Stage 5，后由 Stage 10 调整）：PC 端侧栏固定为视口高度（100dvh）并设置 `overflow:hidden`，侧栏整体不滚动；只有标签列表 `.tag-list` 与文件夹列表 `.folder-list` 各自使用独立纵向滚动。账号信息位于侧栏底部状态区上方，在线/离线云端状态位于最底部。顶部工具栏保持吸顶。手机端（<=760px）侧栏恢复自然布局，标签和文件夹列表分别横向滚动，笔记列表与正文随页面自然展开，不设置固定纵向高度或裁切。真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
 
 ## 5.1 长文阅读与写作布局
 
-Stage 6 优化编辑器长文体验：正文阅读列最大宽度约 760px；桌面正文 15px / 1.95 行高，手机正文 16px / 1.9 行高；标题、列表、引用和代码块采用独立间距与行高。编辑器上方的元信息、标签和正文提示区垂直留白已收紧。曾尝试让 Tiptap 格式工具栏随页面吸顶，但问题并非只有吸顶残影：页面 DOM 检查曾发现三组完整格式工具栏和三个正文 contenteditable。Stage 7 已移除 @tiptap/react 的 EditorContent 自动 DOM 搬运层，改由 @tiptap/core Editor 显式挂载到唯一 React ref host；组件初始化前先清空 host，卸载时 destroy Editor 并再次清空 host。父组件的 documentId + editorReloadKey React key 是唯一生命周期边界，避免实例替换时留下旧 ProseMirror 节点。工具栏恢复普通文档流并保留正文自然滚动；最新版本仍需人工浏览器复验单实例和格式操作。
+Stage 6 优化编辑器长文体验：正文阅读列最大宽度约 760px；桌面正文 15px / 1.95 行高，手机正文 16px / 1.9 行高；标题、列表、引用和代码块采用独立间距与行高。编辑器上方的元信息、标签和正文提示区垂直留白已收紧。早期曾因编辑器生命周期管理不当出现重复 toolbar/contenteditable；Stage 7 的 `@tiptap/core new Editor()`、手动 ref host 与 `replaceChildren()` 方案已废弃，不得恢复。当前 Stage 9 采用 Tiptap 官方 React 集成 `useEditor + EditorContent` 管理唯一编辑器实例，`KnowledgeEditor` 只负责正文；唯一格式工具栏由 `KnowledgeWorkspace` 在编辑器外部挂载，并通过 `useEditorState` 读取状态。工具栏桌面端 `top:82px`、手机端 `top:65px` 吸顶；正文仍保持页面自然滚动。真实浏览器单实例、选区格式化及移动端吸顶验收仍待完成。
 
 Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认折叠，标题行保留附件数量、刷新与上传入口；展开使用 aria-expanded / aria-controls，点击上传会自动展开，错误/成功提示在折叠时仍可见。页面滚动超过 560px 后显示返回顶部浮动按钮，并尊重 prefers-reduced-motion。附件折叠、上传流程和浮动按钮的真实设备验收仍待完成。
+
+
+## 5.2 工作台操作、保存状态与通知（Stage 10–11）
+
+- 左侧「知行」Logo 是静态品牌，不触发导航；左侧新建笔记按钮已移除，主要新建入口位于工作区。
+- 在文件夹筛选视图中新建笔记时，记录的 `folder_id` 使用当前文件夹；创建后保留当前筛选、文件夹、选中笔记和滚动位置，不自动切回「全部笔记」或强制选中新笔记。文件夹支持重命名，更新同时按 `id` 与 `user_id` 限定，不改动其中笔记的归属。
+- Realtime 冲突保护忽略正在本机保存的回声和不高于当前文档版本的旧事件；只有云端版本确实更新且本地仍有未保存修改时才进入冲突状态。成功保存后先同步推进本机版本引用，再更新 React 状态，避免迟到的本机回声被误判为远端冲突。
+- 自动保存脏状态比较使用递归排序对象键的 `stableSerialize()` 比较 Tiptap JSON，避免 JSONB 键顺序不同造成假脏状态；标题按 trim 后的值比较，标签数组仍保持顺序敏感。
+- 操作成功/错误提示统一由工作台右上角 Toast 展示，支持手动关闭并自动消失；成功约 3.8 秒、错误约 6.5 秒、本机草稿恢复提示约 12 秒后收起。恢复和冲突的关键操作在 Toast 消失后仍保留在编辑器底部。Toast 最大宽度约 330px。
 
 ## 6. 跨设备同步与冲突处理
 
 知识库采用约 0.9 秒防抖自动保存，并保留手动立即保存和 Ctrl/⌘ + S。保存时使用 id + user_id + version 条件更新；版本不匹配时停止自动保存、保留本地草稿并显示载入云端版本操作，不静默覆盖。页面离开前若仍有未保存改动会触发浏览器提醒。
 
-`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端新增/更新触发重新读取；若远端修改当前有草稿的文章，会锁住保存并提示冲突。Supabase 当前对启用 RLS 的表不提供可按 user_id 可靠过滤的 DELETE 事件，因此远端删除通过刷新或下一次版本条件保存检测；不为接收删除事件而放宽 RLS。若未来要求即时删除通知，应采用带私有频道授权的 Broadcast 方案。编辑器修改会按用户 UUID + 文档 ID 写入浏览器 IndexedDB（350ms 防抖）；断网时允许本地保存、切换笔记和继续编辑，恢复联网后尝试使用原 id + user_id + version 条件同步。页面重新加载后，若本机草稿与云端不同，会提示用户恢复或丢弃；草稿基于旧云端版本时要求额外确认，恢复到编辑器后还需用户手动确认保存，不会自动覆盖云端。云端成功保存后，仅在 IndexedDB 内容仍与该次保存一致时删除草稿，避免并发输入时误删更新的本机副本。IndexedDB 内容仅存在于该浏览器设备，不跨设备同步，也不由应用加密；清除浏览器站点数据可能删除本机草稿。真实浏览器离线、多端和冲突演练仍待完成。首版不做多人协同光标或 CRDT。
+`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端新增/更新触发重新读取；若远端文档版本高于本机当前版本且本地仍有未保存改动，会锁住保存并提示冲突；本机保存回声和不高于当前版本的旧事件会被忽略。Supabase 当前对启用 RLS 的表不提供可按 user_id 可靠过滤的 DELETE 事件，因此远端删除通过刷新或下一次版本条件保存检测；不为接收删除事件而放宽 RLS。若未来要求即时删除通知，应采用带私有频道授权的 Broadcast 方案。编辑器修改会按用户 UUID + 文档 ID 写入浏览器 IndexedDB（350ms 防抖）；断网时允许本地保存、切换笔记和继续编辑，恢复联网后尝试使用原 id + user_id + version 条件同步。页面重新加载后，若本机草稿与云端不同，会提示用户恢复或丢弃；草稿基于旧云端版本时要求额外确认，恢复到编辑器后还需用户手动确认保存，不会自动覆盖云端。云端成功保存后，仅在 IndexedDB 内容仍与该次保存一致时删除草稿，避免并发输入时误删更新的本机副本。IndexedDB 内容仅存在于该浏览器设备，不跨设备同步，也不由应用加密；清除浏览器站点数据可能删除本机草稿。真实浏览器离线、多端和冲突演练仍待完成。首版不做多人协同光标或 CRDT。
 
 ## 7. 备份与恢复
 

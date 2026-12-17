@@ -59,7 +59,7 @@ Authentication → Users 创建个人账号。创建账号后关闭公开注册�
 
 ### 知识库迁移
 
-- 已应用 migration versions：20261217005118、20261217005636、20261217012434、20261217012638、20261217015055。
+- 迁移链版本：20261217003218（profiles / 私有附件桶）、20261217005118（知识库表与 RLS）、20261217005636（Realtime publication）、20261217012434（恢复 RPC / 用量）、20261217012638（restore mode 空值保护）、20261217015055（附件文档 ID 映射）。执行部署或排障时仍须核对 Supabase migration history。
 - 文件：supabase/migrations/20261217005118_knowledge_base_foundation.sql、supabase/migrations/20261217005636_knowledge_realtime_publication.sql。
 - 表：knowledge_folders、knowledge_documents。
 - 两张表都启用 RLS，CRUD policy 通过 auth.uid() = user_id 限制拥有者。
@@ -171,4 +171,5 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - `.sidebar-bottom` 在桌面端使用 `margin-top:auto`；账号信息 `.sidebar-account` 排在云端状态 `.cloud-state` 上方，分割线是 `.sidebar-account` 的 `border-top`；云端在线/离线文字始终是侧栏最下方项目。不要将云端状态放回账号上方。
 - `KnowledgeWorkspace.tsx` 的 `hasChanges` 必须使用 `stableSerialize()` 比较 Tiptap JSON，以递归排序对象键的方式消除 JSONB 键顺序变化；标题使用 `title.trim()` 与云端标题比较，tags 保持顺序敏感。不要恢复 `JSON.stringify(contentJson) !== JSON.stringify(activeDocument.content_json)` 这种直接比较。
 - Toast 样式目标最大宽度 330px，采用更紧凑的 padding / gap / shadow。继续让 `error`、`notice`、`localDraftError` 自动消失；草稿恢复 toast 必须保留恢复/丢弃按钮和 toast 收起后的 footer 恢复入口。
-- Stage 11 改动提交 f3b6003；实际编辑状态在用户设备仍需验证是否回到「已同步至云端」，尤其是正文 JSONB、标题和标签分别修改后。
+- Stage 11 代码提交 `f3b6003869b26d27931de2c1477f777a43496338`；GitHub Actions Run #89（49965651338）Build 与 Deploy 成功。文档提交 `1e2904ec797273ed42cc4c7c250e6945870c511f`；Run #90（49965693816）Build 与 Deploy 成功。
+- 实际浏览器状态仍须由用户设备验证：硬刷新后编辑正文 JSONB、标题和标签，确认自动保存状态回到「已同步至云端」；另需验收 toolbar/contenteditable 单实例、PC/手机吸顶、附件上传预览、离线草稿恢复与多端冲突。CI 成功不能替代浏览器端端到端验收。
