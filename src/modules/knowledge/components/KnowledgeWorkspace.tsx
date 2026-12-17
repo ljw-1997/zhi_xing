@@ -86,7 +86,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
   const [mediaUploading, setMediaUploading] = useState(false)
-  const [conflict, setConflict] = useState(false)
+  const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [showFolderDialog, setShowFolderDialog] = useState(false)
@@ -95,7 +95,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
   const [localDraftAvailable, setLocalDraftAvailable] = useState<OfflineDraft | null>(null)
   const [showLocalDraftToast, setShowLocalDraftToast] = useState(false)
-  const [recoveryPending, setRecoveryPending] = useState(false)
+  const [recoveryPendingByDocumentId, setRecoveryPendingByDocumentId] = useState<Record<string, boolean>>({})
   const [localDraftSaving, setLocalDraftSaving] = useState(false)
   const [localDraftError, setLocalDraftError] = useState('')
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
@@ -156,6 +156,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const title = activeDraft?.title ?? activeDocument?.title ?? ''
   const contentJson = activeDraft?.contentJson ?? activeDocument?.content_json ?? plainTextToDocument('')
   const tags = activeDraft?.tags ?? activeDocument?.tags ?? []
+  const conflict = Boolean(activeDocument && conflictsByDocumentId[activeDocument.id])
+  const recoveryPending = Boolean(activeDocument && recoveryPendingByDocumentId[activeDocument.id])
 
   const selectDocumentState = useCallback((documentId: string | null) => {
     const previousDocumentId = selectedDocumentIdRef.current
@@ -201,6 +203,31 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [])
 
   const clearAllDocumentDrafts = useCallback(() => setDocumentDrafts({}), [])
+
+  const setDocumentConflict = useCallback((documentId: string, value: boolean) => {
+    setConflictsByDocumentId((current) => {
+      if (Boolean(current[documentId]) === value) return current
+      const next = { ...current }
+      if (value) next[documentId] = true
+      else delete next[documentId]
+      return next
+    })
+  }, [])
+
+  const setDocumentRecoveryPending = useCallback((documentId: string, value: boolean) => {
+    setRecoveryPendingByDocumentId((current) => {
+      if (Boolean(current[documentId]) === value) return current
+      const next = { ...current }
+      if (value) next[documentId] = true
+      else delete next[documentId]
+      return next
+    })
+  }, [])
+
+  const clearAllDocumentStatuses = useCallback(() => {
+    setConflictsByDocumentId({})
+    setRecoveryPendingByDocumentId({})
+  }, [])
 
   const setTitle = useCallback((value: string) => {
     if (activeDocument) updateDocumentDraft(activeDocument.id, (draft) => ({ ...draft, title: value }))
@@ -288,7 +315,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!activeDocument) {
       setTagInput('')
       setLocalDraftAvailable(null)
-      setRecoveryPending(false)
       return
     }
     setDocumentDrafts((current) => current[activeDocument.id] ? current : ({
@@ -302,7 +328,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }))
     setTagInput('')
     setLocalDraftAvailable(null)
-    setRecoveryPending(false)
     setLocalDraftError('')
     let current = true
     void readOfflineDraft(userId, activeDocument.id).then((localDraft) => {
@@ -363,7 +388,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
         if (!navigator.onLine) {
           if (!localSaved) return false
-          if (selectedDocumentIdRef.current === documentId) setRecoveryPending(false)
+          setDocumentRecoveryPending(documentId, false)
           if (showSaveNotice) setNotice('当前离线：修改已保存在本机，联网后会尝试同步。')
           return true
         }
@@ -379,7 +404,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           })
           if (!updated) {
             if (selectedDocumentIdRef.current === documentId) {
-              setConflict(true)
+              setDocumentConflict(documentId, true)
               setError('检测到这篇笔记已在其他窗口或设备更新。本地内容已保留，请载入云端版本或检查本机草稿。')
             }
             return false
@@ -394,7 +419,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             contentJson: saveContent,
             tags: saveTags,
           }))
-          if (selectedDocumentIdRef.current === documentId) setRecoveryPending(false)
+          setDocumentRecoveryPending(documentId, false)
 
           const nextMediaPaths = collectEmbeddedMediaPaths(saveContent)
           const mediaPrefix = userId + '/' + documentId + '/embedded-media/'
@@ -441,7 +466,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     })()
     savingPromisesRef.current.set(documentId, task)
     return task
-  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, updateDocumentDraft])
+  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, updateDocumentDraft, setDocumentConflict, setDocumentRecoveryPending])
 
   useEffect(() => {
     if (!activeDocument || !hasChanges || conflict || recoveryPending) return
@@ -506,7 +531,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         ) return
 
         if (isActiveDocument && draftRef.current.hasChanges) {
-          setConflict(true)
+          if (row?.id) setDocumentConflict(row.id, true)
           setError('另一设备修改了当前笔记。你的本地草稿仍保留，停止自动保存以避免覆盖。')
           return
         }
@@ -527,7 +552,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       .subscribe()
 
     return () => { void client.removeChannel(channel) }
-  }, [client, userId, refresh, clearDocumentDraft])
+  }, [client, userId, refresh, clearDocumentDraft, setDocumentConflict])
 
   useEffect(() => {
     if (loading) return
@@ -770,7 +795,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       const latest = documents.find((item) => item.id === activeDocument.id) ?? activeDocument
       const updated = await updateKnowledgeDocument(client, userId, latest, { is_archived: !latest.is_archived })
       if (!updated) {
-        setConflict(true)
+        setDocumentConflict(activeDocument.id, true)
         setError('笔记刚刚在其他窗口更新，已暂停操作。请载入云端版本后继续。')
         return
       }
@@ -798,8 +823,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       activeEditor.commands.setContent(localDraftAvailable.content_json, { emitUpdate: false })
     }
     setLocalDraftAvailable(null)
-    setConflict(false)
-    setRecoveryPending(true)
+    setDocumentConflict(activeDocument.id, false)
+    setDocumentRecoveryPending(activeDocument.id, true)
     setNotice('本机草稿已恢复到编辑器。请检查内容后，点击“确认保存恢复草稿”或按 Ctrl / ⌘ + S。')
     setError('')
   }
@@ -827,7 +852,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         is_favorite: !latest.is_favorite,
       })
       if (!updated) {
-        setConflict(true)
+        setDocumentConflict(activeDocument.id, true)
         setError('笔记刚刚在其他窗口更新，已暂停保存。请载入云端版本后继续。')
         return
       }
@@ -846,7 +871,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       const latest = documents.find((item) => item.id === activeDocument.id) ?? activeDocument
       const updated = await updateKnowledgeDocument(client, userId, latest, { folder_id: folderId || null })
       if (!updated) {
-        setConflict(true)
+        setDocumentConflict(activeDocument.id, true)
         setError('笔记刚刚在其他窗口更新，已暂停保存。请载入云端版本后继续。')
         return
       }
@@ -864,9 +889,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     await refresh(true)
     if (activeDocument) clearDocumentDraft(activeDocument.id)
     setLocalDraftAvailable(null)
-    setRecoveryPending(false)
+    setDocumentRecoveryPending(activeDocument.id, false)
     setEditorReloadKey((current) => current + 1)
-    setConflict(false)
+    setDocumentConflict(activeDocument.id, false)
     setError('')
     setNotice('已载入云端最新版本')
   }
@@ -1026,7 +1051,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       }}
       aria-label="返回页面顶部" title="返回页面顶部"><ArrowUp size={18}/><span>顶部</span></button>}
 
-    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); clearAllDocumentDrafts(); setEditorReloadKey((current) => current + 1); setConflict(false); setError(""); }}/>} 
+    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); clearAllDocumentDrafts(); setEditorReloadKey((current) => current + 1); clearAllDocumentStatuses(); setError(""); }}/>} 
 
     {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
       <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
