@@ -244,6 +244,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }))
   }, [activeDocument, updateDocumentDraft])
 
+  const preserveActiveDraftLocally = useCallback(() => {
+    if (!activeDocument || !hasChanges) return
+    void saveOfflineDraft(
+      userId, activeDocument.id, activeDocument.version,
+      title, contentJson, tags,
+    ).catch((draftError: unknown) => {
+      setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
+    })
+  }, [activeDocument, hasChanges, userId, title, contentJson, tags])
+
   const notify = useCallback((message: string, type: 'success' | 'error') => {
     if (type === 'error') setError(message)
     else setNotice(message)
@@ -556,10 +566,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (loading) return
     if (!visibleDocuments.some((document) => document.id === selectedDocumentId)) {
       const nextId = visibleDocuments[0]?.id ?? null
+      preserveActiveDraftLocally()
       void persistDraft()
       selectDocumentState(nextId)
     }
-  }, [visibleDocuments, selectedDocumentId, loading, persistDraft, selectDocumentState])
+  }, [visibleDocuments, selectedDocumentId, loading, persistDraft, selectDocumentState, preserveActiveDraftLocally])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -586,6 +597,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (mediaUploading) { setError('媒体上传完成后再切换笔记。'); return }
     // Keep the current note's snapshot/save bound to its own ID, but never block
     // navigation to the requested note on a remote save or conflict result.
+    preserveActiveDraftLocally()
     void persistDraft()
     selectDocumentState(documentId)
   }
