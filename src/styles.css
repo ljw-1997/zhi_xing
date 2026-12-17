@@ -1020,3 +1020,60 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   .tiptap-toolbar .tool-button{flex-basis:27px}
   .tiptap-toolbar .tool-divider{margin:0 2px}
 }
+
+
+/* Stage 13: embedded private media, image sizing and formatting palettes. */
+.tiptap-content em{font-style:italic}
+.tiptap-content mark.tiptap-highlight{padding:0 2px;border-radius:3px;color:inherit}
+.tiptap-content span[data-text-color]{color:inherit}
+.tiptap-content .embedded-image-node{
+  display:grid;justify-items:center;gap:7px;width:100%;max-width:100%;
+  margin:16px auto;padding:8px;border:1px solid transparent;border-radius:11px;
+}
+.tiptap-content .embedded-image-node.selected{border-color:#c9d8c7;background:#fbfdf9}
+.embedded-image-frame{display:flex;justify-content:center;align-items:center;width:100%;min-height:28px}
+.embedded-image-frame img{display:block;max-width:100%;height:auto;max-height:900px;object-fit:contain;border-radius:8px}
+.embedded-media-unavailable{display:flex;align-items:center;gap:8px;padding:18px;color:#87978b;font-size:11px}
+.embedded-media-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;width:100%;padding:5px 7px;border:1px solid #e7ede5;border-radius:8px;background:#fbfcfa}
+.embedded-image-size{display:flex;align-items:center;gap:6px;color:#718176;font-size:10px}
+.embedded-image-size input{width:92px;accent-color:#668d6c}
+.embedded-image-size output{min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+.embedded-size-preset,.embedded-media-delete{
+  display:grid;place-items:center;min-width:34px;height:25px;padding:0 6px;
+  border:1px solid #e7ede5;border-radius:6px;background:#fff;color:#738276;font-size:10px;cursor:pointer
+}
+.embedded-size-preset.active{border-color:#b9cdb7;background:#edf4eb;color:#3f6848}
+.embedded-media-delete{min-width:28px;color:#a56b65}
+.embedded-media-delete:hover{border-color:#eed5d2;background:#fff5f4;color:#b34840}
+.embedded-image-node figcaption{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#87958b;font-size:10px}
+.embedded-attachment-node{
+  display:flex;align-items:center;gap:10px;max-width:100%;margin:12px 0;padding:11px 12px;
+  border:1px solid #e5ece2;border-radius:10px;background:#fafcf9;color:#617366
+}
+.embedded-attachment-node.selected{border-color:#c5d8c3;background:#f7fbf5}
+.embedded-attachment-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:8px;background:#eaf1e8;color:#5f805f}
+.embedded-attachment-details{display:grid;gap:3px;min-width:0;flex:1}
+.embedded-attachment-details b{overflow:hidden;color:#4d6252;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.embedded-attachment-details small,.embedded-attachment-unavailable{color:#8a998d;font-size:10px}
+.embedded-attachment-download{flex:none;padding:5px 9px;border-radius:6px;background:#eaf1e8;color:#4d7052;font-size:10px;text-decoration:none}
+.embedded-attachment-download:hover{background:#dce9d9}
+.embedded-attachment-node .embedded-media-delete{flex:none}
+.tool-color-menu{position:relative;display:flex;flex:none}
+.tool-color-palette{
+  position:absolute;top:calc(100% + 8px);left:0;z-index:60;
+  display:grid;grid-template-columns:repeat(4,28px);gap:6px;min-width:128px;padding:9px;
+  border:1px solid #e1e9df;border-radius:10px;background:#fff;
+  box-shadow:0 8px 24px rgba(31,55,42,.14)
+}
+.tool-color-swatch{width:26px;height:26px;border:1px solid rgba(60,75,60,.2);border-radius:7px;cursor:pointer}
+.tool-color-swatch:hover{outline:2px solid #91ac8f;outline-offset:1px}
+.tool-color-clear{grid-column:span 4;height:25px;border:1px solid #e6ece4;border-radius:6px;background:#fafcf9;color:#637466;font-size:10px;cursor:pointer}
+.editor-file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){
+  .embedded-image-node{margin:12px auto;padding:4px}
+  .embedded-media-controls{gap:4px;padding:5px}
+  .embedded-image-size input{width:76px}
+  .embedded-attachment-node{gap:7px;padding:9px}
+  .tool-color-palette{top:calc(100% + 6px);grid-template-columns:repeat(4,26px);min-width:118px;gap:5px}
+  .tool-color-swatch{width:24px;height:24px}
+}
