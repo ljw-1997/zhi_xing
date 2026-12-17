@@ -425,3 +425,8 @@ Fullscreen content now uses the same full-width body geometry whether the note l
 ## Current handoff — Stage 37
 
 The note list now renders only the note title, folder name, and updated date. The editor status bar keeps its update time and version visible in a compact layout when the note list is expanded; the on-screen timestamp is MM-DD HH:mm, with the full timestamp available in its title tooltip. The status-bar action group is no longer sticky over the metadata. No backend or Supabase changes are included.
+
+
+## Current handoff — Stage 38
+
+The editor status bar now follows the balanced single-row layout: note title and folder at the left; tags and updated timestamp in the middle; sync state, draft recovery, and editor actions grouped at the right. The tag list sizes to its contents rather than stretching across empty space. The right action group uses a light divider instead of a sticky gradient/shadow. Narrow editor columns reduce control sizes via container queries; the status bar itself can scroll horizontally at very small widths instead of clipping controls. Frontend-only change; no Supabase or database changes.
