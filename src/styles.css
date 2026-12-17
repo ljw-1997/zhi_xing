@@ -779,4 +779,16 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   .attachment-chevron,.back-to-top{transition:none}
   .back-to-top:hover{transform:none}
 }
+/* Stage 9: a single React-owned host for one explicitly managed ProseMirror view. */
+.tiptap-content-host{
+  width:100%;
+  min-width:0;
+  min-height:0;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+}
+.tiptap-content-host>.tiptap-content{
+  flex:1;
+}
 
