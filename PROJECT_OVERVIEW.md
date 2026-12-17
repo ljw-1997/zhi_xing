@@ -51,7 +51,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 1. 浏览器只用 Publishable Key；绝不把 Secret Key、Service Role Key 或数据库密码放入 VITE_ 变量。
 2. 每张业务表启用 RLS，策略绑定 auth.uid()。
-3. 附件桶必须 private；对象路径为 <auth.uid()>/<document_id>/<随机文件名>；每篇笔记有独立目录，临时恢复文件使用单独暂存目录。
+3. 附件桶必须 private；对象路径为 <auth.uid()>/<document_id>/<随机 ID>/<ASCII 安全编码文件名>；每篇笔记有独立目录，临时恢复文件使用单独暂存目录。
 4. 不给 anon 开放个人数据读写权限。
 5. 重置和覆盖恢复需二次确认，并建议先备份。
 6. 公开仓库只放源码和迁移，不放个人内容、备份或凭据。
@@ -106,7 +106,7 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 ## 5.4 正文媒体与云端对象生命周期（Stage 13）
 
 - 正文图片和附件由 Tiptap 自定义原子节点 embeddedImage / embeddedAttachment 表示，React NodeView 负责呈现；KnowledgeEditor 仍只创建一个 EditorContent，工具栏仍由 KnowledgeWorkspace 单独挂载。
-- 媒体对象按当前用户和笔记分目录，具体路径为 <user_uuid>/<document_uuid>/embedded-media/<timestamp>-<random_uuid>-<filename>；正文 JSONB 只写 path、文件名、MIME、大小、alt 和图片 width/height 像素尺寸，不写入临时签名 URL。
+- 媒体对象按当前用户和笔记分目录，具体路径为 <user_uuid>/<document_uuid>/embedded-media/<timestamp>-<random_uuid>-<ASCII-safe-base64url-name>；正文 JSONB 只写 path、文件名、MIME、大小、alt 和图片 width/height 像素尺寸，不写入临时签名 URL。
 - 图片使用私有 Storage 限时签名 URL 显示，签名 URL 定期刷新；附件节点提供下载链接。尺寸调整采用 Tiptap Core 原生 ResizableNodeView 四角拖拽并保持纵横比；拖拽结束将像素 width/height 保存至图片节点 JSONB。旧版百分比宽度数据会兼容读取，不再提供自定义滑块/快捷比例调整条。
 - 插入前校验 MIME/扩展名和 50 MB 单文件限制；上传期间禁止切换/删除当前笔记、手动保存或退出，避免尚未关联到正文的对象被留在错误文档目录。
 - 删除正文媒体节点时，先通过现有 id + user_id + version 条件更新将新 content_json 保存成功，再调用 Supabase Storage API remove() 删除不再引用的对象；绝不通过 SQL 删除 storage.objects 行。Storage 清理失败会保留待删除路径并显示错误，后续保存会再次尝试。离线编辑时对象清理推迟到联网保存成功之后。
@@ -207,3 +207,10 @@ public schema 新建对象默认不给 anon、authenticated、service_role 权�
 ## 附件容量上限（2026-12-17）
 
 当前附件与正文内嵌媒体单文件上限为 50 MiB（52,428,800 bytes），上传校验、ZIP 备份/恢复校验与 Storage bucket 配置统一。生产 migration：`20261217082723_increase_attachment_limit_to_50mb`。Supabase Free 全局单文件上限最高为 50 MB；项目的全局 Storage Settings 仍是最高约束，bucket limit 不得超过它。
+
+
+## 附件上传与 ZIP 支持（2026-12-17）
+
+附件类型映射集中在 `src/modules/knowledge/services/attachmentValidation.ts`，上传和 ZIP 恢复校验共用 allow-list。支持 PDF、PNG 等既有类型及 ZIP（`application/zip`）；浏览器报告非标准/通用 MIME 时按已知扩展名规范化，若浏览器给出另一种受支持但冲突的 MIME 则拒绝。Storage object key 的文件名部分仅使用 ASCII 安全的 Base64URL 编码，列表和签名下载恢复原始文件名。历史对象 key 仍兼容原时间戳/UUID/文件名结构。
+
+根因证据：2026-12-17 Storage logs 观察到 3 次上传返回 400，路径包含 URL 编码中文文件名 `证书.png`，请求约 80 KB；旧代码未把 Unicode 文件名转换为 Storage 安全字符，因此对象键格式是本轮确认的主要失败原因。未从所查日志样本中发现相同窗口内的 PDF 失败记录。生产 migration `20261217083647_allow_zip_attachments` 已把 `application/zip` 加入 private bucket allow-list；50 MiB 上限和 Storage RLS 未变。

@@ -216,12 +216,12 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 正文媒体节点只有两个：embeddedImage、embeddedAttachment，定义在 EmbeddedMedia.tsx。图片节点由 Tiptap Core 原生 ResizableNodeView 实现拖拽缩放；附件节点使用 ReactNodeViewRenderer。禁止手动 createEditor/另建 toolbar。
 - 媒体 Storage 路径：<user_uuid>/<document_uuid>/embedded-media/<unique_filename>。content_json 只保存路径、名称、MIME、文件大小、alt 与 width/height 像素尺寸；不可保存 signed URL 或 data URL。读取时 createEmbeddedMediaSignedUrl() 按当前 user/document 校验路径并签发 1 小时 URL，NodeView 定期刷新。
 - 图片尺寸完全采用 Tiptap Core ResizableNodeView：四角拖拽，保持纵横比，最小 80×60px、最大 1600×1200px；拖拽结束时保存 width/height 像素属性。旧版 width 20–100 百分比在首次渲染时兼容读取；不要恢复滑块或比例快捷按钮。
-- 单文件限制沿用 private knowledge-attachments bucket 当前 20 MB 与 MIME allow list。Storage RLS 仍要求第一层目录等于 auth.uid()，不得增加 anon 或 service-role 浏览器密钥。
+- 单文件限制沿用 private knowledge-attachments bucket 当前 50 MB 与 MIME allow list。Storage RLS 仍要求第一层目录等于 auth.uid()，不得增加 anon 或 service-role 浏览器密钥。
 - 删除顺序不可颠倒：从编辑器删除节点只改变本地 JSON；等 updateKnowledgeDocument(id,user_id,version) 成功后，比较旧/新媒体路径并通过 Storage API remove() 删除云端对象。不能在 SQL 中删除 storage.objects；不能在云端正文保存前删文件。清理失败需保留 pending path 并显示错误，后续保存再试。离线时等恢复联网、正文保存成功后才清理。
 - 上传期间由 mediaUploading 阻止切换/删除当前笔记、载入云端版本、退出、手动保存和自动保存；toolbar 插入按钮也禁用。避免上传中切换导致文件与正文错配。
 - removeKnowledgeAttachments() 必须递归遍历笔记目录，以便删除整篇笔记时同时清理 embedded-media 内的对象。普通附件面板只列根目录文件，内嵌媒体通过正文 NodeView 管理。
 - backup.ts 已递归读取整个用户 Storage 目录，ZIP 包含 embedded-media。合并恢复因 document UUID 重新分配，必须用 RPC document_id_map 同步改写 content_json 中的 path，再移动暂存对象；覆盖恢复原 ID 不改写路径。
-- 本阶段不新增数据库表/迁移，不改变 Storage policies。实际 Supabase bucket 已检查：private、20 MB、允许当前配置 MIME，versioning_status=DISABLED。
+- 本阶段不新增数据库表/迁移，不改变 Storage policies。实际 Supabase bucket 已检查：private、50 MB、允许当前配置 MIME，versioning_status=DISABLED。
 - GitHub Actions Run #106（commit 87701313）TypeScript/build/Pages Deploy 成功；Run #103（commit 284ebca4）备份合并媒体路径映射验证成功。
 - 必做人工验收：斜体；字体颜色/多色高亮；上传不同图片/附件并在重载后显示/下载；拖动 Tiptap 四角缩放手柄并在重载后核对 width/height；手机触控缩放；删除图片后等云端保存完成，再核对 Storage 对象消失；离线删图后联网清理；删除整篇笔记；ZIP 合并/覆盖恢复的媒体完整性。CI 不能替代浏览器端验收。
 
@@ -371,3 +371,14 @@ Supabase 新建函数安全边界：global default privileges 已执行 `ALTER D
 All application paths now share `src/modules/knowledge/services/attachmentLimits.ts`: `MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024` and label `50 MB`. Traditional attachments and embedded media enforce the same limit; backup export and restore use the same constant, so an accepted 50 MB file is also eligible for ZIP backup/restore subject to the separate 300 MB archive and 500 MB expanded-backup safety caps. UI copy and error messages say 50 MB.
 
 Production Supabase migration `20261217082723_increase_attachment_limit_to_50mb` is applied. The `knowledge-attachments` bucket was verified at `file_size_limit = 52428800` bytes and remains private with its original MIME allow-list and RLS policies. Supabase Free global upload size max is 50 MB; the global Storage Settings value remains authoritative and must not be lower than the bucket cap. Uploads above 6 MB are supported by standard upload, but Supabase recommends resumable/TUS for better reliability; adopting TUS is a separate future improvement.
+
+
+## Current handoff — Stage 30 attachment key, MIME and ZIP support
+
+Production Storage logs showed 3 failed `storage.object.upload` requests (HTTP 400) whose object paths contained URL-encoded Chinese filename `证书.png`; each request was about 80 KB. The old filename sanitizer removed path separators/control characters but passed Unicode filenames into the object key. This is the confirmed leading cause; the request was far below the 50 MiB bucket cap, and the existing allow-list already contained PDF/PNG. The sampled log window directly showed PNG failures but no PDF-specific failed row; PDF shares the same key-building path and is subject to the same fix.
+
+`src/modules/knowledge/services/attachmentValidation.ts` centralizes MIME normalization and accepted types. Known extensions canonicalize common browser values like `application/octet-stream`, `application/x-pdf` and `application/x-zip-compressed`; conflicting supported MIME/extension pairs fail closed. New object keys use an ASCII-only Base64URL suffix. The UI decodes new keys to restore the original display name and creates per-object download signed URLs with that original filename. Old timestamp/UUID/file-name keys remain readable and deletable.
+
+ZIP is accepted as `application/zip` in the normal attachments panel and the editor's inserted-attachment picker; image insertion stays restricted to image types. Backup export/restore validation shares the attachment allow-list. Production migration `20261217083647_allow_zip_attachments` is applied; bucket is still private with the 50 MiB cap and existing RLS policies.
+
+Tests cover MIME normalization, extension/MIME conflicts, Unicode filenames, legacy key compatibility and ZIP allow-list. Real browser PDF/PNG/ZIP upload is still pending. Standard uploads are still used; Supabase recommends TUS for files above 6 MB / unstable networks, as a separate reliability enhancement.

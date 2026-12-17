@@ -428,7 +428,7 @@ export function KnowledgeToolbar({
       accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={mediaUploading}
       onChange={(event) => handleFiles(event, onInsertImages)} aria-label="选择要插入的图片"/>
     <input ref={attachmentInputRef} className="editor-file-input" type="file" multiple
-      accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx" disabled={mediaUploading}
+      accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx,.zip,application/zip" disabled={mediaUploading}
       onChange={(event) => handleFiles(event, onInsertAttachments)} aria-label="选择要插入的附件"/>
     <span className="tool-spacer"/>
     <ToolButton title="撤销" disabled={!state.canUndo} onClick={() => runToolbarCommand((chain) => { chain.undo() })}><Undo2 size={16}/></ToolButton>

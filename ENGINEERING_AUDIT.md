@@ -151,3 +151,14 @@ alter default privileges for role postgres
 - ZIP 导出和导入复用同一单文件限制；新增单元测试锁定此配额，避免上传成功但备份/恢复拒绝该文件。
 - 生产 migration `20261217082723_increase_attachment_limit_to_50mb` 已应用。查询确认 `storage.buckets.file_size_limit = 52428800`、`public = false)，原 MIME allow-list 未变化。
 - Supabase 文档：Free 项目全局上限最高 50 MB，Pro 及以上最高可配置 500 GB；bucket 限制不得超过项目全局上限。全局限制通过 Dashboard 的 Storage Settings 管理，bucket 行更新不能代替全局设置；若该设置曾被手动调低，需确保它至少为 50 MB。
+
+
+## 附件上传失败根因与 ZIP 类型支持（2026-12-17）
+
+**根因证据。** 在生产 `storage_logs` 中查到 3 次 `storage.object.upload` 返回 HTTP 400，失败对象路径均包含 URL 编码的中文名 `证书.png`，请求长度约 80,007 bytes。旧 `sanitizeFileName()` 清理路径分隔符和控制字符，却没有将中文及其他非 Storage-safe 字符转换为 ASCII；后续把该字符串直接放在 Storage object key 中。Supabase Storage object key 的文件名仅允许受支持的 ASCII 字符集，因此这是有直接日志支撑的首要根因。请求体明显低于 50 MiB，排除大小限制；bucket 原有 PDF/PNG MIME allow-list 已包含对应类型，因此也不是原白名单缺项。当前日志采样直接看到 PNG 失败，未看到 PDF 的失败行；PDF 使用同一上传路径构造逻辑，仍可能受到同一问题影响。
+
+**整改。** 新增 `attachmentValidation.ts`：统一 MIME allow-list 和扩展名映射，规范化常见浏览器 MIME 变体；对象 key 的文件名后缀使用 Base64URL 编码，确保只含 ASCII 字母/数字/连字符/下划线；UI 解码恢复原文件名，签名下载 URL 显式使用原始名称。对旧对象 key 保留兼容解析。新增 ZIP 的 `application/zip` allow-list，普通附件区与正文附件工具均可上传，ZIP 也可通过备份/恢复的 MIME 校验。图片插入入口仍不接受 ZIP。
+
+**生产变更。** migration `20261217083647_allow_zip_attachments` 已应用；bucket 仍为 private、50 MiB，增加 ZIP MIME 但不改变 owner RLS / policies。
+
+**验证边界。** 新增 Node tests 覆盖常见 MIME 归一、冲突 MIME 拒绝、Unicode 文件名编码与解码、legacy key 兼容及 ZIP 备份 allow-list。标准上传对大于 6 MB 的文件仍不如 TUS resumable 在网络抖动时稳健；这不是当前日志中 80 KB 失败的根因，建议另行增加 TUS。尚未通过真实浏览器上传实际 PDF/PNG/ZIP 样本，CI 不等于生产文件上传 E2E。

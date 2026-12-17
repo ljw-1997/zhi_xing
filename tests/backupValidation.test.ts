@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize, remapEmbeddedMediaPaths } from '../src/modules/knowledge/services/backupValidation.ts'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from '../src/modules/knowledge/services/attachmentLimits.ts'
+import { ALLOWED_ATTACHMENT_MIME_TYPES, encodeStorageFileName, getStoredAttachmentDisplayName, resolveAttachmentContentType } from '../src/modules/knowledge/services/attachmentValidation.ts'
 
 test('relative paths reject traversal, absolute paths, separators and controls', () => {
   assert.equal(isSafeRelativePath('user/doc/file.png'), true)
@@ -26,9 +27,26 @@ test('uncompressed size must be a safe integer within limit', () => {
 test('attachment MIME allow-list accepts supported types and rejects active content', () => {
   assert.equal(BACKUP_ALLOWED_MIME_TYPES.has('image/png'), true)
   assert.equal(BACKUP_ALLOWED_MIME_TYPES.has('application/pdf'), true)
+  assert.equal(BACKUP_ALLOWED_MIME_TYPES.has('application/zip'), true)
+  assert.equal(ALLOWED_ATTACHMENT_MIME_TYPES.has('application/zip'), true)
   assert.equal(BACKUP_ALLOWED_MIME_TYPES.has('image/svg+xml'), false)
   assert.equal(BACKUP_ALLOWED_MIME_TYPES.has('text/html'), false)
   assert.equal(BACKUP_ALLOWED_MIME_TYPES.has('application/octet-stream'), false)
+})
+
+test('filename MIME resolution canonicalizes PDF, PNG and ZIP browser MIME variants', () => {
+  assert.equal(resolveAttachmentContentType('证明.PNG', 'application/octet-stream'), 'image/png')
+  assert.equal(resolveAttachmentContentType('report.PDF', 'application/x-pdf'), 'application/pdf')
+  assert.equal(resolveAttachmentContentType('archive.zip', 'application/x-zip-compressed'), 'application/zip')
+  assert.throws(() => resolveAttachmentContentType('image.png', 'application/pdf'), /不一致/)
+})
+
+test('Storage object names are ASCII-safe and preserve Unicode display names', () => {
+  const original = '证书 #1 [最终版].png'
+  const keySuffix = encodeStorageFileName(original)
+  assert.match(keySuffix, /^[A-Za-z0-9_-]+$/)
+  assert.equal(getStoredAttachmentDisplayName('1797478974318-123e4567-e89b-42d3-a456-426614174000-' + keySuffix), original)
+  assert.equal(getStoredAttachmentDisplayName('1797478974318-123e4567-e89b-42d3-a456-426614174000-old-file.pdf'), 'old-file.pdf')
 })
 
 test('embedded paths are remapped deeply and only for owned media nodes', () => {

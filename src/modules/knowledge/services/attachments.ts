@@ -1,26 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
+import { encodeStorageFileName, getAttachmentMimeTypeByName, getStoredAttachmentDisplayName, normalizeAttachmentFileName, resolveAttachmentContentType } from './attachmentValidation'
 
 const BUCKET = 'knowledge-attachments'
 const SIGNED_URL_SECONDS = 60 * 60
 const PAGE_SIZE = 1000
-
-const ALLOWED_MIME_TYPES = new Set([
-  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif',
-  'application/pdf', 'text/plain', 'text/markdown', 'text/csv',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-])
-
-const MIME_BY_EXTENSION: Record<string, string> = {
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
-  gif: 'image/gif', avif: 'image/avif', pdf: 'application/pdf', txt: 'text/plain',
-  md: 'text/markdown', csv: 'text/csv',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-}
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -50,12 +34,7 @@ function getDocumentPrefix(userId: string, documentId: string): string {
 }
 
 function resolveContentType(file: File): string {
-  const supplied = file.type.toLowerCase()
-  if (ALLOWED_MIME_TYPES.has(supplied)) return supplied
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-  const inferred = MIME_BY_EXTENSION[extension]
-  if (inferred && ALLOWED_MIME_TYPES.has(inferred)) return inferred
-  throw new Error('不支持此文件类型。可上传图片、PDF、TXT、Markdown、CSV、DOCX、XLSX 或 PPTX。')
+  return resolveAttachmentContentType(file.name, file.type)
 }
 
 function sanitizeFileName(value: string): string {
@@ -142,8 +121,8 @@ export async function uploadEmbeddedMedia(
   if (kind === 'image' && !contentType.startsWith('image/')) {
     throw new Error('请选择 JPG、PNG、WebP、GIF 或 AVIF 图片。')
   }
-  const safeName = sanitizeFileName(file.name)
-  const path = prefix + '/embedded-media/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeName
+  const safeName = normalizeAttachmentFileName(file.name)
+  const path = prefix + '/embedded-media/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
   const { error } = await client.storage.from(BUCKET).upload(path, file, {
     cacheControl: '3600', contentType, upsert: false,
   })
@@ -190,26 +169,30 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
   for (let offset = 0; offset < files.length; offset += 50) {
     const batch = files.slice(offset, offset + 50)
     const paths = batch.map((file) => file.path)
-    const [{ data: previews, error: previewError }, { data: downloads, error: downloadError }] = await Promise.all([
+    const [{ data: previews, error: previewError }, downloadResults] = await Promise.all([
       storage.createSignedUrls(paths, SIGNED_URL_SECONDS),
-      storage.createSignedUrls(paths, SIGNED_URL_SECONDS, { download: true }),
+      Promise.all(batch.map((file) => storage.createSignedUrl(
+        file.path, SIGNED_URL_SECONDS, { download: getStoredAttachmentDisplayName(file.name) },
+      ))),
     ])
     if (previewError) throw previewError
-    if (downloadError) throw downloadError
+    for (const result of downloadResults) {
+      if (result.error || !result.data?.signedUrl) throw result.error ?? new Error('部分附件无法生成下载链接，请刷新后重试。')
+    }
     for (let index = 0; index < batch.length; index += 1) {
       const preview = previews?.[index]
-      const download = downloads?.[index]
-      if (!preview?.signedUrl || preview.error || !download?.signedUrl || download.error) throw new Error('部分附件无法生成访问链接，请刷新后重试。')
+      const download = downloadResults[index]?.data
+      if (!preview?.signedUrl || preview.error || !download?.signedUrl) throw new Error('部分附件无法生成访问链接，请刷新后重试。')
       previewUrls.push(preview.signedUrl)
       downloadUrls.push(download.signedUrl)
     }
   }
   return files.map((file, index) => {
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-    const contentType = String(file.metadata.mimetype ?? file.metadata.contentType ?? MIME_BY_EXTENSION[extension] ?? 'application/octet-stream')
+    const displayFileName = getStoredAttachmentDisplayName(file.name)
+    const contentType = String(file.metadata.mimetype ?? file.metadata.contentType ?? getAttachmentMimeTypeByName(displayFileName) ?? 'application/octet-stream')
     return {
       path: file.path,
-      name: file.name.replace(/^\d+-[0-9a-f-]+-/i, ''),
+      name: displayFileName,
       size: Math.max(0, Number(file.metadata.size ?? 0) || 0),
       contentType,
       createdAt: file.createdAt,
@@ -224,8 +207,8 @@ export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: 
   if (file.size <= 0) throw new Error('不能上传空文件。')
   if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
   const contentType = resolveContentType(file)
-  const safeName = sanitizeFileName(file.name)
-  const storagePath = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeName
+  const safeName = normalizeAttachmentFileName(file.name)
+  const storagePath = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
   const { error } = await client.storage.from(BUCKET).upload(storagePath, file, {
     cacheControl: '3600', contentType, upsert: false,
   })

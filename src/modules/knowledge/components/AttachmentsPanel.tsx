@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ChevronDown, Download, Eye, File, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { ChevronDown, Download, Eye, File, FileArchive, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
 import {
   listKnowledgeAttachments, removeKnowledgeAttachment, uploadKnowledgeAttachment,
   type KnowledgeAttachment,
 } from '../services/attachments'
 
 type Props = { client: SupabaseClient; userId: string; documentId: string; isOnline: boolean; onNotify: (message: string, type: 'success' | 'error') => void }
-const ACCEPT = '.jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx'
+const ACCEPT = '.jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx,.zip,application/zip'
 
 function formatBytes(value: number): string {
   if (value < 1024) return value + ' B'
@@ -19,7 +19,7 @@ function formatDate(value: string | null): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit' }).format(date)
 }
-function displayName(value: string): string { return value.replace(/^\d+-[0-9a-f-]+-/i, '') }
+function displayName(value: string): string { return value }
 function isImage(item: KnowledgeAttachment): boolean { return item.contentType.startsWith('image/') }
 
 export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotify }: Props) {
@@ -99,7 +99,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
       </div>
     </div>
     <div id={contentId} className="attachments-content" hidden={!expanded}>
-      <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX；单个文件最多 50 MB。文件仅对当前账号开放。</p>
+      <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX、ZIP；单个文件最多 50 MB。文件仅对当前账号开放。</p>
       {uploadProgress && <div className="attachment-status" role="status" aria-live="polite">{uploadProgress}</div>}
       {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
         ? <div className="attachments-empty">这篇笔记还没有附件。</div>
@@ -108,7 +108,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
             <div className="attachment-preview">
               {isImage(item)
                 ? <a href={item.previewUrl} target="_blank" rel="noreferrer" aria-label={'预览 ' + displayName(item.name)}><img src={item.previewUrl} alt={displayName(item.name)} loading="lazy"/></a>
-                : item.contentType === 'application/pdf' ? <FileText size={20}/> : <File size={20}/>}
+                : item.contentType === 'application/pdf' ? <FileText size={20}/> : item.contentType === 'application/zip' ? <FileArchive size={20}/> : <File size={20}/>}
             </div>
             <div className="attachment-details"><b title={displayName(item.name)}>{displayName(item.name)}</b>
               <small>{formatBytes(item.size)}{formatDate(item.createdAt) ? ' · ' + formatDate(item.createdAt) : ''}</small></div>

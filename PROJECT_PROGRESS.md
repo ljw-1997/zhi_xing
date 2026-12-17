@@ -177,7 +177,7 @@
 - [x] 字体颜色支持多色选项；高亮支持多色底色并可清除；颜色通过 Tiptap Mark 属性保存在 content_json。
 - [x] 增加 embeddedImage 与 embeddedAttachment Tiptap 原子节点；附件使用 React NodeView，图片尺寸改由 Tiptap Core 原生 ResizableNodeView 四角拖拽调整，不再使用自定义滑块及 50/75/100% 快捷值。
 - [x] 图片与附件上传至用户/笔记专属 embedded-media 私有目录；只在节点属性保存 Storage path，不持久化签名 URL；图片显示和附件下载采用限时签名 URL。
-- [x] 正文媒体单文件复用既有 20 MB 和 MIME allow list；保持当前 Storage RLS，不新增数据库迁移、不扩大访问权限。
+- [x] 正文媒体单文件复用统一 50 MB 和 MIME allow list；保持当前 Storage RLS，不新增数据库迁移、不扩大访问权限。
 - [x] 媒体删除采用先保存新正文 JSONB、后调用 Storage API remove 的顺序；删除整篇笔记时递归清理普通附件及内嵌媒体子目录。上传期间禁止切换笔记、删除笔记、退出或手动保存，避免媒体上传与笔记生命周期交叉。
 - [x] ZIP 备份递归包含正文媒体；合并恢复根据 document_id_map 改写 JSONB 媒体路径，覆盖恢复沿用原路径。
 - [x] GitHub Actions Run #103（commit 284ebca4）验证备份合并媒体路径映射；Run #106（commit 87701313）TypeScript、生产构建和 GitHub Pages Deploy 均成功。
@@ -395,3 +395,15 @@
 - 上传区提示和超限错误同步更新为 50 MB；允许的 MIME 类型、私有 bucket、RLS 与签名 URL 机制不变。
 - 生产 Supabase migration `20261217082723_increase_attachment_limit_to_50mb` 已应用；`knowledge-attachments.file_size_limit` 已核验为 52,428,800，bucket 仍为 private。
 - Supabase Free 项目的全局单文件上传上限最高为 50 MB；bucket 级上限不能超过 Dashboard Storage Settings 中的项目全局上限。若全局设置被手动调低，仍需在 Dashboard 将其设为至少 50 MB。
+
+
+## Stage 30 — 附件上传根因修复与 ZIP 类型支持
+
+- Supabase Storage logs（storage_logs）在 2026-12-17 观察到 3 次 `storage.object.upload` 返回 HTTP 400。失败对象路径均含 URL 编码的中文文件名 `证书.png`，请求体约 80,007 bytes；这不是 50 MiB 大小上限触发。
+- 旧实现虽然清理了路径分隔符和控制字符，却把中文/未列入 Storage 对象键允许字符集的原始文件名直接拼入 object key。PDF/PNG MIME allow-list 原本已存在；当前日志样本直接证明 PNG 文件名路径失败，未发现相同时间范围内的 PDF 失败样本，PDF 仍受同一对象键生成逻辑影响。
+- 新增 `attachmentValidation.ts`，统一维护 MIME allow-list 和扩展名映射；兼容浏览器把 PDF/PNG/ZIP 报为 `application/octet-stream`、`application/x-pdf`、`application/x-zip-compressed` 等非标准值时，按已知文件扩展名归一为 bucket canonical MIME；冲突的已支持 MIME/扩展名组合会拒绝。
+- 新对象 key 的文件名后缀改为 URL-safe Base64（仅 ASCII 字母、数字、`-`、`_`），原始名称在列表中解码显示，下载签名 URL 也指定原始文件名；既有旧 key 仍按原规则解析，兼容历史附件。
+- 普通附件区和正文内嵌附件选择器均支持 ZIP；ZIP MIME 为 `application/zip`，备份导入 MIME allow-list 与上传校验复用同一集合。图片插入按钮仍只接受图片。
+- 生产 Supabase migration `20261217083647_allow_zip_attachments` 已应用，bucket `knowledge-attachments` 的允许类型新增 `application/zip`；仍为 private，50 MiB 上限与原 Storage RLS 不变。
+- 新增测试覆盖 PDF/PNG/ZIP MIME 归一、类型冲突、中文/特殊字符文件名编码与解码、legacy key 显示。真实浏览器的 PNG/PDF/ZIP 上传仍需验收；CI 不等于真实网络上传回归。
+- 另有独立的可靠性改进：目前仍使用 Supabase 标准单请求上传。官方建议超过 6 MB 或网络不稳定时采用 TUS resumable upload；本轮日志中的 80 KB 失败不由该因素解释，TUS 应作为后续大文件稳定性增强。
