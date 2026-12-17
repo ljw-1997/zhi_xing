@@ -35,6 +35,13 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit' }).format(date)
 }
 
+function formatDateTime(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
@@ -1037,20 +1044,20 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               </div>
               <div className="note-editor" ref={noteEditorRef}>
                   <input className="note-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
-                <div className="note-meta">
-                  <label><Folder size={14}/><select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹"><option value="">未分类</option>{folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></label>
-                  <span><Clock3 size={14}/>更新于 {formatDate(activeDocument.updated_at)}</span>
-                  <span>版本 {activeDocument.version}</span>
-                </div>
-                <div className="tag-editor">
-                  <label><Tag size={14}/>标签</label>
-                  <div className="tag-editor-body">
-                    {tags.map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={11}/></button></span>)}
-                    <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="输入标签后按 Enter" aria-label="添加标签" maxLength={120}/>
+                <div className="note-properties" aria-label="笔记属性">
+                  <div className="note-properties-meta">
+                    <label className="note-property-folder"><Folder size={14}/><select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹"><option value="">未分类</option>{folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></label>
+                    <span className="note-property-updated"><Clock3 size={14}/><span>更新于 <time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span></span>
+                    <span className="note-property-version">版本 {activeDocument.version}</span>
                   </div>
-                  <small>最多 12 个标签 · Enter 或逗号添加</small>
+                  <div className="tag-editor">
+                    <label><Tag size={14}/>标签</label>
+                    <div className="tag-editor-body">
+                      {tags.map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={11}/></button></span>)}
+                      <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="添加标签…" aria-label="添加标签" maxLength={120}/>
+                    </div>
+                  </div>
                 </div>
-                <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
                 <KnowledgeEditor
                   client={client} userId={userId} documentId={activeDocument.id} editorReloadKey={editorReloadKey} content={contentJson}
                   mediaUploading={mediaUploading}

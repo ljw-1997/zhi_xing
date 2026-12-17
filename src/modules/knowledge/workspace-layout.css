@@ -500,3 +500,128 @@
     grid-row: 1;
   }
 }
+
+
+/* Stage 24: consolidate note taxonomy and tags into one quiet property panel. */
+.note-properties {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 10px 12px 9px;
+  border: 1px solid #e7ede5;
+  border-radius: 11px;
+  background: #fafcf9;
+}
+.note-properties-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 16px;
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #edf1eb;
+  color: #89988d;
+  font-size: 11px;
+}
+.note-properties-meta > label,
+.note-properties-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.note-properties-meta svg {
+  flex: 0 0 auto;
+  color: #9aaa9c;
+}
+.note-property-folder select {
+  max-width: 190px;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #667c6b;
+  font-size: 11px;
+  cursor: pointer;
+}
+.note-property-updated {
+  color: #667c6b;
+}
+.note-property-updated time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.note-property-version {
+  color: #9aa79c;
+  font-variant-numeric: tabular-nums;
+}
+.note-properties .tag-editor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.note-properties .tag-editor > label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin: 0;
+  color: #829386;
+  font-size: 10px;
+}
+.note-properties .tag-editor-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.note-properties .tag-editor-body:focus-within {
+  border-color: transparent;
+  box-shadow: none;
+}
+.note-properties .tag-editor-body > input {
+  min-width: 96px;
+  height: 27px;
+  padding: 0 3px;
+  font-size: 10px;
+}
+.note-properties .tag-chip {
+  padding: 4px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+@media (max-width: 760px) {
+  .note-properties {
+    gap: 8px;
+    margin-top: 10px;
+    padding: 9px 10px 8px;
+  }
+  .note-properties-meta {
+    gap: 7px 12px;
+    padding-bottom: 7px;
+    font-size: 10px;
+  }
+  .note-property-folder select {
+    max-width: min(42vw, 170px);
+    font-size: 10px;
+  }
+  .note-properties .tag-editor {
+    gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .note-properties-meta {
+    column-gap: 9px;
+  }
+  .note-property-updated time {
+    font-size: 9px;
+  }
+}

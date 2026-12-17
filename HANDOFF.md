@@ -279,3 +279,8 @@ The inner .tiptap-editor layout wrapper was removed so the singleton toolbar and
 ## Current handoff — Stage 23 collapsed editor expansion
 
 When the note list is collapsed, .editor-panel is explicitly placed across the entire first grid row and available workspace width. The ProseMirror content host and content surface also expand to 100% width without the normal 760px reading-width cap. On mobile, the note list is now explicitly hidden and the workarea collapses to one row, so the editor is not placed into an implicit second grid row. Expanding the list restores the regular two-column layout and normal content width. No note data or persistence logic changed.
+
+
+## Current handoff — Stage 24 simplified note properties
+
+The note editor now groups folder selection, second-precision updated timestamp, version and tag editing inside one compact property panel. The timestamp is formatted in the browser's local timezone as YYYY-MM-DD HH:mm:ss; the note-list date display remains unchanged. The separate “正文” hint and tag helper row were removed to reduce visual noise. Tag add/remove limits and keyboard/blur commit behavior are preserved. No note data, Supabase schema, Storage objects, save behavior or Tiptap lifecycle changed. Verify narrow-screen wrapping, long tag chips, timestamp readability, and existing toolbar/attachment/save-footer sticky behavior in a real browser.
