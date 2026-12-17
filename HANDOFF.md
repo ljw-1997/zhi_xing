@@ -110,6 +110,15 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 涉及滚动行为的 CSS 集中在 `src/styles.css` 的 Stage 5 追加区，避免随意改动历史断点规则；若调整断点，需一并检查 760px、420px。
 - 尚未完成人工设备验收：360px / 390px 手机、平板、桌面短视口；检查 sticky 行为、横向滑动、键盘焦点、弹窗 z-index 和减少动态效果设置。
 
+## Stage 6：长文阅读与编辑器工具栏
+
+- 编辑器长文样式集中在 `src/styles.css` 的 Stage 6 追加区。正文最大宽度约 760px；桌面 15px / 1.95 行高，手机 16px / 1.9 行高；同步优化 H1/H2、列表、引用和代码块。
+- `.tiptap-toolbar` 使用 sticky；桌面 top:82px，手机 top:63px（位于全局吸顶栏下方）。
+- `.editor-panel` 在 Stage 6 改为 `overflow:visible`，避免原先 `overflow:hidden` 创建滚动容器，阻断格式工具栏相对页面视口吸顶。
+- 保持 Tiptap 正文自然增高 / 页面自然纵向滚动；不要添加固定高度或 `overflow-y:auto`，除非重新评估触控滚动、焦点滚动和长文编辑体验。
+- 元信息、标签区和正文标题提示区已压缩部分垂直间距。
+- 人工验收仍待完成：长文吸顶与释放范围、鼠标/触屏滚动、格式按钮保留编辑焦点、代码块横向滚动，以及 iOS/Android 软键盘。
+
 ## Stage 4：体验与无障碍质量
 
 - 知识库侧栏、笔记列表、标签、收藏、归档和编辑器工具栏均使用原生 button 控件；图标操作提供 aria-label/title。
