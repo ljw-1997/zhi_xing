@@ -518,7 +518,7 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   }
   .knowledge-topbar{
     top:0;
-    z-index:24;
+    z-index:18;
   }
   .tag-section{
     display:flex;
