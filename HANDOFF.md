@@ -113,11 +113,24 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 ## Stage 6：长文阅读与编辑器工具栏
 
 - 编辑器长文样式集中在 `src/styles.css` 的 Stage 6 追加区。正文最大宽度约 760px；桌面 15px / 1.95 行高，手机 16px / 1.9 行高；同步优化 H1/H2、列表、引用和代码块。
-- `.tiptap-toolbar` 使用 sticky；桌面 top:82px，手机 top:63px（位于全局吸顶栏下方）。
-- `.editor-panel` 在 Stage 6 改为 `overflow:visible`，避免原先 `overflow:hidden` 创建滚动容器，阻断格式工具栏相对页面视口吸顶。
+- 不要将 `.tiptap-toolbar` 设置为 sticky。曾出现部分浏览器重复/残影显示，Stage 7 已回退为单个 normal-flow 工具栏。
+- `.editor-panel` 恢复 `overflow:hidden`；编辑卡片保留圆角裁切，不再使用 overflow:visible 配合 sticky。
 - 保持 Tiptap 正文自然增高 / 页面自然纵向滚动；不要添加固定高度或 `overflow-y:auto`，除非重新评估触控滚动、焦点滚动和长文编辑体验。
 - 元信息、标签区和正文标题提示区已压缩部分垂直间距。
-- 人工验收仍待完成：长文吸顶与释放范围、鼠标/触屏滚动、格式按钮保留编辑焦点、代码块横向滚动，以及 iOS/Android 软键盘。
+- 人工验收仍待完成：硬刷新后工具栏单实例、滚动时不残留、格式按钮保留编辑选区、代码块横向滚动，以及 iOS/Android 软键盘。
+
+## Stage 7：编辑工具栏重复显示修复
+
+- `KnowledgeWorkspace.tsx` 当前仅有一个 `KnowledgeEditor` 挂载点；`KnowledgeEditor.tsx` 仅输出一个 `role="toolbar"`。
+- 重复/残影问题通过撤销 `.tiptap-toolbar` 的 sticky、backdrop-filter 和阴影合成来规避；不要重新启用此组合，除非经过目标浏览器实测。
+- 保留正文最大宽度与字号/行高优化。Stage 7 的回归需检查切换笔记、恢复笔记、长文滚动后仍只有一个工具栏。
+
+## Stage 8：附件折叠与返回顶部
+
+- `AttachmentsPanel.tsx` 的附件区默认折叠；使用 `useId`、`aria-expanded` 和 `aria-controls` 管理可访问性。上传时自动展开；附件数、刷新与上传入口常驻，错误/成功消息在折叠时可见。
+- `KnowledgeWorkspace.tsx` 的返回顶部按钮在 window.scrollY > 560 时显示；点击时检测 prefers-reduced-motion 决定 smooth 或 auto。
+- `src/styles.css` 的 Stage 8 区域负责附件折叠控件和返回顶部按钮的样式，浮动按钮 z-index 低于 sticky 顶栏和弹窗。
+- 人工验收仍待完成：附件区开合与上传自动展开、离线提示、手机安全区与返回顶部，以及工具栏无重复渲染。
 
 ## Stage 4：体验与无障碍质量
 
