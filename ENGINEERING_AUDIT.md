@@ -124,3 +124,10 @@
 
 
 并发刷新防护：Realtime 与手动刷新现在使用请求序号；只允许最新请求写入列表/选中状态，较旧调用在依赖结果的后续处理前等待最新查询结果完成。
+
+
+## 最终代码与 CI 基线
+
+- 最终审查 HEAD：`67163b12a332f4c63c33afee4d193bc9d68f0f28`。
+- GitHub Actions Run #178（ID `50004453109`）已完成 success：dependency audit、5 个 Node 单元测试、Supabase 前端配置校验、TypeScript、Vite build、Pages artifact 与 Deploy 全部通过。
+- 本次自动化验证不包括登录后真实浏览器 E2E、跨设备压力测试和恢复故障注入。

@@ -6,7 +6,7 @@
 ### 仓库与发布基线
 
 - 仓库：ljw-1997/zhi_xing，分支：main。
-- 当前代码基线：8dab643c86b7b772ca3daa625bfde673cfa935b5。
+- Stage 28 UI 布局基线：8dab643c86b7b772ca3daa625bfde673cfa935b5；最新工程审查 HEAD：67163b12a332f4c63c33afee4d193bc9d68f0f28。
 - 对应 GitHub Actions Run #173（ID 49999763042）为 completed / success；Build 与 Deploy 两个 job 均成功。
 - 线上地址：https://ljw-1997.github.io/zhi_xing/；CI 记录：https://github.com/ljw-1997/zhi_xing/actions/runs/49999763042。
 - 技术边界仍为 GitHub Pages 静态前端 + Supabase；不引入 Cloudflare 或自建服务器。纯前端视觉调整不要触碰 Supabase schema、迁移或数据。
@@ -358,3 +358,6 @@ The status and formatting rows now sit directly against each other without an ex
 
 
 刷新并发约束：KnowledgeWorkspace 的 refresh 使用 request sequence coalescing。不要移除 refreshRequestRef / refreshPromiseRef；旧查询响应不能覆盖新数据，调用方的状态清理/编辑器重载应在协调后的 refresh Promise 完成后执行。
+
+
+最终审查提交：`67163b12a332f4c63c33afee4d193bc9d68f0f28`；GitHub Actions Run #178（50004453109）Build 与 Deploy 全部成功，包含 npm audit 与 Node 单元测试。真实浏览器 E2E 仍待执行。

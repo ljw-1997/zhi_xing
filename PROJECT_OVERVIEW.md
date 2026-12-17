@@ -194,3 +194,6 @@ On desktop, the sticky note list panel is sized to fit the visible region below 
 
 
 本次生产权限迁移的文件名版本与 Supabase migration history 保持一致：`20261217074725_harden_public_api_defaults`、`20261217074828_revoke_public_sequence_update_defaults`。
+
+
+最新工程审查代码基线：`67163b12a332f4c63c33afee4d193bc9d68f0f28`。GitHub Actions Run #178（50004453109）已通过 npm audit、Node tests、TypeScript、Vite build 和 Pages Deploy。

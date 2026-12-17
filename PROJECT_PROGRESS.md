@@ -345,7 +345,7 @@
 
 ### 代码与发布验证基线
 
-- 当前代码基线：main / 8dab643c86b7b772ca3daa625bfde673cfa935b5（Remove gap between docked editor controls）。
+- Stage 28 UI 布局基线：8dab643c86b7b772ca3daa625bfde673cfa935b5；最新工程审查 HEAD：67163b12a332f4c63c33afee4d193bc9d68f0f28。
 - 对应 GitHub Actions Run #173（ID 49999763042）已完成且成功：Supabase 前端配置校验、TypeScript 检查、Vite 生产构建、Pages artifact 上传和 GitHub Pages Deploy 均通过。
 - 网站：https://ljw-1997.github.io/zhi_xing/；运行记录：https://github.com/ljw-1997/zhi_xing/actions/runs/49999763042。
 - 上述 CI 证明该提交可通过自动化类型检查、构建与发布；**不等同于真实浏览器人工验收**，不能据此将交互/设备端验收项勾选完成。
@@ -377,3 +377,10 @@
 - [x] 补充 sequence default ACL 二次核对：追加 migration `20261217074828_revoke_public_sequence_update_defaults.sql`，撤销初次权限加固后仍残留的 sequence UPDATE 默认权限；部署后再次核查默认 ACL。
 
 - [x] 合并并发刷新：Realtime 事件触发的旧查询结果不再覆盖新查询；较旧调用等待最新刷新，避免旧回调提前清除冲突/草稿状态。
+
+
+### Stage 29 最终验证记录
+
+- [x] Supabase migration history 已与仓库文件名对齐：20261217074725、20261217074828；profiles grants、public default ACL、trigger functions 均已复核。
+- [x] GitHub Actions Run #178（ID 50004453109；commit 67163b1）：npm audit、npm test、Supabase 前端配置校验、TypeScript、Vite build、Pages artifact、GitHub Pages Deploy 全部成功。
+- [ ] 浏览器 E2E 与真实设备人工验收仍未执行，CI 通过不能替代此项。
