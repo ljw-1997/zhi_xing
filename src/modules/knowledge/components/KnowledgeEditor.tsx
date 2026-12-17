@@ -1,20 +1,36 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type ChangeEvent } from 'react'
 import { Extension, Mark, mergeAttributes } from '@tiptap/core'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, Code2, Heading1, Heading2, Heading3,
-  Highlighter, Italic, Link2, List, ListOrdered, Minus, Pilcrow, Quote,
-  Redo2, RemoveFormatting, Strikethrough, Underline as UnderlineIcon, Undo2,
+  AlignCenter, AlignLeft, AlignRight, Bold, Code2, FilePlus2, Heading1, Heading2, Heading3,
+  Highlighter, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Palette, Paperclip,
+  Pilcrow, Quote, Redo2, RemoveFormatting, Strikethrough, Underline as UnderlineIcon, Undo2,
 } from 'lucide-react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { TiptapDocument } from '../types'
+import { EmbeddedAttachmentNode, EmbeddedImageNode } from './EmbeddedMedia'
+
+function normalizeHexColor(value: unknown): string | null {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
+}
 
 function isSafeLinkHref(value: unknown): value is string {
   return typeof value === 'string' &&
     /^(https?:\/\/|mailto:)/i.test(value.trim()) &&
     !/[\u0000-\u001F\u007F]/.test(value)
 }
+
+const ItalicMark = Mark.create({
+  name: 'italic',
+  parseHTML() {
+    return [{ tag: 'em' }, { tag: 'i' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['em', HTMLAttributes, 0]
+  },
+})
 
 const UnderlineMark = Mark.create({
   name: 'underline',
@@ -28,11 +44,45 @@ const UnderlineMark = Mark.create({
 
 const HighlightMark = Mark.create({
   name: 'highlight',
+  addAttributes() {
+    return {
+      color: {
+        default: '#fff2a8',
+        parseHTML: (element: HTMLElement) => normalizeHexColor(element.getAttribute('data-highlight-color')) ?? '#fff2a8',
+        renderHTML: (attributes) => {
+          const color = normalizeHexColor(attributes.color)
+          return color ? { 'data-highlight-color': color, style: 'background-color: ' + color } : {}
+        },
+      },
+    }
+  },
   parseHTML() {
-    return [{ tag: 'mark' }]
+    return [{ tag: 'mark[data-highlight-color]' }, { tag: 'mark' }]
   },
   renderHTML({ HTMLAttributes }) {
     return ['mark', mergeAttributes(HTMLAttributes, { class: 'tiptap-highlight' }), 0]
+  },
+})
+
+const TextColorMark = Mark.create({
+  name: 'textColor',
+  addAttributes() {
+    return {
+      color: {
+        default: null,
+        parseHTML: (element: HTMLElement) => normalizeHexColor(element.getAttribute('data-text-color')),
+        renderHTML: (attributes) => {
+          const color = normalizeHexColor(attributes.color)
+          return color ? { 'data-text-color': color, style: 'color: ' + color } : {}
+        },
+      },
+    }
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-text-color]' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['span', HTMLAttributes, 0]
   },
 })
 
@@ -94,15 +144,12 @@ const TextAlignment = Extension.create({
   },
 })
 
-const KNOWLEDGE_EDITOR_EXTENSIONS = [
-  StarterKit,
-  UnderlineMark,
-  HighlightMark,
-  SafeLinkMark,
-  TextAlignment,
-]
+const TEXT_COLORS = ['#334155', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#2563eb', '#9333ea']
+const HIGHLIGHT_COLORS = ['#fff2a8', '#ffd8d8', '#ffe2c4', '#d9f5d2', '#d8ebff', '#eadcff']
 
 interface KnowledgeEditorProps {
+  client: SupabaseClient
+  userId: string
   documentId: string
   content: TiptapDocument
   onChange: (value: TiptapDocument) => void
@@ -130,17 +177,57 @@ function ToolButton({ title, active = false, disabled = false, onClick, children
   >{children}</button>
 }
 
+function ColorMenu({ editor, kind, active }: { editor: Editor; kind: 'textColor' | 'highlight'; active: boolean }) {
+  const [open, setOpen] = useState(false)
+  const colors = kind === 'textColor' ? TEXT_COLORS : HIGHLIGHT_COLORS
+  const label = kind === 'textColor' ? '字体颜色' : '高亮颜色'
+  const Icon = kind === 'textColor' ? Palette : Highlighter
+
+  return <div className="tool-color-menu">
+    <ToolButton title={label} active={active} onClick={() => setOpen((value) => !value)}>
+      <Icon size={16}/>
+    </ToolButton>
+    {open && <div className="tool-color-palette" role="group" aria-label={label}>
+      {colors.map((color) => <button key={color} type="button" className="tool-color-swatch"
+        style={{ backgroundColor: color }} title={color} aria-label={label + ' ' + color}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          editor.chain().focus().setMark(kind, { color }).run()
+          setOpen(false)
+        }}/>)}
+      <button type="button" className="tool-color-clear" title="清除颜色"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          editor.chain().focus().unsetMark(kind).run()
+          setOpen(false)
+        }}>清除</button>
+    </div>}
+  </div>
+}
+
 /**
  * The Tiptap React adapter owns the ProseMirror view lifecycle.
  * React renders exactly one EditorContent host; no imperative DOM mounting.
  * The parent key is the lifecycle boundary for document switches/restores.
  */
-export function KnowledgeEditor({ documentId, content, onChange, onEditorReady }: KnowledgeEditorProps) {
+export function KnowledgeEditor({ client, userId, documentId, content, onChange, onEditorReady }: KnowledgeEditorProps) {
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
+  const extensions = useMemo(() => [
+    StarterKit.configure({ italic: false }),
+    ItalicMark,
+    UnderlineMark,
+    HighlightMark,
+    TextColorMark,
+    SafeLinkMark,
+    TextAlignment,
+    EmbeddedImageNode.configure({ client, userId, documentId }),
+    EmbeddedAttachmentNode.configure({ client, userId, documentId }),
+  ], [client, userId, documentId])
+
   const editor = useEditor({
-    extensions: KNOWLEDGE_EDITOR_EXTENSIONS,
+    extensions,
     content,
     autofocus: false,
     editorProps: {
@@ -172,7 +259,17 @@ export function KnowledgeEditor({ documentId, content, onChange, onEditorReady }
  * useEditorState subscribes to selection/transaction changes without creating
  * another editor or another toolbar DOM tree.
  */
-export function KnowledgeToolbar({ editor }: { editor: Editor }) {
+export function KnowledgeToolbar({
+  editor,
+  onInsertImages,
+  onInsertAttachments,
+}: {
+  editor: Editor
+  onInsertImages: (files: File[]) => void
+  onInsertAttachments: (files: File[]) => void
+}) {
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const attachmentInputRef = useRef<HTMLInputElement>(null)
   const state = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => {
@@ -183,6 +280,7 @@ export function KnowledgeToolbar({ editor }: { editor: Editor }) {
         underline: currentEditor.isActive('underline'),
         strike: currentEditor.isActive('strike'),
         highlight: currentEditor.isActive('highlight'),
+        textColor: currentEditor.isActive('textColor'),
         link: currentEditor.isActive('safeLink'),
         paragraph: currentEditor.isActive('paragraph'),
         heading1: currentEditor.isActive('heading', { level: 1 }),
@@ -198,6 +296,12 @@ export function KnowledgeToolbar({ editor }: { editor: Editor }) {
       }
     },
   })
+
+  function handleFiles(event: ChangeEvent<HTMLInputElement>, handler: (files: File[]) => void) {
+    const files = Array.from(event.currentTarget.files ?? [])
+    event.currentTarget.value = ''
+    if (files.length) handler(files)
+  }
 
   function setTextAlignment(alignment: 'left' | 'center' | 'right') {
     const blockType = editor.isActive('heading') ? 'heading' : 'paragraph'
@@ -220,11 +324,12 @@ export function KnowledgeToolbar({ editor }: { editor: Editor }) {
 
   return <div className="tiptap-toolbar" role="toolbar" aria-label="文本格式" data-editor-toolbar="singleton">
     <ToolButton title="粗体" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></ToolButton>
-    <ToolButton title="斜体" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16}/></ToolButton>
+    <ToolButton title="斜体" active={state.italic} onClick={() => editor.chain().focus().toggleMark('italic').run()}><Italic size={16}/></ToolButton>
     <ToolButton title="下划线" active={state.underline} onClick={() => editor.chain().focus().toggleMark('underline').run()}><UnderlineIcon size={16}/></ToolButton>
     <ToolButton title="删除线" active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16}/></ToolButton>
-    <ToolButton title="文本高亮" active={state.highlight} onClick={() => editor.chain().focus().toggleMark('highlight').run()}><Highlighter size={16}/></ToolButton>
     <ToolButton title={state.link ? '取消链接' : '插入链接'} active={state.link} onClick={toggleLink}><Link2 size={16}/></ToolButton>
+    <ColorMenu editor={editor} kind="textColor" active={state.textColor}/>
+    <ColorMenu editor={editor} kind="highlight" active={state.highlight}/>
 
     <span className="tool-divider" aria-hidden="true"/>
     <ToolButton title="正文段落" active={state.paragraph} onClick={() => editor.chain().focus().setParagraph().run()}><Pilcrow size={16}/></ToolButton>
@@ -243,9 +348,17 @@ export function KnowledgeToolbar({ editor }: { editor: Editor }) {
     <ToolButton title="引用" active={state.blockquote} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote size={16}/></ToolButton>
     <ToolButton title="代码块" active={state.codeBlock} onClick={() => editor.chain().focus().toggleCodeBlock().run()}><Code2 size={16}/></ToolButton>
     <ToolButton title="插入分隔线" onClick={() => editor.chain().focus().setHorizontalRule().run()}><Minus size={16}/></ToolButton>
+    <ToolButton title="清除格式" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={16}/></ToolButton>
 
     <span className="tool-divider" aria-hidden="true"/>
-    <ToolButton title="清除格式" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={16}/></ToolButton>
+    <ToolButton title="插入图片" onClick={() => imageInputRef.current?.click()}><ImagePlus size={16}/></ToolButton>
+    <ToolButton title="插入附件" onClick={() => attachmentInputRef.current?.click()}><FilePlus2 size={16}/></ToolButton>
+    <input ref={imageInputRef} className="editor-file-input" type="file" multiple
+      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+      onChange={(event) => handleFiles(event, onInsertImages)} aria-label="选择要插入的图片"/>
+    <input ref={attachmentInputRef} className="editor-file-input" type="file" multiple
+      accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx"
+      onChange={(event) => handleFiles(event, onInsertAttachments)} aria-label="选择要插入的附件"/>
     <span className="tool-spacer"/>
     <ToolButton title="撤销" disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16}/></ToolButton>
     <ToolButton title="重做" disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16}/></ToolButton>
