@@ -998,7 +998,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       }}
       aria-label="返回页面顶部" title="返回页面顶部"><ArrowUp size={18}/><span>顶部</span></button>}
 
-    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); setEditorReloadKey((current) => current + 1); setConflict(false); setError(""); }}/>} 
+    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); setDocumentDraft(null); setEditorReloadKey((current) => current + 1); setConflict(false); setError(""); }}/>} 
 
     {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
       <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
