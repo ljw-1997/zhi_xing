@@ -8,7 +8,7 @@ const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024
 const MAX_EXPANDED_BYTES = 500 * 1024 * 1024
 const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 const MAX_RECORDS = 20000
-const MAX_BACKUP_ATTACHMENTS = 5000
+const MAX_BACKUP_ATTACHMENTS = 10000
 
 type FolderRow = { id: string; user_id: string; name: string; created_at: string; updated_at: string }
 type DocumentRow = {

@@ -191,3 +191,6 @@ On desktop, the sticky note list panel is sized to fit the visible region below 
 
 
 序列默认权限必须通过 `REVOKE ALL ON SEQUENCES` 撤销，不应仅撤销 USAGE / SELECT，否则 PostgreSQL 默认 ACL 可能残留 UPDATE。
+
+
+本次生产权限迁移的文件名版本与 Supabase migration history 保持一致：`20261217074725_harden_public_api_defaults`、`20261217074828_revoke_public_sequence_update_defaults`。

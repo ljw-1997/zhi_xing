@@ -368,10 +368,10 @@
 - [x] 抽取备份路径、解压大小、MIME 与内嵌媒体路径重映射纯函数，新增 Node 内置测试覆盖路径穿越、超限大小、MIME 拒绝及路径映射。
 - [x] CI 增加 npm audit（high 级别阈值）与单元测试步骤；增加 npm / GitHub Actions Dependabot 每周更新配置。
 - [x] 新增 Supabase 权限加固 migration：收紧 profiles 当前 grants、撤销 trigger-only 函数直接执行权限，并撤销 public schema 未来对象对 API 角色的默认授权。
-- [ ] 生产 Supabase migration 执行后核对 profiles / default ACL / trigger 执行行为；以 migration history 和权限查询确认最终状态。
+- [x] 两条生产 Supabase migration 已应用；profiles grants、public schema table/function/sequence default ACL 与 trigger 执行均复核通过。
 - [ ] 真实浏览器人工验收保存过程中继续输入、连续切换、离线恢复、媒体恢复、窄屏双吸附及覆盖恢复失败场景。
 
 本轮工程审计未变更任何个人笔记数据或 Storage 对象。审计报告见 ENGINEERING_AUDIT.md。CI 成功仅证明静态类型、单元测试、依赖审计、生产构建与部署流程通过，不等同于浏览器端到端验收。
 
 
-- [x] 补充 sequence default ACL 二次核对：追加 migration `20261217131500_revoke_public_sequence_update_defaults.sql`，撤销初次权限加固后仍残留的 sequence UPDATE 默认权限；部署后再次核查默认 ACL。
+- [x] 补充 sequence default ACL 二次核对：追加 migration `20261217074828_revoke_public_sequence_update_defaults.sql`，撤销初次权限加固后仍残留的 sequence UPDATE 默认权限；部署后再次核查默认 ACL。

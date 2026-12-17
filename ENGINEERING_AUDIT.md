@@ -116,4 +116,7 @@
 
 - migration `20261217074725_harden_public_api_defaults` 已应用；profiles 的 anon CRUD 全部为 false，authenticated 仅 select/insert/update，DELETE 为 false。
 - trigger-only 的 touch_knowledge_folder / touch_knowledge_document 已撤销 PUBLIC、anon、authenticated、service_role 的直接 EXECUTE；restore 和 usage RPC 保持 authenticated only、SECURITY INVOKER。
-- 第一次查询发现 sequence default ACL 仍有 UPDATE，因此追加 `20261217131500_revoke_public_sequence_update_defaults.sql` 清理剩余权限；待本次追加 migration 完成后再次查询确认。
+- 第一次查询发现 sequence default ACL 仍有 UPDATE，因此追加 `20261217074828_revoke_public_sequence_update_defaults.sql` 清理剩余权限。最终 public schema 的 table / function / sequence default ACL 均仅保留 postgres owner 权限。
+- profiles 权限复核：anon 的 CRUD 全部 false；authenticated 的 SELECT/INSERT/UPDATE true、DELETE false。
+- 在 authenticated role + 当前用户 JWT claims 下执行 folder INSERT/UPDATE 的事务回滚测试成功，确认撤销 trigger helper 的直接 EXECUTE 未破坏触发器运行。
+- GitHub Actions Run #175（ID `50003790958`）的 npm audit、Node 单元测试、TypeScript、Vite build、Pages artifact 与 deploy 全部成功；Run #176（ID `50004002881`）文档/迁移对齐提交的 Build 与 Deploy 也成功。
