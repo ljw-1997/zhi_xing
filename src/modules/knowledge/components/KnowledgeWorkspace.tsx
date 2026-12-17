@@ -162,8 +162,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       statusbarSharesRef.current = restored
       setStatusbarShares(restored)
     } catch {
-      statusbarSharesRef.current = [...DEFAULT_STATUSBAR_GROUP_SHARES]
-      setStatusbarShares([...DEFAULT_STATUSBAR_GROUP_SHARES])
+      const defaults = [...DEFAULT_STATUSBAR_GROUP_SHARES] as StatusbarGroupShares
+      statusbarSharesRef.current = defaults
+      setStatusbarShares(defaults)
     }
   }, [statusbarLayoutStorageKey])
 
