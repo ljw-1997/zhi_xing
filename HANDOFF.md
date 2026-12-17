@@ -27,7 +27,9 @@
 - src/modules/knowledge/services/knowledge.ts：知识库表 CRUD、版本条件更新，以及按 user_id + folder_id 修改文件夹名称。
 - src/modules/knowledge/services/attachments.ts：私有附件分页列表、限时签名 URL、上传、单项/整篇笔记附件清理。
 - src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索、编辑 UI、右上角自动消失 Toast 和唯一工具栏挂载；左上角「知行」Logo 仅为静态品牌，不触发导航；左侧不再显示新建笔记按钮。
-- src/modules/knowledge/components/AttachmentsPanel.tsx：当前笔记附件上传、图片预览、下载和删除 UI。
+- src/modules/knowledge/components/AttachmentsPanel.tsx：当前笔记普通附件上传、图片预览、下载和删除 UI。
+- src/modules/knowledge/components/EmbeddedMedia.tsx：正文内嵌图片/附件的 Tiptap React NodeViews；图片宽度控制、附件下载与节点删除。
+- src/modules/knowledge/services/attachments.ts：普通附件与正文内嵌媒体的 Storage 上传、签名 URL、路径校验和删除。
 - src/styles.css：全局设计 token、未登录品牌登录页、知识库工作台、响应式样式和动效。保留原始 :root 主题变量以及 `.brand-mark` 基础样式；品牌 Logo 和新建笔记按钮有 scoped 显式样式。
 - supabase/migrations：只追加 SQL 迁移。
 - .github/workflows/deploy.yml：GitHub Pages 发布。
@@ -166,6 +168,22 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 「删除全部笔记」未执行：该操作涉及不可逆地删除当前账户的所有笔记及其 Storage 附件。只有收到项目所有者对清空范围的明确确认后才可操作；普通 UI 修改不得调用批量删除。
 - 附件和备份子组件：`AttachmentsPanel`、`DataManagementDialog` 通过 `onNotify(message, 'success' | 'error')` 将结果消息交给 Workspace 的 Toast；禁止在这些组件内部重新增加 `error` / `notice` 结果条幅。上传进度、忙碌状态和用量加载状态仍可在对应操作区域内显示。
 - Realtime echo guard：`persistDraft()` 收到成功更新后，必须在 `setDocuments()` 前同步推进 `draftRef.current.version`，避免 React 下一次 render 前迟到的本机 Realtime echo 被识别成云端冲突。
+
+
+## Stage 13：正文格式、图片和附件（当前实现）
+
+- 斜体：KnowledgeEditor.tsx 使用独立 ItalicMark；StarterKit 配置 italic:false，避免内置 mark 与自定义 mark 冲突。工具栏执行 toggleMark('italic')；解析 <em> / <i>，输出 <em>，CSS 要保持 .tiptap-content em{font-style:italic}。不要恢复内置/自定义重复注册。
+- 颜色：textColor Mark 保存 data-text-color / color 属性；highlight Mark 保存高亮 color 属性。颜色面板通过 ColorMenu 修改 mark；颜色值必须通过 normalizeHexColor() 校验，新增颜色需保持 HEX 白名单。
+- 正文媒体节点只有两个：embeddedImage、embeddedAttachment，定义在 EmbeddedMedia.tsx。必须由 Tiptap React ReactNodeViewRenderer 管理 NodeView；禁止手动 createEditor/手动 DOM 插入，也不要在 KnowledgeEditor 内再创建 toolbar。
+- 媒体 Storage 路径：<user_uuid>/<document_uuid>/embedded-media/<unique_filename>。content_json 只保存路径、名称、MIME、文件大小、alt、width；不可保存 signed URL 或 data URL。读取时 createEmbeddedMediaSignedUrl() 按当前 user/document 校验路径并签发 1 小时 URL，NodeView 定期刷新。
+- 单文件限制沿用 private knowledge-attachments bucket 当前 20 MB 与 MIME allow list。Storage RLS 仍要求第一层目录等于 auth.uid()，不得增加 anon 或 service-role 浏览器密钥。
+- 删除顺序不可颠倒：从编辑器删除节点只改变本地 JSON；等 updateKnowledgeDocument(id,user_id,version) 成功后，比较旧/新媒体路径并通过 Storage API remove() 删除云端对象。不能在 SQL 中删除 storage.objects；不能在云端正文保存前删文件。清理失败需保留 pending path 并显示错误，后续保存再试。离线时等恢复联网、正文保存成功后才清理。
+- 上传期间由 mediaUploading 阻止切换/删除当前笔记、载入云端版本、退出、手动保存和自动保存；toolbar 插入按钮也禁用。避免上传中切换导致文件与正文错配。
+- removeKnowledgeAttachments() 必须递归遍历笔记目录，以便删除整篇笔记时同时清理 embedded-media 内的对象。普通附件面板只列根目录文件，内嵌媒体通过正文 NodeView 管理。
+- backup.ts 已递归读取整个用户 Storage 目录，ZIP 包含 embedded-media。合并恢复因 document UUID 重新分配，必须用 RPC document_id_map 同步改写 content_json 中的 path，再移动暂存对象；覆盖恢复原 ID 不改写路径。
+- 本阶段不新增数据库表/迁移，不改变 Storage policies。实际 Supabase bucket 已检查：private、20 MB、允许当前配置 MIME，versioning_status=DISABLED。
+- GitHub Actions Run #106（commit 87701313）TypeScript/build/Pages Deploy 成功；Run #103（commit 284ebca4）备份合并媒体路径映射验证成功。
+- 必做人工验收：斜体；字体颜色/多色高亮；上传不同图片/附件并在重载后显示/下载；图片宽度调整保存；删除图片后等云端保存完成，再核对 Storage 对象消失；离线删图后联网清理；删除整篇笔记；ZIP 合并/覆盖恢复的媒体完整性。CI 不能替代浏览器端验收。
 
 ## Stage 11：保存状态与侧栏底部规范
 

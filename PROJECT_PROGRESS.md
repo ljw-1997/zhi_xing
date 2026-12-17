@@ -169,3 +169,15 @@
 - [x] 保持单一 React toolbar 挂载点，工具按钮阻止 mousedown 默认行为以保留编辑器选区；新增 CSS 兼容移动端换行。
 - [x] 精简成功提示：新建笔记只说明创建完成，不再显示「当前文件夹视图保持不变」；归档/恢复和备份等成功反馈去掉不必要的解释尾句。
 - [ ] 浏览器验收新增工具：下划线、高亮、链接、对齐、引用、分隔线、清除格式；重载后确认格式仍被 JSONB 正确保存。
+
+## 第十三阶段：斜体修复、字体颜色与正文媒体
+
+- [x] 修复斜体：关闭 StarterKit 内置 italic，注册独立 italic Mark，支持 em/i HTML 解析与 em 输出，并显式设置正文 em 的斜体样式。
+- [x] 字体颜色支持多色选项；高亮支持多色底色并可清除；颜色通过 Tiptap Mark 属性保存在 content_json。
+- [x] 增加 embeddedImage 与 embeddedAttachment Tiptap 原子节点及 React NodeViews；工具栏支持插入图片/附件，图片宽度可通过滑块及 50/75/100% 快捷值调整。
+- [x] 图片与附件上传至用户/笔记专属 embedded-media 私有目录；只在节点属性保存 Storage path，不持久化签名 URL；图片显示和附件下载采用限时签名 URL。
+- [x] 正文媒体单文件复用既有 20 MB 和 MIME allow list；保持当前 Storage RLS，不新增数据库迁移、不扩大访问权限。
+- [x] 媒体删除采用先保存新正文 JSONB、后调用 Storage API remove 的顺序；删除整篇笔记时递归清理普通附件及内嵌媒体子目录。上传期间禁止切换笔记、删除笔记、退出或手动保存，避免媒体上传与笔记生命周期交叉。
+- [x] ZIP 备份递归包含正文媒体；合并恢复根据 document_id_map 改写 JSONB 媒体路径，覆盖恢复沿用原路径。
+- [x] GitHub Actions Run #103（commit 284ebca4）验证备份合并媒体路径映射；Run #106（commit 87701313）TypeScript、生产构建和 GitHub Pages Deploy 均成功。
+- [ ] 用户浏览器验收：斜体、字体颜色/多色高亮、插入图片/附件、图片尺寸、删除后云端对象清理、离线删除后联网清理，以及 ZIP 合并/覆盖恢复媒体可用性。
