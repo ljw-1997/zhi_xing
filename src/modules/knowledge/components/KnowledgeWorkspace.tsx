@@ -1135,7 +1135,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       {notesCollapsed && <button type="button" className="statusbar-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
                       <input className="note-title-input statusbar-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
                     </div>
-                    <span className="statusbar-divider statusbar-group-divider" aria-hidden="true"/>
                     <label className="statusbar-folder" title="笔记分类">
                       <Folder size={13} className="statusbar-folder-icon"/>
                       <select className="statusbar-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
@@ -1158,15 +1157,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <div className="statusbar-meta">
                     <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
                     <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
-                  </div>
-                  <div className="statusbar-actions" aria-label="同步状态与笔记操作">
-                    <span className="statusbar-divider statusbar-group-divider" aria-hidden="true"/>
                     <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
                       title={saving ? '正在保存到云端' : mediaUploading ? (mediaUploadProgress?.fileName ?? '正在上传媒体') + (mediaUploadProgress?.progress.stage === 'retrying' ? ' · 网络波动，正在自动重试' : '') : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
                       {saving ? '保存中' : mediaUploading ? (mediaUploadProgress?.progress.stage === 'retrying' ? '重试 ' : '上传 ') + (mediaUploadProgress?.progress.percent ?? 0) + '%' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
                       {mediaUploading && mediaUploadProgress && <progress className="statusbar-upload-progress" max={100} value={mediaUploadProgress.progress.percent} aria-label="媒体上传进度"/>}
                     </span>
-                    <span className="statusbar-divider statusbar-group-divider" aria-hidden="true"/>
+                  </div>
+                  <span className="statusbar-divider statusbar-group-divider" aria-hidden="true"/>
+                  <div className="statusbar-actions" aria-label="笔记操作">
                     {localDraftAvailable && !showLocalDraftToast && <button className="statusbar-text-action" type="button" onClick={restoreLocalDraft} title="恢复本机草稿">恢复草稿</button>}
                     <button className="editor-icon-button statusbar-icon-button" type="button" onClick={() => void toggleEditorFullscreen()} aria-label={isEditorFullscreen ? '退出编辑区全屏' : '编辑区全屏'} title={isEditorFullscreen ? '退出编辑区全屏（Esc）' : '编辑区全屏'}>{isEditorFullscreen ? <Minimize2 size={14}/> : <Maximize2 size={14}/>}</button>
                     <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={14} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>

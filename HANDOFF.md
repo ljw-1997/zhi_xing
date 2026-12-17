@@ -435,3 +435,8 @@ The editor status bar now follows the balanced single-row layout: note title and
 ## Current handoff — Stage 39
 
 The balanced one-row status bar now uses consistent subtle 1px vertical separators between title/folder, folder/tags, tags/updated time, updated time/sync state, and sync state/actions. The separators are approximately 16px tall and shrink to 13–14px in narrow editor columns. Individual action icons remain an uninterrupted group. The former action-group border was removed to avoid a duplicate line. Frontend-only change.
+
+
+## Current handoff — Stage 40
+
+The editor status bar remains a single row and now has four groups: title + folder; tags; updated time + version + sync state; action buttons. Exactly three subtle dividers separate the groups. No separator appears between title and folder or inside the time/status or action groups. The tag group sizes naturally; the action group stays at the right. Container queries compact the row for narrow editor columns, with horizontal scrolling at very small widths.
