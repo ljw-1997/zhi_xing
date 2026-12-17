@@ -10,7 +10,7 @@ import {
   listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
-import { removeKnowledgeAttachments } from '../services/attachments'
+import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import { KnowledgeEditor, KnowledgeToolbar } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
@@ -34,6 +34,23 @@ function getErrorMessage(error: unknown) {
 
 function normalizeTags(value: string): string[] {
   return value.split(/[,，\n]/g).map((tag) => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean)
+}
+
+function collectEmbeddedMediaPaths(value: unknown, paths = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    for (const item of value) collectEmbeddedMediaPaths(item, paths)
+    return paths
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    if ((record.type === 'embeddedImage' || record.type === 'embeddedAttachment') &&
+      record.attrs && typeof record.attrs === 'object') {
+      const path = (record.attrs as Record<string, unknown>).path
+      if (typeof path === 'string' && path.length > 0) paths.add(path)
+    }
+    for (const item of Object.values(record)) collectEmbeddedMediaPaths(item, paths)
+  }
+  return paths
 }
 
 function stableSerialize(value: unknown): string {
@@ -80,6 +97,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const savingRef = useRef(false)
   const savingPromiseRef = useRef<Promise<boolean> | null>(null)
   const draftRef = useRef({ documentId: null as string | null, hasChanges: false, version: 0 })
+  const uncommittedMediaPathsRef = useRef(new Set<string>())
+  const pendingMediaRemovalPathsRef = useRef(new Set<string>())
 
   useEffect(() => {
     const updateVisibility = () => setShowBackToTop(window.scrollY > 560)
@@ -273,6 +292,28 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           draftRef.current.version = Math.max(draftRef.current.version, updated.version)
           setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
           setRecoveryPending(false)
+          const nextMediaPaths = collectEmbeddedMediaPaths(saveContent)
+          const mediaPrefix = userId + '/' + documentId + '/embedded-media/'
+          for (const path of collectEmbeddedMediaPaths(activeDocument.content_json)) {
+            if (!nextMediaPaths.has(path)) pendingMediaRemovalPathsRef.current.add(path)
+          }
+          for (const path of [...uncommittedMediaPathsRef.current]) {
+            if (!path.startsWith(mediaPrefix)) continue
+            if (nextMediaPaths.has(path)) pendingMediaRemovalPathsRef.current.delete(path)
+            else pendingMediaRemovalPathsRef.current.add(path)
+            uncommittedMediaPathsRef.current.delete(path)
+          }
+          for (const path of nextMediaPaths) pendingMediaRemovalPathsRef.current.delete(path)
+          const pendingForDocument = [...pendingMediaRemovalPathsRef.current]
+            .filter((path) => path.startsWith(mediaPrefix))
+          if (pendingForDocument.length > 0) {
+            try {
+              await removeEmbeddedMediaObjects(client, userId, documentId, pendingForDocument)
+              for (const path of pendingForDocument) pendingMediaRemovalPathsRef.current.delete(path)
+            } catch (cleanupError) {
+              setError('笔记已保存，但已移除的图片或附件未能从云端清理：' + getErrorMessage(cleanupError))
+            }
+          }
           try {
             await deleteOfflineDraftIfMatches(userId, documentId, saveTitle, saveContent, saveTags)
             setLocalDraftError('')
@@ -413,6 +454,81 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (documentId === selectedDocumentId) return
     const saved = await persistDraft()
     if (saved) setSelectedDocumentId(documentId)
+  }
+
+  async function insertMediaFiles(files: File[], kind: 'image' | 'attachment') {
+    if (!files.length) return
+    if (!activeDocument || !activeEditor) {
+      setError('请先打开一篇笔记。')
+      return
+    }
+    if (!isOnline) {
+      setError('当前离线，不能上传图片或附件。')
+      return
+    }
+
+    const targetDocumentId = activeDocument.id
+    const targetEditor = activeEditor
+    const nodes: Array<Record<string, unknown>> = []
+    const uploadedPaths: string[] = []
+    const failures: string[] = []
+
+    for (const file of files) {
+      try {
+        const uploaded = await uploadEmbeddedMedia(client, userId, targetDocumentId, file, kind)
+        uncommittedMediaPathsRef.current.add(uploaded.path)
+        uploadedPaths.push(uploaded.path)
+        if (kind === 'image') {
+          nodes.push({
+            type: 'embeddedImage',
+            attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, width: 100 },
+          })
+        } else {
+          nodes.push({
+            type: 'embeddedAttachment',
+            attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, size: uploaded.size },
+          })
+        }
+      } catch (uploadError) {
+        failures.push(file.name + '：' + getErrorMessage(uploadError))
+      }
+    }
+
+    if (nodes.length > 0) {
+      if (targetEditor.isDestroyed || draftRef.current.documentId !== targetDocumentId) {
+        for (const path of uploadedPaths) {
+          uncommittedMediaPathsRef.current.delete(path)
+          pendingMediaRemovalPathsRef.current.add(path)
+        }
+        try {
+          await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uploadedPaths)
+          for (const path of uploadedPaths) pendingMediaRemovalPathsRef.current.delete(path)
+        } catch (cleanupError) {
+          setError('笔记已切换，未插入的媒体文件清理失败：' + getErrorMessage(cleanupError))
+        }
+        return
+      }
+
+      const inserted = targetEditor.chain().focus().insertContent(nodes).run()
+      if (inserted) {
+        setNotice(kind === 'image' ? '已插入 ' + nodes.length + ' 张图片' : '已插入 ' + nodes.length + ' 个附件')
+      } else {
+        for (const path of uploadedPaths) {
+          uncommittedMediaPathsRef.current.delete(path)
+          pendingMediaRemovalPathsRef.current.add(path)
+        }
+        try {
+          await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uploadedPaths)
+          for (const path of uploadedPaths) pendingMediaRemovalPathsRef.current.delete(path)
+        } catch (cleanupError) {
+          setError('媒体插入失败，云端文件暂未清理：' + getErrorMessage(cleanupError))
+        }
+      }
+    }
+
+    if (failures.length > 0) {
+      setError((kind === 'image' ? '部分图片上传失败：' : '部分附件上传失败：') + failures.join('；'))
+    }
   }
 
   async function createDocument() {
@@ -740,9 +856,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <small>最多 12 个标签 · Enter 或逗号添加</small>
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
-                {activeEditor && <KnowledgeToolbar editor={activeEditor}/>}
+                {activeEditor && <KnowledgeToolbar editor={activeEditor}
+                  onInsertImages={(files) => { void insertMediaFiles(files, 'image') }}
+                  onInsertAttachments={(files) => { void insertMediaFiles(files, 'attachment') }}/>}
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
-                  documentId={activeDocument.id} content={activeDocument.content_json}
+                  client={client} userId={userId} documentId={activeDocument.id} content={activeDocument.content_json}
                   onChange={setContentJson} onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
                 <div className="editor-footer">
