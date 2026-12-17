@@ -102,6 +102,14 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 保存成功时，仅当本机草稿仍与该次云端保存的标题、正文和标签相同时才清理，防止保存过程中较新的输入被删除。
 
 
+## Stage 5：工作台滚动与导航
+
+- PC： `.knowledge-sidebar` 使用 sticky + 100dvh；当导航内容高于视口时，侧栏自身允许纵向滚动。顶部 `.knowledge-topbar` 使用 sticky，保持搜索和数据/备份入口可访问。
+- 手机（<=760px）：侧栏恢复普通文档流；顶部工具栏吸顶。标签区 `.tag-section` 和文件夹容器 `.folder-list` 使用横向滚动，文件夹 DOM 必须保留 `.folder-list` 包裹层。
+- 手机笔记列表取消 330px max-height 与 hidden 裁切，采用自然展开；正文也保持页面自然纵向滚动，不擅自给 Tiptap 正文添加独立纵向滚动条。
+- 涉及滚动行为的 CSS 集中在 `src/styles.css` 的 Stage 5 追加区，避免随意改动历史断点规则；若调整断点，需一并检查 760px、420px。
+- 尚未完成人工设备验收：360px / 390px 手机、平板、桌面短视口；检查 sticky 行为、横向滑动、键盘焦点、弹窗 z-index 和减少动态效果设置。
+
 ## Stage 4：体验与无障碍质量
 
 - 知识库侧栏、笔记列表、标签、收藏、归档和编辑器工具栏均使用原生 button 控件；图标操作提供 aria-label/title。
