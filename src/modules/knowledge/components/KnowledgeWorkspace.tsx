@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import {
-  BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Plus, Search, ShieldCheck, Star, Trash2, X,
+  Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
+  FileText, Folder, FolderPlus, LogOut, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -11,12 +11,13 @@ import {
 } from '../services/knowledge'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { DataManagementDialog } from './DataManagementDialog'
+import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
   type KnowledgeDocument, type KnowledgeFolder, type TiptapDocument,
 } from '../types'
 
-type FilterMode = 'all' | 'favorites' | 'folder'
+type FilterMode = 'all' | 'favorites' | 'archived' | 'folder' | 'tag'
 
 function formatDate(value: string) {
   const date = new Date(value)
@@ -28,6 +29,10 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
 
+function normalizeTags(value: string): string[] {
+  return value.split(/[,，\n]/g).map((tag) => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean)
+}
+
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
@@ -35,9 +40,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
+  const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [title, setTitle] = useState('')
   const [contentJson, setContentJson] = useState<TiptapDocument>(plainTextToDocument(''))
+  const [tags, setTags] = useState<string[]>([])
+  const [tagInput, setTagInput] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState(false)
@@ -46,6 +54,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [showFolderDialog, setShowFolderDialog] = useState(false)
   const [showDataDialog, setShowDataDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
+  const [localDraftAvailable, setLocalDraftAvailable] = useState<OfflineDraft | null>(null)
+  const [recoveryPending, setRecoveryPending] = useState(false)
+  const [localDraftSaving, setLocalDraftSaving] = useState(false)
+  const [localDraftError, setLocalDraftError] = useState('')
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
   const [folderBusy, setFolderBusy] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
   const savingRef = useRef(false)
@@ -60,19 +73,28 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const visibleDocuments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase()
     return documents.filter((document) => {
-      if (document.is_archived) return false
+      if (filterMode === 'archived') {
+        if (!document.is_archived) return false
+      } else if (document.is_archived) return false
       if (filterMode === 'favorites' && !document.is_favorite) return false
       if (filterMode === 'folder' && document.folder_id !== activeFolderId) return false
+      if (filterMode === 'tag' && (!activeTag || !document.tags?.includes(activeTag))) return false
       if (!query) return true
-      const text = document.title + ' ' + documentToPlainText(document.content_json)
+      const text = document.title + ' ' + documentToPlainText(document.content_json) + ' ' + (document.tags ?? []).join(' ')
       return text.toLocaleLowerCase().includes(query)
     })
-  }, [documents, filterMode, activeFolderId, searchQuery])
+  }, [documents, filterMode, activeFolderId, activeTag, searchQuery])
 
+  const availableTags = useMemo(
+    () => [...new Set(documents.filter((document) => !document.is_archived).flatMap((document) => document.tags ?? []))]
+      .sort((a, b) => a.localeCompare(b, 'zh-CN')),
+    [documents],
+  )
   const activeFolder = folders.find((folder) => folder.id === activeFolderId) ?? null
   const hasChanges = Boolean(activeDocument && (
     title !== activeDocument.title ||
-    JSON.stringify(contentJson) !== JSON.stringify(activeDocument.content_json)
+    JSON.stringify(contentJson) !== JSON.stringify(activeDocument.content_json) ||
+    JSON.stringify(tags) !== JSON.stringify(activeDocument.tags ?? [])
   ))
   draftRef.current = { documentId: selectedDocumentId, hasChanges }
 
@@ -102,56 +124,150 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!activeDocument) {
       setTitle('')
       setContentJson(plainTextToDocument(''))
+      setTags([])
+      setTagInput('')
+      setLocalDraftAvailable(null)
+      setRecoveryPending(false)
       return
     }
     setTitle(activeDocument.title)
     setContentJson(activeDocument.content_json)
-  }, [activeDocument?.id, editorReloadKey])
+    setTags(activeDocument.tags ?? [])
+    setTagInput('')
+    setLocalDraftAvailable(null)
+    setRecoveryPending(false)
+    setLocalDraftError('')
+    let current = true
+    void readOfflineDraft(userId, activeDocument.id).then((localDraft) => {
+      if (!current || !localDraft) return
+      const cloudAlreadyHasDraft = localDraft.title === activeDocument.title &&
+        JSON.stringify(localDraft.content_json) === JSON.stringify(activeDocument.content_json) &&
+        JSON.stringify(localDraft.tags) === JSON.stringify(activeDocument.tags ?? [])
+      if (cloudAlreadyHasDraft) {
+        void deleteOfflineDraftIfMatches(userId, activeDocument.id, localDraft.title, localDraft.content_json, localDraft.tags)
+        return
+      }
+      setLocalDraftAvailable(localDraft)
+    }).catch((draftError: unknown) => {
+      if (current) setLocalDraftError('无法读取本机草稿：' + getErrorMessage(draftError))
+    })
+    return () => { current = false }
+  }, [activeDocument?.id, editorReloadKey, userId])
 
-  const persistDraft = useCallback((): Promise<boolean> => {
+  const persistDraft = useCallback((confirmRecovery = false): Promise<boolean> => {
     if (savingPromiseRef.current) return savingPromiseRef.current
     if (!activeDocument || !hasChanges) return Promise.resolve(true)
+    if (recoveryPending && !confirmRecovery) return Promise.resolve(false)
     if (conflict) return Promise.resolve(false)
     if (!title.trim()) {
       setError('笔记标题不能为空。')
       return Promise.resolve(false)
     }
 
+    const saveTitle = title.trim()
+    const saveContent = contentJson
+    const saveTags = [...tags]
+    const documentId = activeDocument.id
+    const baseVersion = activeDocument.version
+
     const task = (async () => {
-      savingRef.current = true
-      setSaving(true)
-      setError('')
       try {
-        const updated = await updateKnowledgeDocument(client, userId, activeDocument, {
-          title: title.trim(),
-          content_json: contentJson,
-        })
-        if (!updated) {
-          setConflict(true)
-          setError('检测到同一篇笔记已在其他窗口或设备更新。本地内容已保留，请选择载入云端版本后继续。')
-          return false
+        let localSaved = false
+        try {
+          await saveOfflineDraft(userId, documentId, baseVersion, saveTitle, saveContent, saveTags)
+          localSaved = true
+          setLocalDraftError('')
+        } catch (draftError) {
+          setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
+          if (!navigator.onLine) return false
         }
-        setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
-        setNotice('已自动保存到云端')
-        return true
-      } catch (saveError) {
-        setError('保存失败：' + getErrorMessage(saveError))
-        return false
+
+        if (!navigator.onLine) {
+          if (!localSaved) return false
+          setRecoveryPending(false)
+          setNotice('当前离线：修改已保存在本机，联网后会尝试同步。')
+          return true
+        }
+
+        savingRef.current = true
+        setSaving(true)
+        setError('')
+        try {
+          const updated = await updateKnowledgeDocument(client, userId, activeDocument, {
+            title: saveTitle,
+            content_json: saveContent,
+            tags: saveTags,
+          })
+          if (!updated) {
+            setConflict(true)
+            setError('检测到同一篇笔记已在其他窗口或设备更新。本地内容已保留，请载入云端版本或检查本机草稿。')
+            return false
+          }
+          setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
+          setRecoveryPending(false)
+          try {
+            await deleteOfflineDraftIfMatches(userId, documentId, saveTitle, saveContent, saveTags)
+            setLocalDraftError('')
+          } catch (draftError) {
+            setLocalDraftError('云端已保存，但本机草稿未能清理：' + getErrorMessage(draftError))
+          }
+          setNotice('已自动保存到云端')
+          return true
+        } catch (saveError) {
+          setError('云端保存失败；本机草稿已保留。' + getErrorMessage(saveError))
+          return false
+        } finally {
+          savingRef.current = false
+          setSaving(false)
+        }
       } finally {
-        savingRef.current = false
-        setSaving(false)
         savingPromiseRef.current = null
       }
     })()
     savingPromiseRef.current = task
     return task
-  }, [activeDocument, client, userId, hasChanges, conflict, title, contentJson])
+  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags])
 
   useEffect(() => {
-    if (!activeDocument || !hasChanges || conflict) return
+    if (!activeDocument || !hasChanges || conflict || recoveryPending) return
     const timer = window.setTimeout(() => { void persistDraft() }, 900)
     return () => window.clearTimeout(timer)
-  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, conflict, persistDraft])
+  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, conflict, recoveryPending, persistDraft])
+
+  useEffect(() => {
+    if (!activeDocument || !hasChanges) return
+    let cancelled = false
+    setLocalDraftSaving(true)
+    const timer = window.setTimeout(() => {
+      void saveOfflineDraft(userId, activeDocument.id, activeDocument.version, title, contentJson, tags)
+        .then(() => { if (!cancelled) setLocalDraftError('') })
+        .catch((draftError: unknown) => { if (!cancelled) setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError)) })
+        .finally(() => { if (!cancelled) setLocalDraftSaving(false) })
+    }, 350)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+      setLocalDraftSaving(false)
+    }
+  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, userId])
+
+  useEffect(() => {
+    function onOnline() {
+      setIsOnline(true)
+      setNotice('网络已恢复，正在同步本机修改…')
+      void persistDraft()
+    }
+    function onOffline() {
+      setIsOnline(false)
+      setNotice('网络已断开：可以继续编辑，草稿会保存在本机。')
+    }
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [persistDraft])
 
   useEffect(() => {
     const channel = client
@@ -199,7 +315,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        void persistDraft()
+        void persistDraft(true)
       }
     }
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -230,6 +346,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       const created = await createKnowledgeDocument(client, userId, filterMode === 'folder' ? activeFolderId : null)
       setDocuments((current) => [created, ...current])
       setFilterMode('all')
+      setActiveTag(null)
       setSelectedDocumentId(created.id)
     } catch (createError) {
       setError('新建笔记失败：' + getErrorMessage(createError))
@@ -248,6 +365,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       setShowFolderDialog(false)
       setFilterMode('folder')
       setActiveFolderId(created.id)
+      setActiveTag(null)
       setNotice('文件夹已创建')
     } catch (folderError) {
       setError('创建文件夹失败：' + getErrorMessage(folderError))
@@ -284,9 +402,66 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       const remaining = documents.filter((item) => item.id !== activeDocument.id)
       setDocuments(remaining)
       setSelectedDocumentId(remaining[0]?.id ?? null)
+      void deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
       setNotice('笔记已删除')
     } catch (deleteError) {
       setError('删除笔记失败：' + getErrorMessage(deleteError))
+    }
+  }
+
+  function addTags(rawValue: string) {
+    const additions = normalizeTags(rawValue)
+    if (!additions.length) return
+    setTags((current) => [...new Set([...current, ...additions])].slice(0, 12))
+    setTagInput('')
+  }
+
+  async function toggleArchive() {
+    if (!activeDocument) return
+    const saved = await persistDraft()
+    if (!saved) return
+    setError('')
+    try {
+      const latest = documents.find((item) => item.id === activeDocument.id) ?? activeDocument
+      const updated = await updateKnowledgeDocument(client, userId, latest, { is_archived: !latest.is_archived })
+      if (!updated) {
+        setConflict(true)
+        setError('笔记刚刚在其他窗口更新，已暂停操作。请载入云端版本后继续。')
+        return
+      }
+      setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setNotice(updated.is_archived ? '笔记已归档，可在归档列表中恢复。' : '笔记已恢复到全部笔记。')
+      if (!updated.is_archived && filterMode === 'archived') {
+        setFilterMode('all')
+      }
+    } catch (archiveError) {
+      setError('更新归档状态失败：' + getErrorMessage(archiveError))
+    }
+  }
+
+  function restoreLocalDraft() {
+    if (!activeDocument || !localDraftAvailable) return
+    const outdated = localDraftAvailable.base_version !== activeDocument.version
+    if (outdated && !window.confirm('本机草稿基于云端旧版本（本地版本 ' + localDraftAvailable.base_version + '，当前云端版本 ' + activeDocument.version + '）。恢复后需要你手动确认保存，保存可能覆盖云端当前内容。确定恢复到编辑器？')) return
+    setTitle(localDraftAvailable.title)
+    setContentJson(localDraftAvailable.content_json)
+    setTags(localDraftAvailable.tags ?? [])
+    setLocalDraftAvailable(null)
+    setConflict(false)
+    setRecoveryPending(true)
+    setNotice('本机草稿已恢复到编辑器。请检查内容后，点击“确认保存恢复草稿”或按 Ctrl / ⌘ + S。')
+    setError('')
+  }
+
+  async function discardLocalDraft() {
+    if (!localDraftAvailable) return
+    try {
+      await deleteOfflineDraft(userId, localDraftAvailable.document_id)
+      setLocalDraftAvailable(null)
+      setLocalDraftError('')
+      setNotice('本机草稿已丢弃')
+    } catch (draftError) {
+      setLocalDraftError('无法删除本机草稿：' + getErrorMessage(draftError))
     }
   }
 
@@ -333,7 +508,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   async function loadCloudVersion() {
     if (!window.confirm('载入云端版本会放弃当前本地草稿，是否继续？')) return
+    if (activeDocument) await deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
     await refresh(true)
+    setLocalDraftAvailable(null)
+    setRecoveryPending(false)
     setEditorReloadKey((current) => current + 1)
     setConflict(false)
     setError('')
@@ -354,12 +532,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!saved) return
     setFilterMode('all')
     setActiveFolderId(null)
+    setActiveTag(null)
     setSearchQuery('')
     setError('')
     setNotice('已返回全部笔记')
   }
 
-  const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : '全部笔记'
+  const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
   return <div className="knowledge-shell">
     <aside className="knowledge-sidebar">
@@ -367,18 +546,25 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       <button className="new-note-button" onClick={() => void createDocument()}><Plus size={17}/>新建笔记</button>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">
-        <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null) }}>
+        <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null) }}>
           <BookOpenText size={17}/><span>全部笔记</span><small>{documents.filter((item) => !item.is_archived).length}</small>
         </button>
-        <button className={filterMode === 'favorites' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('favorites'); setActiveFolderId(null) }}>
+        <button className={filterMode === 'favorites' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('favorites'); setActiveFolderId(null); setActiveTag(null) }}>
           <Star size={17}/><span>我的收藏</span><small>{documents.filter((item) => item.is_favorite && !item.is_archived).length}</small>
         </button>
+        <button className={filterMode === 'archived' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('archived'); setActiveFolderId(null); setActiveTag(null) }}>
+          <Archive size={17}/><span>归档笔记</span><small>{documents.filter((item) => item.is_archived).length}</small>
+        </button>
       </nav>
+      {availableTags.length > 0 && <div className="tag-section">
+        <div className="folder-section-heading"><span>标签</span><Tag size={14}/></div>
+        {availableTags.map((tag) => <button key={tag} className={filterMode === 'tag' && activeTag === tag ? 'sidebar-tag selected' : 'sidebar-tag'} onClick={() => { setFilterMode('tag'); setActiveFolderId(null); setActiveTag(tag) }}><span># {tag}</span><small>{documents.filter((item) => !item.is_archived && item.tags?.includes(tag)).length}</small></button>)}
+      </div>}
       <div className="folder-section">
         <div className="folder-section-heading"><span>文件夹</span><button onClick={() => setShowFolderDialog(true)} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
         {folders.length === 0 ? <p className="folder-empty">还没有文件夹</p> :
           folders.map((folder) => <div className="folder-row" key={folder.id}>
-            <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id) }}>
+            <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null) }}>
               <Folder size={16}/><span>{folder.name}</span>
               <small>{documents.filter((item) => item.folder_id === folder.id && !item.is_archived).length}</small>
             </button>
@@ -386,7 +572,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>)}
       </div>
       <div className="sidebar-bottom">
-        <div className="cloud-state"><span className="cloud-dot"/><span>实时变更通知已启用</span></div>
+        <div className={isOnline ? 'cloud-state' : 'cloud-state offline'}>{isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}<span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span></div>
         <div className="sidebar-account"><span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span><span className="account-email">{session.user.email}</span><button onClick={() => void signOut()} aria-label="退出登录" title="退出登录"><LogOut size={16}/></button></div>
       </div>
     </aside>
@@ -407,6 +593,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
         {error && <div className="knowledge-alert error-alert" role="alert">{error}</div>}
         {notice && !error && <div className="knowledge-alert success-alert"><Check size={15}/>{notice}</div>}
+        {localDraftAvailable && <div className="local-draft-banner">
+          <div><b>发现本机未同步草稿</b><span>保存于 {new Date(localDraftAvailable.saved_at).toLocaleString('zh-CN')} · 基于云端版本 {localDraftAvailable.base_version}</span></div>
+          <button onClick={restoreLocalDraft}>恢复草稿</button><button className="local-draft-discard" onClick={() => void discardLocalDraft()}>丢弃</button>
+        </div>}
+        {recoveryPending && <div className="local-draft-confirm">
+          本机草稿已放入编辑器。检查无误后，请点击下方“确认保存恢复草稿”；此操作才会同步到云端。
+        </div>}
+        {localDraftError && <div className="local-draft-error" role="status">{localDraftError}</div>}
         {conflict && <div className="conflict-banner"><span>当前笔记存在云端新版本，本地草稿已保留。</span><button onClick={() => void loadCloudVersion()}>载入云端版本</button></div>}
 
         <div className="knowledge-workarea">
@@ -420,7 +614,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   return <button className={selectedDocumentId === document.id ? 'note-item active' : 'note-item'} key={document.id} onClick={() => void selectDocument(document.id)}>
                     <div className="note-item-top"><FileText size={15}/><time>{formatDate(document.updated_at)}</time></div>
                     <b>{document.title || '未命名笔记'}</b><p>{preview || '开始写下你的想法…'}</p>
-                    <div className="note-item-bottom">{document.is_favorite && <span className="favorite-mark"><Star size={12} fill="currentColor"/>已收藏</span>}<span>{folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'}</span></div>
+                    {document.tags?.length > 0 && <div className="note-item-tags">{document.tags.slice(0, 3).map((tag) => <span key={tag}># {tag}</span>)}</div>}
+                    <div className="note-item-bottom">{document.is_favorite && <span className="favorite-mark"><Star size={12} fill="currentColor"/>已收藏</span>}{document.is_archived && <span>已归档</span>}<span>{folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'}</span></div>
                   </button>
                 })}</div>}
           </section>
@@ -431,6 +626,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <div className="editor-breadcrumb"><FileText size={15}/><span>{folders.find((folder) => folder.id === activeDocument.folder_id)?.name ?? '未分类'}</span></div>
                 <div className="editor-actions">
                   <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active' : 'editor-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={17} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
+                  <button className="editor-icon-button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}>{activeDocument.is_archived ? <ArchiveRestore size={16}/> : <Archive size={16}/>}</button>
                   <button className="editor-icon-button danger-icon" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={16}/></button>
                 </div>
               </div>
@@ -441,18 +637,26 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <span><Clock3 size={14}/>更新于 {formatDate(activeDocument.updated_at)}</span>
                   <span>版本 {activeDocument.version}</span>
                 </div>
-                <div className="editor-format-hint"><span>正文</span><small>自动保存 · Tiptap 富文本</small></div>
+                <div className="tag-editor">
+                  <label><Tag size={14}/>标签</label>
+                  <div className="tag-editor-body">
+                    {tags.map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={11}/></button></span>)}
+                    <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="输入标签后按 Enter" aria-label="添加标签" maxLength={120}/>
+                  </div>
+                  <small>最多 12 个标签 · Enter 或逗号添加</small>
+                </div>
+                <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey} documentId={activeDocument.id}
                   content={activeDocument.content_json} onChange={setContentJson}/>
                 <div className="editor-footer">
-                  <span className={conflict ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
-                  <button className="save-note-button" type="button" onClick={() => void persistDraft()} disabled={!hasChanges || saving || conflict}>{saving ? '保存中…' : <><Check size={15}/>立即保存</>}</button>
+                  <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
+                  <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving || conflict}>{saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>
                 </div>
               </div>
             </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>给思考一个安放的地方</h2><p>从一篇笔记开始，逐步构建自己的知识体系。</p><button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button></div>}
           </section>
         </div>
-        <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
+        <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
       </div>
     </main>
 

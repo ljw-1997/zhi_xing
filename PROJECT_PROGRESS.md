@@ -27,7 +27,7 @@
 - [x] 修复 TypeScript TS6133：移除未使用的 Layers3 import。
 - [x] GitHub Actions Run #6（49944164160）：TypeScript、Vite build、Pages artifact upload、Deploy 均成功。
 - [x] GitHub Actions Run #7（49944168643）：Supabase 配置校验、TypeScript、Vite build、artifact 上传和 Pages Deploy 全部成功。
-- [ ] 在真实浏览器中完成个人账号登录验收。
+- [ ] 在真实浏览器中完成个人账号登录验收、标签/归档及 IndexedDB 离线恢复验收。
 - [ ] 生成并提交 package-lock.json，之后将 CI 安装命令从 npm install 改为 npm ci。
 
 ### CI 故障记录
@@ -53,9 +53,9 @@
 - [x] 保存使用 id + user_id + version 乐观锁，检测并发更新，避免静默覆盖。
 - [x] 接入 Tiptap 3.x StarterKit 工具栏：粗体、斜体、删除线、标题、项目/编号列表、代码块、撤销/重做；存储 ProseMirror JSONB。
 - [x] 约 0.9 秒防抖自动保存、手动立即保存、Ctrl/⌘ + S 和离开页面未保存提醒。
-- [ ] 标签编辑与归档管理界面。
+- [x] 标签编辑（Enter/逗号创建、删除、侧栏筛选、列表检索）与归档/恢复视图。
 - [x] 两张知识库表加入 supabase_realtime publication；客户端按 user_id 过滤接收新增/更新，远端更新当前文章时保留草稿并检测冲突。RLS 表上的 DELETE 无法可靠按 user_id 过滤，远端删除通过页面刷新或下一次版本条件保存发现。
-- [ ] IndexedDB 离线草稿和恢复。
+- [x] IndexedDB 本机草稿：按 user_id + document_id 分区、编辑后防抖保存、离线继续编辑、重新登录后恢复提示、版本差异确认以及联网后通过版本条件更新同步。
 - [ ] 真实浏览器端到端验收：登录、文件夹/文章 CRUD、Tiptap 格式保存、自动保存、PC/手机多端冲突测试。
 
 ## 第三阶段：数据安全和空间管理（迁移版本 20261217012434、20261217012638）
@@ -77,7 +77,7 @@
 - [ ] 优化 PC / 手机编辑体验。
 - [ ] 页面、面板、列表和弹窗动效。
 - [ ] 减少动态效果和键盘可访问性。
-- [ ] 弱网、离线、冲突、恢复演练和 RLS 测试。
+- [ ] 在真实浏览器中完成弱网/离线、冲突、恢复演练和 RLS 验收。
 
 ## 交接原则
 

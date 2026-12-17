@@ -67,7 +67,7 @@ Authentication → Users 创建个人账号。创建账号后关闭公开注册�
 
 当前前端提供文件夹和文章 CRUD、收藏、搜索、Tiptap 3.35.2 StarterKit 富文本、约 0.9 秒防抖自动保存、手动立即保存、离开页面提醒，以及按当前用户过滤的 Realtime Postgres Changes 订阅。数据与备份入口使用 JSZip 3.10.1，导出分页读取知识库表和私有桶；manifest 记录 SHA-256，导入会检查文件路径、大小、账号 UUID、记录引用和每个文件哈希。单附件 20MB、ZIP 300MB、解压总量 500MB 为浏览器端安全上限。保存必须保留 id + user_id + version 条件；冲突时保留本地草稿并暂停自动保存，禁止静默覆盖。
 
-Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。IndexedDB 离线草稿、标签/归档 UI 和端到端多设备验收仍未完成。
+Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。标签/归档 UI 与 IndexedDB 本机草稿已实现；仍需执行端到端多设备验收。
 
 ## 数据库变更
 
@@ -88,3 +88,13 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - `restore_knowledge_snapshot(p_folders,p_documents,p_mode)` 与 `get_knowledge_usage()` 位于 Supabase migrations `20261217012434_stage3_backup_restore_usage` 与 `20261217012638_restore_mode_null_guard`；前者只允许 authenticated 调用，SECURITY INVOKER；后者返回项目数据库大小。
 - 用量 UI 按 Free 计划公开参考值 500MB Database / 1GB Storage 计算提示线；附件仅统计当前用户 `knowledge-attachments` 桶，数据库 RPC 为项目总库大小。最终额度和组织级计费须查 Supabase Dashboard → Usage。
 - 不要把 ZIP 备份提交进仓库；备份可能包含全部个人知识和附件。
+
+
+## 标签、归档与本机离线草稿
+
+- KnowledgeWorkspace.tsx：标签编辑上限 12 个，每个最多 30 字；Enter/逗号添加；侧栏按标签筛选；搜索同时匹配标题、正文和标签。归档笔记通过独立筛选查看，可点击编辑器工具栏恢复。
+- offlineDrafts.ts：IndexedDB 数据库 zhi-xing-local，object store offline-drafts；记录键为 user_id:document_id，含 base_version、标题、ProseMirror JSON、标签和保存时间。
+- 编辑修改 350ms 防抖写本机；云端自动保存仍为约 900ms。离线时 persistDraft 写入 IndexedDB 并允许切换笔记；online 事件触发版本条件同步。
+- 重载时读取当前用户当前笔记的本机草稿；若内容与云端相同则清理重复记录。若不一致，显示恢复/丢弃操作。版本不相同时，恢复动作要求额外二次确认；放入编辑器后必须点击“确认保存恢复草稿”或 Ctrl/⌘+S 才会上传。
+- 本机草稿保存在当前浏览器设备，不跨设备同步，不由应用加密。不要把它描述为云端备份；浏览器站点数据清除可能删除本机副本。
+- 保存成功时，仅当本机草稿仍与该次云端保存的标题、正文和标签相同时才清理，防止保存过程中较新的输入被删除。

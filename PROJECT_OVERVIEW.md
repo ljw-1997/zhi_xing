@@ -40,7 +40,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 | 富文本 | Tiptap 3.x OSS | StarterKit 基础工具栏，持久化 ProseMirror JSONB |
 | 动效 | CSS | 轻量过渡并尊重 prefers-reduced-motion |
 | 托管 | GitHub Pages + Actions | main 推送后自动构建发布 |
-| 本地缓存 | IndexedDB（后续） | 离线草稿，不作为唯一副本 |
+| 本地缓存 | IndexedDB（已实现） | 设备本地离线草稿和恢复提示；云端仍为主副本 |
 | 备份 | 浏览器端 ZIP（已实现） | JSON、私有附件二进制、版本化 manifest、SHA-256 和校验预览 |
 
 不引入 Cloudflare、付费主机、自建 API 服务器。浏览器端不得存放服务端私钥。
@@ -70,13 +70,13 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 - knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
 - 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。数据库不把 HTML 设为唯一数据源。
+当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。数据库不把 HTML 设为唯一数据源。
 
 ## 6. 跨设备同步与冲突处理
 
 知识库采用约 0.9 秒防抖自动保存，并保留手动立即保存和 Ctrl/⌘ + S。保存时使用 id + user_id + version 条件更新；版本不匹配时停止自动保存、保留本地草稿并显示载入云端版本操作，不静默覆盖。页面离开前若仍有未保存改动会触发浏览器提醒。
 
-`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端新增/更新触发重新读取；若远端修改当前有草稿的文章，会锁住保存并提示冲突。Supabase 当前对启用 RLS 的表不提供可按 user_id 可靠过滤的 DELETE 事件，因此远端删除通过刷新或下一次版本条件保存检测；不为接收删除事件而放宽 RLS。若未来要求即时删除通知，应采用带私有频道授权的 Broadcast 方案。离线草稿 IndexedDB 和多端端到端验收仍待完成。首版不做多人协同光标或 CRDT。
+`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端新增/更新触发重新读取；若远端修改当前有草稿的文章，会锁住保存并提示冲突。Supabase 当前对启用 RLS 的表不提供可按 user_id 可靠过滤的 DELETE 事件，因此远端删除通过刷新或下一次版本条件保存检测；不为接收删除事件而放宽 RLS。若未来要求即时删除通知，应采用带私有频道授权的 Broadcast 方案。编辑器修改会按用户 UUID + 文档 ID 写入浏览器 IndexedDB（350ms 防抖）；断网时允许本地保存、切换笔记和继续编辑，恢复联网后尝试使用原 id + user_id + version 条件同步。页面重新加载后，若本机草稿与云端不同，会提示用户恢复或丢弃；草稿基于旧云端版本时要求额外确认，恢复到编辑器后还需用户手动确认保存，不会自动覆盖云端。云端成功保存后，仅在 IndexedDB 内容仍与该次保存一致时删除草稿，避免并发输入时误删更新的本机副本。IndexedDB 内容仅存在于该浏览器设备，不跨设备同步，也不由应用加密；清除浏览器站点数据可能删除本机草稿。真实浏览器离线、多端和冲突演练仍待完成。首版不做多人协同光标或 CRDT。
 
 ## 7. 备份与恢复
 
