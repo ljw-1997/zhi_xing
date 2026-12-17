@@ -25,7 +25,9 @@
 - src/lib/supabase.ts：浏览器 Supabase client。
 - src/modules/knowledge/types.ts：文件夹、文章和 Tiptap JSONB 类型及文本序列化。
 - src/modules/knowledge/services/knowledge.ts：知识库表 CRUD 和版本条件更新。
-- src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索和编辑 UI；左上角「知行」Logo 触发 `goHome()`，先调用 `persistDraft()`，保存成功后清除筛选并返回全部笔记；保存冲突时留在当前视图。
+- src/modules/knowledge/services/attachments.ts：私有附件分页列表、限时签名 URL、上传、单项/整篇笔记附件清理。
+- src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索和编辑 UI；
+- src/modules/knowledge/components/AttachmentsPanel.tsx：当前笔记附件上传、图片预览、下载和删除 UI；左上角「知行」Logo 触发 `goHome()`，先调用 `persistDraft()`，保存成功后清除筛选并返回全部笔记；保存冲突时留在当前视图。
 - src/styles.css：全局设计 token、未登录品牌登录页、知识库工作台、响应式样式和动效。保留原始 :root 主题变量以及 `.brand-mark` 基础样式；品牌 Logo 和新建笔记按钮有 scoped 显式样式。
 - supabase/migrations：只追加 SQL 迁移。
 - .github/workflows/deploy.yml：GitHub Pages 发布。
@@ -57,7 +59,7 @@ Authentication → Users 创建个人账号。创建账号后关闭公开注册�
 
 ### 知识库迁移
 
-- 已应用 migration versions：20261217005118、20261217005636。
+- 已应用 migration versions：20261217005118、20261217005636、20261217012434、20261217012638、20261217015055。
 - 文件：supabase/migrations/20261217005118_knowledge_base_foundation.sql、supabase/migrations/20261217005636_knowledge_realtime_publication.sql。
 - 表：knowledge_folders、knowledge_documents。
 - 两张表都启用 RLS，CRUD policy 通过 auth.uid() = user_id 限制拥有者。
@@ -67,7 +69,7 @@ Authentication → Users 创建个人账号。创建账号后关闭公开注册�
 
 当前前端提供文件夹和文章 CRUD、收藏、搜索、Tiptap 3.35.2 StarterKit 富文本、约 0.9 秒防抖自动保存、手动立即保存、离开页面提醒，以及按当前用户过滤的 Realtime Postgres Changes 订阅。数据与备份入口使用 JSZip 3.10.1，导出分页读取知识库表和私有桶；manifest 记录 SHA-256，导入会检查文件路径、大小、账号 UUID、记录引用和每个文件哈希。单附件 20MB、ZIP 300MB、解压总量 500MB 为浏览器端安全上限。保存必须保留 id + user_id + version 条件；冲突时保留本地草稿并暂停自动保存，禁止静默覆盖。
 
-Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。标签/归档 UI 与 IndexedDB 本机草稿已实现；仍需执行端到端多设备验收。
+Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。标签/归档 UI、IndexedDB 本机草稿和每篇笔记附件管理 UI 已实现。附件以 user UUID / document UUID 为路径前缀，复用 private bucket 的 20 MB 限制与 MIME allow list；预览/下载只发放 1 小时签名 URL。合并恢复时由 RPC 的 document_id_map 将附件重新移动到目标笔记目录。仍需执行真实浏览器附件、备份、离线和多设备验收。
 
 ## 数据库变更
 
@@ -85,7 +87,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - manifest 校验文件大小与 SHA-256；导入还校验 ZIP CRC、路径穿越、来源用户 UUID 和文件夹关联。当前仅允许恢复到原 Auth user UUID。
 - 合并导入通过数据库 RPC 重新生成 ID；覆盖恢复保留原 ID；RPC 为 SECURITY INVOKER 并沿用 RLS。
 - 覆盖恢复在数据库事务成功后清理旧附件并移动暂存文件。Postgres 和 Storage 不在同一个事务；若 Storage 清理/移动失败，必须保留暂存副本并遵循界面警告，不能手动清理可能唯一的恢复副本。
-- `restore_knowledge_snapshot(p_folders,p_documents,p_mode)` 与 `get_knowledge_usage()` 位于 Supabase migrations `20261217012434_stage3_backup_restore_usage` 与 `20261217012638_restore_mode_null_guard`；前者只允许 authenticated 调用，SECURITY INVOKER；后者返回项目数据库大小。
+- `restore_knowledge_snapshot(p_folders,p_documents,p_mode)` 与 `get_knowledge_usage()` 位于 Supabase migrations `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard`；`20261217015055_attachment_document_id_map` 保留 SECURITY INVOKER 并额外返回 folder/document ID 映射；后者返回项目数据库大小。
 - 用量 UI 按 Free 计划公开参考值 500MB Database / 1GB Storage 计算提示线；附件仅统计当前用户 `knowledge-attachments` 桶，数据库 RPC 为项目总库大小。最终额度和组织级计费须查 Supabase Dashboard → Usage。
 - 不要把 ZIP 备份提交进仓库；备份可能包含全部个人知识和附件。
 

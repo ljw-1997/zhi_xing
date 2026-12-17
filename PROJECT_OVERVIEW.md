@@ -51,7 +51,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 1. 浏览器只用 Publishable Key；绝不把 Secret Key、Service Role Key 或数据库密码放入 VITE_ 变量。
 2. 每张业务表启用 RLS，策略绑定 auth.uid()。
-3. 附件桶必须 private；对象路径为 <auth.uid()>/<文件名>。
+3. 附件桶必须 private；对象路径为 <auth.uid()>/<document_id>/<随机文件名>；每篇笔记有独立目录，临时恢复文件使用单独暂存目录。
 4. 不给 anon 开放个人数据读写权限。
 5. 重置和覆盖恢复需二次确认，并建议先备份。
 6. 公开仓库只放源码和迁移，不放个人内容、备份或凭据。
@@ -70,7 +70,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 - knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
 - 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。数据库不把 HTML 设为唯一数据源。
+当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。笔记附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；对象按用户 UUID / 文档 UUID 分目录存储，单文件上限 20 MB，复用私有桶的 MIME allow list 和 Storage RLS。数据库不把 HTML 设为唯一数据源。
 
 ## 6. 跨设备同步与冲突处理
 
@@ -82,7 +82,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入先核对 ZIP 中央目录声明的解压大小，再逐个读取并验证 SHA-256、路径安全、文件清单、账号归属、行结构、文件夹引用和 20MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
 
-提供恢复预览、合并导入和覆盖恢复。合并导入为笔记/文件夹重新分配 ID，并对同名文件夹添加“导入”后缀；覆盖恢复保留原 ID。Storage 附件先上传到当前用户目录下的暂存路径，数据库恢复成功后再移动；覆盖恢复在数据库原子替换成功后清理旧附件。PostgreSQL migrations `20261217012434_stage3_backup_restore_usage` 与 `20261217012638_restore_mode_null_guard` 提供 RPC；`restore_knowledge_snapshot` 为 SECURITY INVOKER，沿用 authenticated GRANT 与现有 RLS，单次数据库替换在一个事务中执行。附件 Storage API 与数据库无法组成跨服务事务，因此如果附件清理/移动失败，界面会给出警告并保留暂存对象，避免删除唯一副本。
+提供恢复预览、合并导入和覆盖恢复。合并导入为笔记/文件夹重新分配 ID，并对同名文件夹添加“导入”后缀；覆盖恢复保留原 ID。Storage 附件先上传到当前用户目录下的暂存路径，数据库恢复成功后再移动；覆盖恢复在数据库原子替换成功后清理旧附件。PostgreSQL migrations `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard` 与 `20261217015055_attachment_document_id_map` 提供 RPC；`restore_knowledge_snapshot` 为 SECURITY INVOKER，沿用 authenticated GRANT 与现有 RLS，单次数据库替换在一个事务中执行；同时返回源/目标 folder 和 document ID 映射，合并恢复后将附件移动到新文档 UUID 目录。附件 Storage API 与数据库无法组成跨服务事务，因此如果附件清理/移动失败，界面会给出警告并保留暂存对象，避免删除唯一副本。
 
 提供双重确认的个人数据重置，仅删除当前用户知识库表记录和 `knowledge-attachments` 桶对象，不删除 Auth 登录账号或 profile。
 
