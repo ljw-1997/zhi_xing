@@ -209,12 +209,23 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 - 工具栏在根容器的 `onPointerDownCapture` 记录 ProseMirror `{from,to}`，所有格式化/结构命令通过 `runToolbarCommand()` 先 focus 再 setTextSelection，最后在同一 chain 内运行命令。新增工具或改动菜单时必须沿用该 helper；不要直接写 `editor.chain().focus().<command>()`，否则容易丢失外部工具栏点击前的文本选区。
 - 字体颜色/高亮弹出面板使用同一 `runToolbarCommand`；链接输入框弹窗在显示期间保留保存的选区；插入文件时将工具栏捕获的选区随文件选择回调传入，在异步上传后恢复位置再 insertContent。
-- 保存状态与手动保存按钮在笔记顶部、标题输入框之前；保持移动端同一行可换行，冲突时仍使用「载入云端版本」替代保存按钮。
+- 保存状态与手动保存按钮位于正文/附件后的底部 sticky 操作栏；包含同步状态、手动保存、恢复草稿与冲突载入入口，手机端需考虑 safe-area。冲突时仍使用「载入云端版本」替代保存按钮。
 
 
 ## Stage 15：引用块与笔记列表滚动
 
 - 引用块样式在 styles.css 末尾 Stage 15：用相对字号和行高跟随编辑器 desktop/mobile 字体缩放；块容器不固定高度，段落间距及首尾 margin 受控。不要恢复旧的 12px/line-height 1.9 基础引用样式。
-- 桌面笔记列表是独立滚动容器，面板标题保持固定；滚动条只出现在列表内容区，列表项不能被压扁（flex:none）。父列表的 overscroll-behavior-y:contain 防止滚动到列表底部时意外滚动页面。
+- 桌面笔记面板使用 position:sticky; top:16px; 并按视口动态设置高度（clamp(260px, calc(100dvh - 150px), 720px)）；面板标题固定，只有 .notes-list 内部纵向滚动，列表项 flex:none；overscroll-behavior-y:contain 防止滚动链传递。
 - 手机笔记列表必须保持自然展开、页面自然纵向滚动，不要恢复旧的 330px max-height 或 overflow:hidden。760px 以下覆盖 desktop 独立滚动，420px 以下单列卡片。
 - 验收：桌面长列表内部滚动；手机列表无内部纵向滚动；短/长引用、引用中的多段文字和列表均无多余上下留白。
+
+
+## Stage 16：笔记隔离与底部操作栏
+
+- KnowledgeEditor 的 onUpdate 直接同步发出编辑结果，不用 queueMicrotask 延迟回调；Workspace 在 onChange 中验证 draftRef.current.documentId === activeDocument.id，跨文档迟到回调不能写入当前草稿。
+- 切换笔记必须保留 KnowledgeEditor 的 documentId React key 生命周期边界；不要移除 key，也不要在旧编辑器回调里直接调用共享 setContentJson 而不检查文档 ID。
+- 本机草稿恢复除了更新 Workspace 的 contentJson，还必须更新活动 editor（当前实现使用 activeEditor.commands.setContent(..., { emitUpdate:false })），否则 UI 可能仍呈现旧的云端正文。
+- 保存栏放在 .note-editor 的正文和 AttachmentsPanel 之后，使用 .editor-footer-bottom sticky bottom 样式；禁止再放回标题上方。操作栏需提供足够背景/边框/阴影以便与长正文区分，但不可遮挡输入内容。
+- 桌面 .notes-panel 使用 sticky，内部 .notes-list 独立滚动且面板高度 clamp 视口；<=760px 解除 sticky/固定高度，维持自然页面滚动，不能给手机列表再套纵向滚动容器。
+- Supabase 只读核查当前 14 篇文档：12 篇为空白初始正文，2 篇各自有不同的非空正文；并未发现正文完全相同的已填写记录。用户报告的视觉串文应优先复查前端切换、编辑器生命周期和本机草稿状态；不要擅自批量改写/删除任何笔记。
+- 必做浏览器验收：打开 A 编辑、快速切 B/C、编辑后等待保存、重新打开 A/B 核验；恢复本机草稿；桌面 761px 以上不同视口高度 sticky 列表；手机 760px 以下自然滚动；操作栏 sticky 期间不遮挡正文/附件。CI 不代替真实浏览器验收。
