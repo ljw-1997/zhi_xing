@@ -182,7 +182,8 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
   if (file.size > MAX_ARCHIVE_BYTES) throw new Error('ZIP 文件超过 300 MB 安全上限。')
   let zip: JSZip
   try {
-    zip = await JSZip.loadAsync(file, { checkCRC32: true })
+    // Defer decompression until after central-directory size checks below.
+    zip = await JSZip.loadAsync(file, { checkCRC32: false })
   } catch {
     throw new Error('无法读取 ZIP 文件，文件可能已损坏。')
   }
@@ -223,6 +224,10 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     if (expandedBytes > MAX_EXPANDED_BYTES) throw new Error('备份解压体积超过 500 MB 安全上限。')
     const entry = zip.file(record.path)
     if (!entry) throw new Error('备份文件缺失：' + record.path)
+    const entrySize = (entry as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize
+    if (!Number.isSafeInteger(entrySize) || entrySize !== record.size_bytes || entrySize > MAX_EXPANDED_BYTES) {
+      throw new Error('ZIP 文件声明的解压大小与清单不匹配，或超出安全上限：' + record.path)
+    }
     const blob = await entry.async('blob')
     if (blob.size !== record.size_bytes || await sha256(blob) !== record.sha256.toLowerCase()) {
       throw new Error('文件校验失败：' + record.path + '。备份可能损坏或被修改。')

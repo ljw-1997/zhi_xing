@@ -395,7 +395,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       <header className="knowledge-topbar">
         <div className="breadcrumbs"><span>知识库</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
         <label className="knowledge-search"><Search size={16}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
-        <button className="data-manager-trigger" onClick={() => setShowDataDialog(true)} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/><span>数据与备份</span></button>
+        <button className="data-manager-trigger" onClick={() => { void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/><span>数据与备份</span></button>
         <button className="mobile-signout" onClick={() => void signOut()} aria-label="退出登录"><LogOut size={17}/></button>
       </header>
 
