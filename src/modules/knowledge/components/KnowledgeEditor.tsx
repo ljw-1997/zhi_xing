@@ -362,7 +362,9 @@ export function KnowledgeToolbar({
   }
 
   return <div className="tiptap-toolbar" role="toolbar" aria-label="文本格式" data-editor-toolbar="singleton"
-    onPointerDownCapture={rememberSelection}>
+    onPointerDownCapture={rememberSelection}
+    onMouseDownCapture={rememberSelection}
+    onKeyDownCapture={rememberSelection}>
     <ToolButton title="粗体" active={state.bold} onClick={() => runToolbarCommand((chain) => { chain.toggleBold() })}><Bold size={16}/></ToolButton>
     <ToolButton title="斜体" active={state.italic} onClick={() => runToolbarCommand((chain) => { chain.toggleItalic() })}><Italic size={16}/></ToolButton>
     <ToolButton title="下划线" active={state.underline} onClick={() => runToolbarCommand((chain) => { chain.toggleMark('underline') })}><UnderlineIcon size={16}/></ToolButton>
