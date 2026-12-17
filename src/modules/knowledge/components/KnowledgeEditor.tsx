@@ -171,9 +171,8 @@ function ToolButton({ title, active = false, disabled = false, onClick, children
 }
 
 function ColorMenu({
-  editor, kind, active, runCommand,
+  kind, active, runCommand,
 }: {
-  editor: Editor
   kind: 'textColor' | 'highlight'
   active: boolean
   runCommand: (command: (chain: EditorChain) => void) => void
@@ -369,8 +368,8 @@ export function KnowledgeToolbar({
     <ToolButton title="下划线" active={state.underline} onClick={() => runToolbarCommand((chain) => { chain.toggleMark('underline') })}><UnderlineIcon size={16}/></ToolButton>
     <ToolButton title="删除线" active={state.strike} onClick={() => runToolbarCommand((chain) => { chain.toggleStrike() })}><Strikethrough size={16}/></ToolButton>
     <ToolButton title={state.link ? '取消链接' : '插入链接'} active={state.link} onClick={toggleLink}><Link2 size={16}/></ToolButton>
-    <ColorMenu editor={editor} kind="textColor" active={state.textColor} runCommand={runToolbarCommand}/>
-    <ColorMenu editor={editor} kind="highlight" active={state.highlight} runCommand={runToolbarCommand}/>
+    <ColorMenu kind="textColor" active={state.textColor} runCommand={runToolbarCommand}/>
+    <ColorMenu kind="highlight" active={state.highlight} runCommand={runToolbarCommand}/>
 
     <span className="tool-divider" aria-hidden="true"/>
     <ToolButton title="正文段落" active={state.paragraph} onClick={() => runToolbarCommand((chain) => { chain.setParagraph() })}><Pilcrow size={16}/></ToolButton>
