@@ -244,15 +244,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }))
   }, [activeDocument, updateDocumentDraft])
 
-  const preserveActiveDraftLocally = useCallback(() => {
-    if (!activeDocument || !hasChanges) return
-    void saveOfflineDraft(
-      userId, activeDocument.id, activeDocument.version,
-      title, contentJson, tags,
-    ).catch((draftError: unknown) => {
-      setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
-    })
-  }, [activeDocument, hasChanges, userId, title, contentJson, tags])
+
 
   const notify = useCallback((message: string, type: 'success' | 'error') => {
     if (type === 'error') setError(message)
@@ -296,6 +288,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     stableSerialize(contentJson) !== stableSerialize(activeDocument.content_json) ||
     stableSerialize(tags) !== stableSerialize(activeDocument.tags ?? [])
   ))
+  const preserveActiveDraftLocally = useCallback(() => {
+    if (!activeDocument || !hasChanges) return
+    void saveOfflineDraft(
+      userId, activeDocument.id, activeDocument.version,
+      title, contentJson, tags,
+    ).catch((draftError: unknown) => {
+      setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
+    })
+  }, [activeDocument, hasChanges, userId, title, contentJson, tags])
   draftRef.current = { documentId: selectedDocumentId, hasChanges, version: activeDocument?.version ?? 0 }
 
   const refresh = useCallback(async (silent = false) => {
