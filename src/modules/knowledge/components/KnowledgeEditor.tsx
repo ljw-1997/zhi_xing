@@ -39,7 +39,7 @@ export function KnowledgeEditor({
   useEffect(() => {
     if (!editor || resetKey === 0) return
     editor.commands.setContent(content, { emitUpdate: false })
-  }, [editor, resetKey, content])
+  }, [editor, resetKey])
 
   if (!editor) return <div className="tiptap-loading">正在准备编辑器…</div>
 

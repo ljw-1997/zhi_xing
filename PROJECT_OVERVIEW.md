@@ -34,8 +34,8 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 | 认证 | Supabase Auth | 仅登录、不公开注册 |
 | 数据库 | PostgreSQL | 每条业务数据绑定 auth.uid() |
 | 附件 | Supabase Storage | 私有桶，路径以用户 UUID 开头 |
-| 同步 | Supabase Realtime | 当前为手动云端读写；Realtime 后续接入 |
-| 富文本 | Tiptap OSS | 数据库已采用 ProseMirror/Tiptap 兼容 JSONB；富文本编辑器后续接入 |
+| 同步 | Supabase Realtime | 防抖自动保存、按用户过滤 Postgres Changes，版本号冲突保护 |
+| 富文本 | Tiptap 3.x OSS | StarterKit 基础工具栏，持久化 ProseMirror JSONB |
 | 动效 | CSS | 轻量过渡并尊重 prefers-reduced-motion |
 | 托管 | GitHub Pages + Actions | main 推送后自动构建发布 |
 | 本地缓存 | IndexedDB（后续） | 离线草稿，不作为唯一副本 |
@@ -68,13 +68,13 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 - knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
 - 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-当前编辑界面为纯文本编辑器，内容序列化为 Tiptap/ProseMirror 兼容的段落 JSONB。它不是完整 Tiptap 富文本编辑器；后续接入 Tiptap 时应继续使用 content_json，不要把 HTML 设为唯一数据源。
+当前编辑界面使用 Tiptap 3.x StarterKit，提供粗体、斜体、删除线、一级/二级标题、项目/编号列表、代码块、撤销和重做；正文以 ProseMirror JSONB 写入 content_json。数据库不把 HTML 设为唯一数据源。
 
 ## 6. 跨设备同步与冲突处理
 
-当前知识库已能从 Supabase 读取，并通过显式保存写回云端。保存时使用 id + user_id + version 条件更新；如果版本不匹配，视为并发修改，重新载入云端版本并提示用户核对，而不是静默覆盖。数据库触发器负责递增版本号和更新时间。
+知识库采用约 0.9 秒防抖自动保存，并保留手动立即保存和 Ctrl/⌘ + S。保存时使用 id + user_id + version 条件更新；版本不匹配时停止自动保存、保留本地草稿并显示载入云端版本操作，不静默覆盖。页面离开前若仍有未保存改动会触发浏览器提醒。
 
-下一步接入自动保存（防抖）、Supabase Realtime 数据变更通知和 IndexedDB 离线草稿。Realtime 应作为刷新通知，仍通过 RLS 可见范围重新读取；首版不做多人协同光标或 CRDT。
+`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端变更触发重新读取；若远端修改当前有草稿的文章，会锁住保存并提示冲突。离线草稿 IndexedDB 和多端端到端验收仍待完成。首版不做多人协同光标或 CRDT。
 
 ## 7. 备份与恢复
 

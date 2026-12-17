@@ -35,7 +35,7 @@
 - 原失败原因：src/App.tsx 导入但未使用 Layers3，严格 TypeScript 检查报 TS6133；已修复。
 - 早期 Run #5 日志中的 Supabase 环境变量为空；项目所有者随后已配置。Run #6 日志确认 URL 和 Publishable Key 已注入。
 - 最新 deploy.yml 支持 Repository Variables 或同名 Secrets fallback，并在构建前校验 URL 和 Publishable Key 类型。
-- 当前代码变更对应的 GitHub Actions 构建正在排队/验收；通过后记录最终 run。
+- GitHub Actions Run #49945840556（commit 8a09722）：知识库基础工作台 TypeScript、Vite Build、Pages artifact 与 Deploy 全部成功。
 
 说明：本地执行环境无法访问 npm registry，因此没有声称在此环境完成 npm 本地构建。部署和构建结论以 GitHub Actions 为准。
 
@@ -48,12 +48,12 @@
 - [x] 实现文章创建、编辑、删除、收藏、文件夹移动和标题/正文搜索。
 - [x] 实现手动保存至 Supabase、加载/空/错误状态及 Ctrl/⌘ + S 保存。
 - [x] 保存使用 id + user_id + version 乐观锁，检测并发更新，避免静默覆盖。
-- [ ] 接入完整 Tiptap 富文本工具栏（当前为纯文本编辑，保存为 Tiptap/ProseMirror 兼容 JSONB）。
-- [ ] 自动保存（防抖）和离开页面未保存提醒。
+- [x] 接入 Tiptap 3.x StarterKit 工具栏：粗体、斜体、删除线、标题、项目/编号列表、代码块、撤销/重做；存储 ProseMirror JSONB。
+- [x] 约 0.9 秒防抖自动保存、手动立即保存、Ctrl/⌘ + S 和离开页面未保存提醒。
 - [ ] 标签编辑与归档管理界面。
-- [ ] Supabase Realtime 多设备变更通知。
+- [x] 两张知识库表加入 supabase_realtime publication；客户端按 user_id 过滤订阅，远端改动刷新列表并检测当前文章冲突。
 - [ ] IndexedDB 离线草稿和恢复。
-- [ ] 真实浏览器中端到端验收：登录、创建文件夹、创建/编辑/收藏/搜索笔记、多端冲突测试。
+- [ ] 真实浏览器端到端验收：登录、文件夹/文章 CRUD、Tiptap 格式保存、自动保存、PC/手机多端冲突测试。
 
 ## 第三阶段：数据安全和空间管理
 

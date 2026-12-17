@@ -158,7 +158,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         event: '*', schema: 'public', table: 'knowledge_documents',
         filter: 'user_id=eq.' + userId,
       }, (payload) => {
-        const row = (payload.new ?? payload.old) as { id?: string } | undefined
+        const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as { id?: string } | undefined
         if (row?.id && row.id === draftRef.current.documentId && draftRef.current.hasChanges && !savingRef.current) {
           setConflict(true)
           setError('另一设备修改了当前笔记。你的本地草稿仍保留，停止自动保存以避免覆盖。')
@@ -371,7 +371,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>)}
       </div>
       <div className="sidebar-bottom">
-        <div className="cloud-state"><span className="cloud-dot"/><span>云端实时同步已连接</span></div>
+        <div className="cloud-state"><span className="cloud-dot"/><span>实时变更通知已启用</span></div>
         <div className="sidebar-account"><span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span><span className="account-email">{session.user.email}</span><button onClick={() => void signOut()} aria-label="退出登录" title="退出登录"><LogOut size={16}/></button></div>
       </div>
     </aside>

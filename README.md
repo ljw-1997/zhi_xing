@@ -7,10 +7,11 @@
 - 个人账号登录，不开放公开注册。
 - 云端知识库：创建/删除文件夹，创建/编辑/删除笔记。
 - 笔记搜索、收藏、文件夹移动。
-- 手动保存到 Supabase，使用版本号检测并发更新。
+- Tiptap 富文本、约 0.9 秒防抖自动保存、手动保存和 Ctrl/⌘ + S。
+- Supabase Realtime 多端变更通知及版本冲突提示。
 - PC / 手机响应式工作台。
 
-当前正文编辑为纯文本；数据库已采用 Tiptap/ProseMirror 兼容 JSONB 结构。完整 Tiptap 富文本工具栏、自动保存、Realtime、离线草稿、附件管理、备份恢复和容量监控仍在后续开发中。
+编辑器使用 Tiptap StarterKit，支持常用段落格式、标题、列表和代码块；正文保存在 ProseMirror JSONB。自动保存采用版本号保护，远端并发修改时保留本地草稿。IndexedDB 离线草稿、标签/归档管理、附件管理、备份恢复和容量监控仍在后续开发中。
 
 ## 技术栈
 
@@ -18,7 +19,7 @@
 - Supabase Auth：个人登录。
 - Supabase PostgreSQL：个人资料、文件夹和文章数据。
 - Supabase Storage：私有附件桶。
-- Supabase Realtime：后续推送多设备数据变更。
+- Supabase Realtime：按用户过滤的 Postgres Changes 订阅。
 - GitHub Actions + GitHub Pages：自动构建发布。
 
 ## 本地开发
