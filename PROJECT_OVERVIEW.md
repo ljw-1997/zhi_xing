@@ -70,7 +70,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 - knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
 - 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、字体颜色、多色高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。格式 mark 与文本对齐属性持久化在 ProseMirror JSONB 的 content_json 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。传统附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；正文内图片/附件使用 EmbeddedMedia.tsx 的 Tiptap React NodeViews，支持插入和图片宽度调节。所有文件保存在用户 UUID / 笔记 UUID 的私有 Storage 路径下，正文媒体使用 embedded-media 子目录，单文件上限 20 MB，复用私有桶 MIME allow list 和 Storage RLS。正文 JSONB 仅保存对象路径与媒体元数据，不保存签名 URL；数据库不把 HTML 设为唯一数据源。
+当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、字体颜色、多色高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。格式 mark 与文本对齐属性持久化在 ProseMirror JSONB 的 content_json 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。传统附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；正文内图片/附件由 EmbeddedMedia.tsx 的 Tiptap 自定义节点管理：图片采用 Tiptap Core 原生 ResizableNodeView 拖拽缩放，附件采用 Tiptap React NodeView；支持插入、图片尺寸持久化及附件下载。所有文件保存在用户 UUID / 笔记 UUID 的私有 Storage 路径下，正文媒体使用 embedded-media 子目录，单文件上限 20 MB，复用私有桶 MIME allow list 和 Storage RLS。正文 JSONB 仅保存对象路径与媒体元数据，不保存签名 URL；数据库不把 HTML 设为唯一数据源。
 
 工作台滚动规则（Stage 5，后由 Stage 10 调整）：PC 端侧栏固定为视口高度（100dvh）并设置 `overflow:hidden`，侧栏整体不滚动；只有标签列表 `.tag-list` 与文件夹列表 `.folder-list` 各自使用独立纵向滚动。账号信息位于侧栏底部状态区上方，在线/离线云端状态位于最底部。顶部工具栏保持吸顶。手机端（<=760px）侧栏恢复自然布局，标签和文件夹列表分别横向滚动，笔记列表与正文随页面自然展开，不设置固定纵向高度或裁切。真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
 
@@ -103,7 +103,7 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 ## 5.4 正文媒体与云端对象生命周期（Stage 13）
 
 - 正文图片和附件由 Tiptap 自定义原子节点 embeddedImage / embeddedAttachment 表示，React NodeView 负责呈现；KnowledgeEditor 仍只创建一个 EditorContent，工具栏仍由 KnowledgeWorkspace 单独挂载。
-- 媒体对象按当前用户和笔记分目录，具体路径为 <user_uuid>/<document_uuid>/embedded-media/<timestamp>-<random_uuid>-<filename>；正文 JSONB 只写 path、文件名、MIME、大小、alt 和图片宽度，不写入临时签名 URL。
+- 媒体对象按当前用户和笔记分目录，具体路径为 <user_uuid>/<document_uuid>/embedded-media/<timestamp>-<random_uuid>-<filename>；正文 JSONB 只写 path、文件名、MIME、大小、alt 和图片 width/height 像素尺寸，不写入临时签名 URL。
 - 图片使用私有 Storage 限时签名 URL 显示，签名 URL 定期刷新；附件节点提供下载链接。尺寸调整采用 Tiptap Core 原生 ResizableNodeView 四角拖拽并保持纵横比；拖拽结束将像素 width/height 保存至图片节点 JSONB。旧版百分比宽度数据会兼容读取，不再提供自定义滑块/快捷比例调整条。
 - 插入前校验 MIME/扩展名和 20 MB 单文件限制；上传期间禁止切换/删除当前笔记、手动保存或退出，避免尚未关联到正文的对象被留在错误文档目录。
 - 删除正文媒体节点时，先通过现有 id + user_id + version 条件更新将新 content_json 保存成功，再调用 Supabase Storage API remove() 删除不再引用的对象；绝不通过 SQL 删除 storage.objects 行。Storage 清理失败会保留待删除路径并显示错误，后续保存会再次尝试。离线编辑时对象清理推迟到联网保存成功之后。
