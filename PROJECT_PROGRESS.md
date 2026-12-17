@@ -39,6 +39,9 @@
 - GitHub Actions Run #49946299684（commit c4ee4c1）：Tiptap、自动保存与 Realtime 第一版 build/deploy 全成功。
 - GitHub Actions Run #49946520718（commit bf7c7be）：编辑器切换/重载修正 build/deploy 全成功。
 - GitHub Actions Run #49946651390（commit b933878）：最终冲突载入修正 build/deploy 全成功。
+- GitHub Actions Run #49952684304（commit 65e729d）：首次提交标签/归档和 IndexedDB 草稿时，严格 TypeScript 检查发现 tags 更新类型与 IndexedDB Promise 类型问题；已在下一提交修复。
+- GitHub Actions Run #49952812394（commit d8cbb92）：标签/归档、IndexedDB 本机草稿与恢复逻辑 TypeScript、Vite build、Pages Deploy 全部成功。
+- GitHub Actions Run #49953203623（commit 4b35feb）：移动端编辑器布局、键盘焦点和空状态修整 build/deploy 全部成功。
 
 说明：本地执行环境无法访问 npm registry，因此没有声称在此环境完成 npm 本地构建。部署和构建结论以 GitHub Actions 为准。
 
