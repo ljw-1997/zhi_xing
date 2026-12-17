@@ -403,3 +403,5 @@ The note status bar now has a fullscreen toggle. It requests native browser full
 The fullscreen target is now the complete `.knowledge-shell` workbench. Native fullscreen and the CSS fallback keep the sidebar, top navigation, note list, page heading, and editor visible; the editor panel and text surface resize with the available viewport, with a wider 1100px text measure on desktop and full width on mobile. The status-bar control now says “页面全屏”.
 
 Paragraph spacing is a persistent Tiptap paragraph attribute. The toolbar offers 0, 8, 12, 18, 24, or 32px; older paragraphs default to 18px. The tag strip scrolls independently and keeps its tag icon pinned to the left edge. No database, Supabase, Storage, or RLS changes are included. Verify the exact commit's Actions run before describing it as deployed; desktop/mobile browser acceptance remains separate from CI.
+
+Mobile fullscreen retains the existing 36dvh sidebar cap and allows the main workspace to flex into the remaining viewport; desktop 100%-height sidebar sizing is overridden at the mobile breakpoint.

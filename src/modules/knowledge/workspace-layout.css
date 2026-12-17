@@ -1333,10 +1333,20 @@
   margin-inline: auto;
 }
 @media (max-width: 760px) {
+  .knowledge-shell:fullscreen > .knowledge-sidebar,
+  .knowledge-shell.workspace-fullscreen-fallback > .knowledge-sidebar {
+    height: auto;
+    max-height: 36dvh;
+  }
   .knowledge-shell:fullscreen > .knowledge-main,
   .knowledge-shell.workspace-fullscreen-fallback > .knowledge-main {
+    height: auto;
     flex: 1 1 auto;
     min-height: 0;
+  }
+  .knowledge-shell:fullscreen .knowledge-content,
+  .knowledge-shell.workspace-fullscreen-fallback .knowledge-content {
+    height: auto;
   }
   .knowledge-shell:fullscreen .knowledge-content,
   .knowledge-shell.workspace-fullscreen-fallback .knowledge-content {

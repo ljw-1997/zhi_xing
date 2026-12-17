@@ -188,3 +188,5 @@ alter default privileges for role postgres
 - 段间距通过 Tiptap paragraph global attribute 持久化为文档 JSON：0/8/12/18/24/32px，默认 18px。比单纯设置临时 CSS margin 更可靠，重新加载与同步后属性仍在节点中。
 - 标签容器内部改为独立横向滚动，Tag 图标 sticky pinned-left，所有标签均渲染，避免标签过多时首部被滚出视口。
 - 无 Supabase migration、表结构、bucket 配置、RLS 或 Storage 权限调整。仍需在真实桌面浏览器和移动浏览器验证 Fullscreen API/fallback、段间距菜单和标签横向滑动；CI 不代替人工 UI 验收。
+
+- 移动端全屏显式恢复侧栏 `height:auto; max-height:36dvh` 及主内容区 `height:auto; flex:1`，避免桌面全高侧栏规则覆盖移动端工作区分配。
