@@ -319,9 +319,15 @@ export async function restoreBackup(
       if (error) throw error
       staged.push({
         source,
-        destination: mode === 'merge'
-          ? userId + '/imported-' + token + '/' + attachment.relativePath
-          : userId + '/' + attachment.relativePath,
+        destination: (() => {
+          if (mode === 'replace') return userId + '/' + attachment.relativePath
+          const separator = attachment.relativePath.indexOf('/')
+          const sourceDocumentId = separator > 0 ? attachment.relativePath.slice(0, separator) : ''
+          const targetDocumentId = documentIdMap[sourceDocumentId]
+          return targetDocumentId && separator > 0
+            ? userId + '/' + targetDocumentId + '/' + attachment.relativePath.slice(separator + 1)
+            : userId + '/imported-' + token + '/' + attachment.relativePath
+        })(),
       })
     }
   } catch (error) {
@@ -329,7 +335,7 @@ export async function restoreBackup(
     throw error
   }
 
-  const { error: restoreError } = await client.rpc('restore_knowledge_snapshot', {
+  const { data: restoreResult, error: restoreError } = await client.rpc('restore_knowledge_snapshot', {
     p_folders: backup.folders, p_documents: backup.documents, p_mode: mode,
   })
   if (restoreError) {
@@ -337,6 +343,7 @@ export async function restoreBackup(
     throw restoreError
   }
 
+  const documentIdMap = ((restoreResult ?? {}) as { document_id_map?: Record<string, string> }).document_id_map ?? {}
   const warnings: string[] = []
   if (mode === 'replace') {
     try {

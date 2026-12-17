@@ -385,3 +385,37 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 @media(prefers-reduced-motion:reduce){
   .knowledge-nav,.notes-list,.editor-actions,.tag-editor-body{scroll-behavior:auto}
 }
+
+
+/* Stage 4: private per-note attachments. */
+.attachments-panel{display:grid;gap:9px;margin:17px 0 5px;padding:13px;border:1px solid #e8eee6;border-radius:11px;background:#fbfcfa}
+.attachments-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.attachments-heading>div{display:flex;align-items:center;gap:9px;min-width:0}
+.attachments-heading>div>b{display:flex;align-items:center;gap:6px;color:#536d5a;font-size:11px}
+.attachments-heading>div>span{color:#9ca99e;font-size:9px}
+.attachment-upload{position:relative;min-height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border:1px solid #d7e4d4;border-radius:8px;background:#f2f7ef;color:#547456;font-size:9px;font-weight:650;cursor:pointer}
+.attachment-upload:hover{background:#e8f1e4}
+.attachment-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.attachment-upload.disabled{opacity:.55;cursor:not-allowed}
+.attachment-upload.disabled input{cursor:not-allowed}
+.attachments-hint{margin:0;color:#9aa69d;font-size:9px;line-height:1.6}
+.attachments-list{display:grid;gap:6px}
+.attachment-item{min-width:0;display:flex;align-items:center;gap:9px;padding:7px 8px;border:1px solid #edf1eb;border-radius:8px;background:#fff}
+.attachment-preview{width:34px;height:34px;display:grid;place-items:center;flex:none;overflow:hidden;border-radius:6px;background:#f0f4ee;color:#819582}
+.attachment-preview a{width:100%;height:100%;display:block}
+.attachment-preview img{width:100%;height:100%;display:block;object-fit:cover}
+.attachment-details{min-width:0;flex:1;display:grid;gap:4px}
+.attachment-details>b{overflow:hidden;color:#607365;font-size:10px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.attachment-details>small{color:#a1aca3;font-size:8px}
+.attachment-download,.attachment-delete{width:28px;height:28px;display:grid;place-items:center;flex:none;border:0;border-radius:6px;background:transparent;color:#829486}
+.attachment-download:hover{background:#edf4eb;color:#547557}
+.attachment-delete:hover:not(:disabled){background:#fff0ed;color:#ae6c62}
+.attachment-delete:disabled{opacity:.4;cursor:wait}
+.attachments-empty{padding:12px 8px;border:1px dashed #e1e9df;border-radius:8px;color:#a1aca3;text-align:center;font-size:9px}
+.attachment-status,.attachment-message,.attachments-offline{color:#8a9a8e;font-size:9px;line-height:1.6}
+.attachment-message{padding:7px 9px;border-radius:7px;background:#f1f7ef;color:#678269}
+.attachment-message.attachment-error{background:#fff5f2;color:#a85e55}
+.attachments-offline{color:#a1845c}
+@media(max-width:760px){.attachments-panel{margin-top:13px;padding:11px}.attachment-item{gap:7px}.attachment-details>b{font-size:9px}}
+@media(max-width:420px){.attachments-heading{align-items:flex-start}.attachment-upload{min-height:29px;padding:0 8px;font-size:8px}.attachment-preview{width:30px;height:30px}.attachment-download,.attachment-delete{width:26px;height:26px}}
+@media(prefers-reduced-motion:reduce){.attachment-upload,.attachment-item{transition:none}}
