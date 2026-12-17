@@ -420,3 +420,8 @@ The tag count button is now a flex sibling outside the horizontally clipped tag-
 ## Current handoff — Stage 36
 
 Fullscreen content now uses the same full-width body geometry whether the note list was expanded or collapsed before entering fullscreen. This explicitly overrides the notes-collapsed width rule for fullscreen editor content. The status bar tag order is icon, scrollable chips, fixed +N/collapse counter, fixed add-tag input. Only the chip list may clip or scroll; both counter and add input stay outside that clipping region and the counter is immediately to the left of the add input.
+
+
+## Current handoff — Stage 37
+
+The note list now renders only the note title, folder name, and updated date. The editor status bar keeps its update time and version visible in a compact layout when the note list is expanded; the on-screen timestamp is MM-DD HH:mm, with the full timestamp available in its title tooltip. The status-bar action group is no longer sticky over the metadata. No backend or Supabase changes are included.

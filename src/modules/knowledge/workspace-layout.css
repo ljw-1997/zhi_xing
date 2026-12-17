@@ -1712,3 +1712,131 @@
     font-size: 7px;
   }
 }
+
+
+/* Stage 37: keep the complete status row visible when the note list is open. */
+@container note-editor (max-width: 900px) {
+  .note-editor > .note-statusbar {
+    gap: 4px;
+    padding-inline: 6px;
+    overflow-x: hidden;
+  }
+  .note-statusbar .statusbar-primary {
+    flex: 0 1 118px;
+    min-width: 72px;
+    max-width: 118px;
+    gap: 4px;
+  }
+  .note-statusbar .statusbar-taxonomy {
+    flex: 0 1 245px;
+    min-width: 0;
+    max-width: none;
+    gap: 4px;
+  }
+  .note-statusbar .statusbar-folder {
+    gap: 3px;
+    padding-right: 0;
+  }
+  .note-statusbar .statusbar-folder .statusbar-folder-select {
+    max-width: 68px;
+    min-width: 48px;
+    padding-right: 12px;
+    font-size: 9px;
+  }
+  .note-statusbar .statusbar-tags {
+    flex: 1 1 122px;
+    min-width: 0;
+    gap: 3px;
+  }
+  .note-statusbar .statusbar-tag-list .tag-chip {
+    max-width: 50px;
+  }
+  .note-statusbar .statusbar-tags > input {
+    flex-basis: 42px;
+    width: 42px;
+    min-width: 42px;
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-meta {
+    flex: 0 0 auto;
+    gap: 4px;
+    margin-left: 0;
+    padding-left: 0;
+  }
+  .note-statusbar .statusbar-updated {
+    flex: 0 0 auto;
+    gap: 2px;
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-updated time,
+  .note-statusbar .statusbar-version {
+    display: inline !important;
+  }
+  .note-statusbar .statusbar-sync {
+    max-width: none;
+    overflow: visible;
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-actions {
+    position: static;
+    gap: 1px;
+    padding-left: 2px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .note-statusbar .statusbar-icon-button {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+  .note-statusbar .statusbar-save-button {
+    width: 23px;
+    height: 23px;
+  }
+}
+
+@container note-editor (max-width: 620px) {
+  .note-statusbar .statusbar-primary {
+    flex-basis: 90px;
+    min-width: 58px;
+    max-width: 90px;
+  }
+  .note-statusbar .statusbar-taxonomy {
+    flex-basis: 178px;
+    gap: 3px;
+  }
+  .note-statusbar .statusbar-folder .statusbar-folder-select {
+    max-width: 48px;
+    min-width: 38px;
+    padding-right: 10px;
+    font-size: 8px;
+  }
+  .note-statusbar .statusbar-tags {
+    flex-basis: 92px;
+    gap: 2px;
+  }
+  .note-statusbar .statusbar-tags > input {
+    flex-basis: 36px;
+    width: 36px;
+    min-width: 36px;
+    font-size: 7px;
+  }
+  .note-statusbar .statusbar-meta {
+    gap: 2px;
+  }
+  .note-statusbar .statusbar-updated {
+    font-size: 7px;
+  }
+  .note-statusbar .statusbar-sync {
+    font-size: 7px;
+  }
+  .note-statusbar .statusbar-icon-button {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+  }
+  .note-statusbar .statusbar-save-button {
+    width: 22px;
+    height: 22px;
+  }
+}

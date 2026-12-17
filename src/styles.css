@@ -1293,3 +1293,47 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 .attachment-upload-progress>small,.data-manager-progress>small{color:#91a093;font-size:8px}
 .statusbar-upload-progress{width:42px;height:4px;margin-left:5px;vertical-align:middle;accent-color:#729a70}
 @media(prefers-reduced-motion:reduce){.attachment-upload-progress-track>i,.data-manager-progress-track>i{transition:none}}
+
+
+/* Stage 37: compact note cards show only title, folder and update date. */
+.note-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+}
+.note-item > .note-item-title {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #4b5f51;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-item > .note-item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  color: #9aa79d;
+  font-size: 9px;
+  line-height: 1.4;
+}
+.note-item-meta > .note-item-folder {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-item-meta > time {
+  flex: 0 0 auto;
+  color: #9aa79d;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

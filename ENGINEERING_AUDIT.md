@@ -213,3 +213,11 @@ alter default privileges for role postgres
 - 统一全屏下正文容器宽度规则：native fullscreen 和 CSS fallback 均强制正文使用编辑区 100% 宽度、无 max-width、左右 margin 归零；该规则优先于 notes-collapsed 的布局特例，避免展开列表时进入全屏的正文宽度与折叠列表时不同。
 - 标签条拆为独立 chip scrollport、计数按钮和新增标签输入框。按钮 +N 始终在新增输入框左侧，二者均不处于 overflow hidden/auto 的 chip 容器中；窄编辑区通过 container query 压缩其他非关键元素。
 - 不涉及 Supabase、数据库 schema、RLS 或 Storage 修改。
+
+
+## Stage 37 — 笔记列表与状态栏窄列布局
+
+- 笔记列表改为标题 + 文件夹 + 更新时间三字段，不再渲染正文预览、标签、收藏和归档状态。
+- 状态栏旧容器查询曾在编辑列不超过 900px 时直接隐藏更新时间和版本号；新规则恢复两字段，并压缩标题/分类/标签区域与操作按钮，使更新时间不再被隐藏或被粘性操作区覆盖。
+- 状态栏显示 MM-DD HH:mm，完整时间戳仍保留在 tooltip 与 HTML dateTime 属性。
+- 本轮仅前端展示层修改。未执行真实浏览器人工验收；需在列表展开且窗口较窄的桌面视口确认所有状态栏元素同时可见。

@@ -43,6 +43,13 @@ function formatDateTime(value: string) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
+function formatStatusbarDateTime(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
@@ -1108,12 +1115,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               visibleDocuments.length === 0 ?
                 <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
                 <div className="notes-list">{visibleDocuments.map((document) => {
-                  const preview = documentToPlainText(document.content_json).replace(/\s+/g, ' ').trim()
+                  const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
                   return <button className={selectedDocumentId === document.id ? 'note-item active' : 'note-item'} key={document.id} onClick={() => void selectDocument(document.id)}>
-                    <div className="note-item-top"><FileText size={15}/><time>{formatDate(document.updated_at)}</time></div>
-                    <b>{document.title || '未命名笔记'}</b><p>{preview || '开始写下你的想法…'}</p>
-                    {document.tags?.length > 0 && <div className="note-item-tags">{document.tags.slice(0, 3).map((tag) => <span key={tag}># {tag}</span>)}</div>}
-                    <div className="note-item-bottom">{document.is_favorite && <span className="favorite-mark"><Star size={12} fill="currentColor"/>已收藏</span>}{document.is_archived && <span>已归档</span>}<span>{folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'}</span></div>
+                    <b className="note-item-title">{document.title || '未命名笔记'}</b>
+                    <div className="note-item-meta">
+                      <span className="note-item-folder" title={folderName}>{folderName}</span>
+                      <time dateTime={document.updated_at}>{formatDate(document.updated_at)}</time>
+                    </div>
                   </button>
                 })}</div>}
           </section>
@@ -1147,7 +1155,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     </div>
                   </div>
                   <div className="statusbar-meta">
-                    <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span>
+                    <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
                     <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
                     <span className="statusbar-divider" aria-hidden="true"/>
                     <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
