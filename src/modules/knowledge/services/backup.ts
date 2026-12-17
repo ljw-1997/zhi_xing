@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize, remapEmbeddedMediaPaths } from './backupValidation'
 
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
@@ -7,6 +8,7 @@ const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024
 const MAX_EXPANDED_BYTES = 500 * 1024 * 1024
 const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 const MAX_RECORDS = 20000
+const MAX_BACKUP_ATTACHMENTS = 5000
 
 type FolderRow = { id: string; user_id: string; name: string; created_at: string; updated_at: string }
 type DocumentRow = {
@@ -52,42 +54,6 @@ export type KnowledgeUsage = {
   databaseBytesSource: 'project' | 'payload-estimate'
 }
 
-function safeRelativePath(path: string): boolean {
-  if (!path || path.length > 512 || path.startsWith('/') || path.includes('\\') || /[\u0000-\u001f]/.test(path)) return false
-  return path.split('/').every((part) => part.length > 0 && part !== '.' && part !== '..')
-}
-function remapEmbeddedMediaPaths(value: unknown, sourcePrefix: string, targetPrefix: string): { value: unknown; changed: boolean } {
-  if (Array.isArray(value)) {
-    let changed = false
-    const next = value.map((item) => {
-      const result = remapEmbeddedMediaPaths(item, sourcePrefix, targetPrefix)
-      changed = changed || result.changed
-      return result.value
-    })
-    return { value: next, changed }
-  }
-  if (!value || typeof value !== 'object') return { value, changed: false }
-
-  const record = value as Record<string, unknown>
-  const next: Record<string, unknown> = {}
-  let changed = false
-  for (const [key, item] of Object.entries(record)) {
-    const result = remapEmbeddedMediaPaths(item, sourcePrefix, targetPrefix)
-    next[key] = result.value
-    changed = changed || result.changed
-  }
-
-  if ((record.type === 'embeddedImage' || record.type === 'embeddedAttachment') &&
-      record.attrs && typeof record.attrs === 'object') {
-    const attrs = next.attrs as Record<string, unknown>
-    const path = attrs.path
-    if (typeof path === 'string' && path.startsWith(sourcePrefix)) {
-      attrs.path = targetPrefix + path.slice(sourcePrefix.length)
-      changed = true
-    }
-  }
-  return { value: next, changed }
-}
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -138,7 +104,7 @@ async function listUserStorageObjects(client: SupabaseClient, userId: string): P
           continue
         }
         const relative = path.slice(userId.length + 1)
-        if (!path.startsWith(userId + '/') || !safeRelativePath(relative)) continue
+        if (!path.startsWith(userId + '/') || !isSafeRelativePath(relative)) continue
         const metadata = (entry.metadata ?? {}) as Record<string, unknown>
         result.push({
           path,
@@ -184,7 +150,7 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
     expandedBytes += data.size
     if (expandedBytes > MAX_EXPANDED_BYTES) throw new Error('备份解压后超过 500 MB 安全上限。')
     const relative = object.path.slice(userId.length + 1)
-    if (!safeRelativePath(relative)) throw new Error('附件路径无效，已中止备份。')
+    if (!isSafeRelativePath(relative)) throw new Error('附件路径无效，已中止备份。')
     const archivePath = 'attachments/' + relative
     zip.file(archivePath, data)
     fileRecords.push({ path: archivePath, size_bytes: data.size, sha256: await sha256(data), content_type: object.contentType })
@@ -221,18 +187,30 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
   }
   const manifestEntry = zip.file('manifest.json')
   if (!manifestEntry) throw new Error('备份缺少 manifest.json。')
-  let manifest: BackupManifest
-  try {
-    manifest = JSON.parse(await manifestEntry.async('string')) as BackupManifest
-  } catch {
-    throw new Error('备份清单格式无效。')
+  // Inspect the ZIP central-directory size before inflating an untrusted manifest.
+  const manifestUncompressedSize = (manifestEntry as unknown as { _data?: { uncompressedSize?: unknown } })._data?.uncompressedSize
+  if (!isValidUncompressedSize(manifestUncompressedSize, MAX_BACKUP_MANIFEST_BYTES)) {
+    throw new Error('备份清单声明的解压大小无效或超过 2 MB 安全上限。')
   }
+  let manifestText: string
+  try { manifestText = await manifestEntry.async('string') }
+  catch { throw new Error('备份清单无法解压，文件可能已损坏。') }
+  if (new TextEncoder().encode(manifestText).byteLength > MAX_BACKUP_MANIFEST_BYTES) {
+    throw new Error('备份清单超过 2 MB 安全上限。')
+  }
+  let manifest: BackupManifest
+  try { manifest = JSON.parse(manifestText) as BackupManifest }
+  catch { throw new Error('备份清单格式无效。') }
   if (manifest.format !== 'zhi-xing-backup' || manifest.format_version !== 1) throw new Error('不支持此备份格式或版本。')
   if (manifest.source_user_id !== userId) throw new Error('此备份属于另一个账号。当前版本只允许恢复到原账号。')
-  if (!Array.isArray(manifest.files) || manifest.files.length > 10003) throw new Error('备份文件清单无效。')
+  if (!Array.isArray(manifest.files) || manifest.files.length > MAX_BACKUP_ATTACHMENTS + 3) throw new Error('备份文件清单无效。')
   if (!manifest.counts || !Number.isInteger(manifest.counts.folders) || manifest.counts.folders < 0 ||
       !Number.isInteger(manifest.counts.documents) || manifest.counts.documents < 0 ||
-      !Number.isInteger(manifest.counts.attachments) || manifest.counts.attachments < 0) {
+      !Number.isInteger(manifest.counts.attachments) || manifest.counts.attachments < 0 ||
+      manifest.counts.folders > MAX_RECORDS || manifest.counts.documents > MAX_RECORDS ||
+      manifest.counts.folders + manifest.counts.documents > MAX_RECORDS ||
+      manifest.counts.attachments > MAX_BACKUP_ATTACHMENTS ||
+      manifest.files.length !== 3 + manifest.counts.attachments) {
     throw new Error('备份记录数量无效。')
   }
 
@@ -240,14 +218,16 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
   const loaded = new Map<string, Blob>()
   let expandedBytes = 0
   for (const record of manifest.files) {
-    if (!record || typeof record.path !== 'string' || !safeRelativePath(record.path) ||
+    if (!record || typeof record.path !== 'string' || !isSafeRelativePath(record.path) ||
         typeof record.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(record.sha256) ||
         !Number.isInteger(record.size_bytes) || record.size_bytes < 0) throw new Error('备份清单中包含无效文件条目。')
     if (expectedPaths.has(record.path)) throw new Error('备份文件路径重复。')
     expectedPaths.add(record.path)
     if (record.path.startsWith('attachments/')) {
-      if (!safeRelativePath(record.path.slice('attachments/'.length)) || record.size_bytes > MAX_ATTACHMENT_BYTES) {
-        throw new Error('备份中的附件路径或大小无效。')
+      if (!isSafeRelativePath(record.path.slice('attachments/'.length)) || record.size_bytes <= 0 ||
+          record.size_bytes > MAX_ATTACHMENT_BYTES || typeof record.content_type !== 'string' ||
+          !BACKUP_ALLOWED_MIME_TYPES.has(record.content_type)) {
+        throw new Error('备份中的附件路径、大小或文件类型无效。')
       }
     } else if (!['data/folders.json', 'data/documents.json', 'data/profile.json'].includes(record.path)) {
       throw new Error('备份包含不支持的文件路径：' + record.path)

@@ -1,0 +1,112 @@
+# 知行工程审计报告
+
+审计日期：2026-12-17（Asia/Singapore）  
+仓库：ljw-1997/zhi_xing  
+架构：React 19 + TypeScript + Vite + Supabase + GitHub Pages  
+审计范围：仓库代码与配置、React 状态/异步流程、Tiptap 生命周期、附件、ZIP 备份恢复、Supabase 迁移/RLS/Storage grants/default ACL、GitHub Actions 与依赖管理。
+
+## 执行摘要
+
+这是一个方向合理、功能覆盖面较广的个人知识管理应用。它将静态前端与 Supabase 服务分离，使用 Publishable Key、RLS、私有 Storage、乐观锁、Realtime 和 IndexedDB 草稿；没有把服务端密钥放进前端。对“单用户、低并发、个人数据”目标，当前技术栈合适，不需要为了工程化引入后端服务器、微服务或复杂状态管理框架。
+
+审计确认了两个需要优先处理的数据完整性问题：保存请求进行期间继续输入，原代码可能在请求成功后把较旧快照写回 React 草稿；保存后紧接着执行收藏/归档/移动，可能仍用旧 version 请求更新。这两处已改正。备份导入另有 manifest 在读取前未限制解压大小的问题，也已增加 inflate 前大小检查与文件校验边界。
+
+生产数据库的 RLS 行级策略总体正确，但 profiles 曾继承过宽的默认权限，且 public schema 对未来表/函数/序列的 default privileges 过宽。本轮加入权限加固 migration；应用前须以 migration history 和权限复查确认生产状态。
+
+结论：**适合继续作为个人知识库稳定迭代；尚不能称为经过全面端到端验证的高保证数据系统。** 最大残余风险是缺少真实浏览器自动化/人工验收，以及备份恢复跨 PostgreSQL 与 Storage 的非原子边界。
+
+## 主要发现与整改
+
+| 编号 | 严重度 | 发现 | 处理 |
+|---|---|---|---|
+| A-01 | 高 | 保存请求 in-flight 时的新输入可能被保存成功回调的旧快照覆盖，存在静默丢失编辑内容风险 | 已修复：只更新云端基线，不回写旧快照；草稿保留最新输入 |
+| A-02 | 中高 | 保存完成后，收藏/归档/移动操作可能仍拿闭包中的旧 version，导致乐观锁无更新行并误报冲突 | 已修复：同步维护 documentsRef，元数据操作使用最新记录 |
+| A-03 | 中高 | ZIP manifest 在大小验证前即调用 JSZip inflate，恶意清单可能放大内存消耗 | 已修复：inflate 前检查中央目录 uncompressed size，清单上限 2 MB |
+| A-04 | 中 | ZIP 附件清单没有完整约束条目数量、正数大小及 MIME | 已修复：附件总量、单文件上限、允许 MIME 和文件数量均受限 |
+| A-05 | 中 | profiles 曾继承 anon 全权限、authenticated DELETE 权限；public schema 的未来表/函数/序列默认 GRANT 过宽 | 已加入 migration；生产状态以 migration 应用与权限查询确认 |
+| A-06 | 中 | PostgreSQL 恢复与 Storage 暂存/移动/删除分属两个服务，无法组成原子事务；移动中途失败可能留下暂存对象或缺失媒体 | 未完全消除；保留失败警告与对象，需增加恢复演练和补偿/清理流程 |
+| A-07 | 中 | 没有浏览器 E2E 与多设备冲突自动化测试 | 已新增 ZIP helper 的 Node 单元测试；浏览器 E2E 仍缺失 |
+| A-08 | 中 | 知识库列表一次性加载全部记录，并在客户端搜索与筛选 | 单用户、小数据量可接受；增长后需分页和服务器端搜索 |
+| A-09 | 低中 | 依赖安全检查和自动更新此前不在 CI | 已加入 high 级别 npm audit、Dependabot 每周更新 |
+| A-10 | 低中 | Supabase Auth leaked password protection 当前关闭 | 项目所有者此前选择暂时接受；保留为已知安全提示，不擅自更改账号策略 |
+| A-11 | 信息 | knowledge_documents.tags GIN 索引被 Supabase advisor 标记 unused | 暂不删除；数据量很小，未来标签筛选可能使用，需基于查询负载评估 |
+
+## 数据库与权限审查
+
+只读核查确认：
+- Supabase 项目 ACTIVE_HEALTHY，PostgreSQL 17.12。
+- 已应用 migration 与仓库原有迁移链一致；profiles、knowledge_folders、knowledge_documents 均启用 RLS。
+- knowledge_folders 与 knowledge_documents 对 authenticated 的 select/insert/update/delete policy 均限定 auth.uid() = user_id；UPDATE 同时具备 USING 与 WITH CHECK。
+- anon 对知识文件夹与笔记表的表级 CRUD 权限为 false。
+- knowledge-attachments bucket 为 private，上传上限 20 MiB，MIME allow-list 与应用一致；Storage 对象策略限制当前用户 UUID 根目录。
+- restore_knowledge_snapshot 与 get_knowledge_usage 为 SECURITY INVOKER，执行权限只授予 authenticated，search_path 已固定。
+- Realtime publication 包含知识文件夹和笔记表。
+
+发现的权限卫生问题：
+- profiles 的 RLS 没有 anon policy，因此没有证据表明 anon 可以读取 profile 行；但 anon 表级权限曾为全权限，authenticated 也具有不需要的 DELETE 权限。
+- postgres role 在 public schema 创建的新表、函数和序列默认 ACL 会自动授予 anon、authenticated、service_role。RLS 不能替代函数 EXECUTE 权限治理。
+- 加固 migration 只改变 public 默认 ACL 与 profiles / trigger helper grants，不修改 storage schema 默认权限，不触碰用户数据。
+
+## 架构评估
+
+### 优点
+
+- 静态托管和 Supabase 的职责边界清晰；浏览器只持有 Publishable Key，主要数据访问由 RLS 和 Storage policy 约束。
+- 使用版本号条件更新避免静默覆盖；本机草稿、云端正文和媒体 Storage path 的模型基本清晰。
+- Tiptap 使用单一稳定 host，按文档销毁/重建 Core Editor，避免重复 ProseMirror DOM。
+- 内嵌媒体只持久化 Storage path，签名 URL 在运行时获取；媒体删除先保存正文引用变更，再清理 Storage 对象。
+- 依赖锁定，Actions 使用 commit SHA 固定第三方 action，Pages deploy 受 build job 成功条件约束。
+
+### 结构性限制
+
+- KnowledgeWorkspace.tsx 同时承载数据加载、草稿、冲突、Realtime、附件协调、文件夹操作和 UI，维护复杂度偏高；应在行为测试保护下渐进拆成 domain hooks/controllers，不建议一次性重写。
+- 列表数据整体载入前端并搜索过滤，适合个人规模，不适合多用户或大数据量 SaaS。
+- IndexedDB 草稿未由应用加密，只存在于当前浏览器设备；共享设备/浏览器配置文件的安全依赖操作系统账户边界。
+- ZIP 备份在浏览器内处理 Blob，500 MB 解压上限对低内存移动设备仍偏大；需在真实设备确定合理产品上限。
+- 恢复事务只保证数据库内部原子性，无法保证 Storage 文件移动/删除与 SQL 一起提交。
+
+## 质量与成熟度判断
+
+以下是针对单用户个人知识库目标的工程判断，不是第三方认证或性能测试成绩：
+
+| 维度 | 评估 | 说明 |
+|---|---|---|
+| 架构适配 | 良好 | 静态前端 + Supabase 适合当前产品规模 |
+| 身份与行级隔离 | 良好 | RLS / Storage owner policies 已核查；default ACL 有加固 migration |
+| 数据完整性 | 中等偏好 | 乐观锁与本机草稿已有；保存竞态已改；跨服务恢复仍需演练 |
+| 可维护性 | 中等 | 核心工作台组件较大，领域逻辑集中 |
+| 自动化验证 | 偏弱 | 新增纯函数单测；真实浏览器 E2E 仍缺失 |
+| 性能与扩展 | 个人规模合格 | 全量拉取和客户端搜索限制规模 |
+| 发布工程 | 良好 | pinned Actions、构建/测试/依赖审计/Pages deploy |
+
+综合成熟度判断：**约 6.5 / 10（个人产品早期稳定化阶段）**。主要扣分点不是技术栈，而是端到端测试覆盖、恢复演练、工作台组件耦合和数据规模增长后的分页策略。
+
+## 本轮验证边界
+
+新增自动检查：
+- npm test：备份相对路径、ZIP 解压大小、附件 MIME、内嵌媒体路径重映射。
+- npm audit --audit-level=high。
+- npm run build：严格 TypeScript + Vite build。
+- GitHub Actions Pages Build/Deploy。
+
+尚未验证：
+- 未通过真实桌面/手机浏览器执行登录、输入、保存、恢复、拖图、下载、冲突完整 E2E。
+- 未执行多设备并发/断网回归或负载测试。
+- 未验证 Storage move 失败、旧对象清理失败、浏览器中途关闭等恢复故障注入。
+- 未执行屏幕阅读器、键盘全流程或自动化视觉回归。
+
+## 优先级路线图
+
+1. **P0：数据完整性回归**：在两个浏览器标签页间验证保存请求未返回时继续输入；确认第二轮自动保存包含新输入；收藏/归档/移动不会因版本陈旧误报。
+2. **P0：备份恢复演练**：下载 ZIP、校验、合并恢复、覆盖恢复；模拟附件移动/旧对象清理失败，确认提示、暂存对象和笔记引用一致。
+3. **P1：浏览器自动化**：引入 Playwright；覆盖登录、CRUD、Tiptap 选区格式、自动保存、冲突、本机草稿、媒体与恢复。
+4. **P1：代码边界**：渐进拆分 Workspace 保存引擎、Realtime、草稿仓库与媒体生命周期。
+5. **P2：查询与容量**：增加服务端分页，基于实际查询计划决定 tags GIN 索引；为备份增加设备内存预估或移动端上限。
+6. **P2：账户与平台**：评估 leaked password protection、所有者 MFA、Auth 邮件确认、SMTP、TLS 和网络限制。平台账号设置由项目所有者决定。
+
+## 维护原则
+
+- 纯前端 UI 调整不改 Supabase schema。
+- 数据库变更追加 migration，不编辑已应用 migration。
+- 不删除 unused index 或清理 Storage 暂存对象，除非确认数据引用及备份。
+- 不把 CI 成功描述为浏览器 E2E 成功。

@@ -149,6 +149,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   documentsRef.current = documents
 
+  const applyDocumentRecord = useCallback((updated: KnowledgeDocument) => {
+    const current = documentsRef.current
+    if (current.some((item) => item.id === updated.id)) documentsRef.current = current.map((item) => item.id === updated.id ? updated : item)
+    else documentsRef.current = [updated, ...current]
+    setDocuments((state) => state.some((item) => item.id === updated.id)
+      ? state.map((item) => item.id === updated.id ? updated : item)
+      : [updated, ...state])
+  }, [])
+
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
@@ -322,6 +331,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         listKnowledgeDocuments(client),
       ])
       setFolders(nextFolders)
+      documentsRef.current = nextDocuments
       setDocuments(nextDocuments)
       const preferredId = selectedDocumentIdRef.current
       const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
@@ -439,13 +449,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           if (draftRef.current.documentId === documentId) {
             draftRef.current.version = Math.max(draftRef.current.version, updated.version)
           }
-          setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
-          updateDocumentDraft(documentId, (draft) => ({
-            ...draft,
-            title: saveTitle,
-            contentJson: saveContent,
-            tags: saveTags,
-          }))
+          applyDocumentRecord(updated)
+          // Do not write the captured save snapshot back into the editable draft:
+          // newer keystrokes typed during the request must remain pending.
           setDocumentRecoveryPending(documentId, false)
 
           const nextMediaPaths = collectEmbeddedMediaPaths(saveContent)
@@ -491,7 +497,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     })()
     savingPromisesRef.current.set(documentId, task)
     return task
-  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, updateDocumentDraft, setDocumentConflict, setDocumentRecoveryPending])
+  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, applyDocumentRecord, setDocumentConflict, setDocumentRecoveryPending])
 
   useEffect(() => {
     if (!activeDocument || !hasChanges || conflict || recoveryPending) return
@@ -723,7 +729,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     try {
       const targetFolderId = filterMode === 'folder' ? activeFolderId : null
       const created = await createKnowledgeDocument(client, userId, targetFolderId)
-      setDocuments((current) => [created, ...current])
+      documentsRef.current = [created, ...documentsRef.current.filter((item) => item.id !== created.id)]
+      setDocuments((current) => [created, ...current.filter((item) => item.id !== created.id)])
       const targetFolder = folders.find((folder) => folder.id === targetFolderId)
       setNotice(targetFolder ? '已在「' + targetFolder.name + '」中新建笔记' : '笔记已创建')
       // Preserve filter, folder, scroll position and current editor selection.
@@ -796,7 +803,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setError('')
     try {
       await removeKnowledgeDocument(client, userId, activeDocument.id)
-      const remaining = documents.filter((item) => item.id !== activeDocument.id)
+      const remaining = documentsRef.current.filter((item) => item.id !== activeDocument.id)
+      documentsRef.current = remaining
       setDocuments(remaining)
       selectDocumentState(remaining[0]?.id ?? null)
       void deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
@@ -824,14 +832,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!saved) return
     setError('')
     try {
-      const latest = documents.find((item) => item.id === activeDocument.id) ?? activeDocument
+      const latest = documentsRef.current.find((item) => item.id === activeDocument.id) ?? activeDocument
       const updated = await updateKnowledgeDocument(client, userId, latest, { is_archived: !latest.is_archived })
       if (!updated) {
         setDocumentConflict(activeDocument.id, true)
         setError('笔记刚刚在其他窗口更新，已暂停操作。请载入云端版本后继续。')
         return
       }
-      setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      applyDocumentRecord(updated)
       setNotice(updated.is_archived ? '笔记已归档' : '笔记已恢复')
       if (!updated.is_archived && filterMode === 'archived') {
         setFilterMode('all')
@@ -879,7 +887,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!saved) return
     setError('')
     try {
-      const latest = documents.find((item) => item.id === activeDocument.id) ?? activeDocument
+      const latest = documentsRef.current.find((item) => item.id === activeDocument.id) ?? activeDocument
       const updated = await updateKnowledgeDocument(client, userId, latest, {
         is_favorite: !latest.is_favorite,
       })
@@ -888,7 +896,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setError('笔记刚刚在其他窗口更新，已暂停保存。请载入云端版本后继续。')
         return
       }
-      setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      applyDocumentRecord(updated)
     } catch (favoriteError) {
       setError('更新收藏状态失败：' + getErrorMessage(favoriteError))
     }
@@ -900,14 +908,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (!saved) return
     setError('')
     try {
-      const latest = documents.find((item) => item.id === activeDocument.id) ?? activeDocument
+      const latest = documentsRef.current.find((item) => item.id === activeDocument.id) ?? activeDocument
       const updated = await updateKnowledgeDocument(client, userId, latest, { folder_id: folderId || null })
       if (!updated) {
         setDocumentConflict(activeDocument.id, true)
         setError('笔记刚刚在其他窗口更新，已暂停保存。请载入云端版本后继续。')
         return
       }
-      setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
+      applyDocumentRecord(updated)
       setNotice('文件夹已更新')
     } catch (moveError) {
       setError('移动笔记失败：' + getErrorMessage(moveError))

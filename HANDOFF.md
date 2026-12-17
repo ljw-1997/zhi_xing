@@ -342,3 +342,10 @@ The folder selector uses a custom chevron with native select appearance removed 
 The status bar now begins flush with the top edge of the editor scrollport: the editor's top padding is removed and the status row no longer relies on a negative top offset. The formatting toolbar is explicitly sticky as the second docked row, with its top offset tied to the status bar height (46px desktop, 44px mobile). The status row has the higher stacking level; the toolbar has an opaque background and subtle lower separation so body content scrolls beneath both rows. Horizontal editor padding, note content, tag management, attachments, save logic, lifecycle and Supabase data are unchanged. Verify long-note scrolling, toolbar wrapping, mobile safe-area behavior and status-bar horizontal scrolling in a real browser.
 
 The status and formatting rows now sit directly against each other without an extra vertical gap, forming one continuous docked editor control area.
+
+
+## Engineering review — 2026-12-17
+
+本轮工程审计识别并修复两个客户端数据完整性风险（保存期间新输入被旧快照覆盖、保存后元数据操作可能拿旧 version）和 ZIP manifest 预解压大小校验缺口；新增备份验证单元测试、CI 依赖安全审计和 Dependabot。Supabase 权限加固 migration 为 20261217130000_harden_public_api_defaults.sql，生产变更必须以 migration 已应用及权限核查为准。详细风险评级、验证证据和未完成事项见 ENGINEERING_AUDIT.md。
+
+保持真实边界：GitHub Actions 通过不代表真实桌面/手机浏览器 E2E 完成；恢复流程涉及 PostgreSQL 与 Storage 两个独立服务，不具备跨服务原子事务。不要在没有备份/恢复演练的前提下对恢复 saga 做大规模重构。

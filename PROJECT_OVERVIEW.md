@@ -178,3 +178,13 @@ The knowledge workspace owns one persistent React editor host. A note transition
 ## Note list visibility and navigation
 
 On desktop, the sticky note list panel is sized to fit the visible region below the page heading instead of using nearly the full viewport height; this keeps its four outer edges visible on initial load. Its note list has its own vertical scrolling area. Selecting a note scrolls to the top of the note editor/title area with clearance for the sticky workspace header and reduced-motion support.
+
+
+## 12. 工程审计与持续质量门槛
+
+- 保存请求使用启动时的文档版本和内容快照提交；请求返回后只更新云端文档基线，不允许将旧快照回写到编辑草稿。请求期间的新输入继续留在文档草稿映射中，后续自动保存使用新版本提交。
+- React state 更新具有异步边界；保存、刷新、元数据更新等操作必须同步维护 documentsRef，避免元数据操作继续使用旧版本号。
+- ZIP 导入在解压 manifest 前检查中央目录的 uncompressed size；manifest、文件数量、总数据量、单附件大小、相对路径和 MIME 都有上限/allow-list。不要先 inflate 不受信任清单再做大小检查。
+- Supabase Data API 新对象采用 opt-in 权限：公开 schema 新表、函数、序列创建后都要显式 GRANT；RLS 继续作为行级数据边界。权限加固只作用于 public 默认权限，不更改 Supabase Storage 系统 schema 默认权限。
+- 工程 CI 包含 Node 单元测试、npm audit --audit-level=high、严格 TypeScript 和 Vite 生产构建。Dependabot 每周检查 npm 依赖和 GitHub Actions。
+- 见 ENGINEERING_AUDIT.md 获取审计发现、残余风险和验收清单。

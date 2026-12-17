@@ -42,7 +42,7 @@
 2. 复制 .env.example 为 .env.local，填写 Supabase URL 和 Publishable Key。
 3. 执行 npm run dev。
 
-质量检查：npm run typecheck；生产构建：npm run build。仓库已提交 package-lock.json 锁定依赖版本；本地与 GitHub Actions 使用 npm ci 安装锁定依赖。
+质量检查：npm test、npm run typecheck、npm run build；依赖安全检查：npm audit --audit-level=high。仓库已提交 package-lock.json 锁定依赖版本；GitHub Actions 使用 npm ci，并执行上述自动化检查。
 
 ## 首次配置
 
@@ -64,3 +64,9 @@
 ## 安全
 
 这是公开仓库。前端代码、项目 URL 和 Publishable Key 均可能被查看；个人数据必须由 Supabase RLS 保护。不得提交 Secret Key、Service Role Key、数据库密码、个人备份或私密知识库内容。
+
+
+## 工程质量与审计
+
+- ENGINEERING_AUDIT.md：风险分级、审计依据、整改记录和后续验收路线图。
+- 自动检查：npm test、npm audit --audit-level=high、npm run build。

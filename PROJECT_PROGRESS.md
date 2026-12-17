@@ -358,3 +358,17 @@
 - 离线恢复、弱网、多设备并发修改、RLS 和数据库恢复边界的端到端验收。
 
 本次文档整理未更改业务代码、笔记内容、Supabase schema、数据库记录或 Storage 对象。
+
+
+## Stage 29：工程审计与可靠性加固（2026-12-17）
+
+- [x] 修复保存竞态：云端保存成功后不再用请求开始时的旧快照覆盖仍在输入的编辑草稿；保存快照只推进云端基线，后续输入保留为下一轮待保存改动。
+- [x] 修复元数据操作版本引用：保存结果同步更新 documentsRef；收藏、归档、移动等操作从最新记录读取 version，避免在先保存草稿后仍使用旧 version 导致误报冲突。
+- [x] 备份 ZIP 清单在 inflate 前先检查中央目录声明的解压大小，并增加 2 MB 清单上限；同时校验清单条目数量、附件大小和 MIME allow-list。
+- [x] 抽取备份路径、解压大小、MIME 与内嵌媒体路径重映射纯函数，新增 Node 内置测试覆盖路径穿越、超限大小、MIME 拒绝及路径映射。
+- [x] CI 增加 npm audit（high 级别阈值）与单元测试步骤；增加 npm / GitHub Actions Dependabot 每周更新配置。
+- [x] 新增 Supabase 权限加固 migration：收紧 profiles 当前 grants、撤销 trigger-only 函数直接执行权限，并撤销 public schema 未来对象对 API 角色的默认授权。
+- [ ] 生产 Supabase migration 执行后核对 profiles / default ACL / trigger 执行行为；以 migration history 和权限查询确认最终状态。
+- [ ] 真实浏览器人工验收保存过程中继续输入、连续切换、离线恢复、媒体恢复、窄屏双吸附及覆盖恢复失败场景。
+
+本轮工程审计未变更任何个人笔记数据或 Storage 对象。审计报告见 ENGINEERING_AUDIT.md。CI 成功仅证明静态类型、单元测试、依赖审计、生产构建与部署流程通过，不等同于浏览器端到端验收。
