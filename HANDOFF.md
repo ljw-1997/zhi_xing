@@ -113,21 +113,18 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 ## Stage 6：长文阅读与编辑器工具栏
 
 - 编辑器长文样式集中在 `src/styles.css` 的 Stage 6 追加区。正文最大宽度约 760px；桌面 15px / 1.95 行高，手机 16px / 1.9 行高；同步优化 H1/H2、列表、引用和代码块。
-- 不要将 `.tiptap-toolbar` 设置为 sticky。曾出现部分浏览器重复/残影显示，Stage 7 已回退为单个 normal-flow 工具栏。
-- `.editor-panel` 恢复 `overflow:hidden`；编辑卡片保留圆角裁切，不再使用 overflow:visible 配合 sticky。
+- 历史 Stage 6/7 曾回退 sticky；当前方案由 Stage 9 重新设计为独立的 React 工具栏，允许且要求 `.tiptap-toolbar` 使用 sticky。
+- 当前 `.editor-panel` 与 `.note-editor` 使用 `overflow:visible`，这是吸顶生效的必要布局条件；不要恢复 `overflow:hidden`。
 - 保持 Tiptap 正文自然增高 / 页面自然纵向滚动；不要添加固定高度或 `overflow-y:auto`，除非重新评估触控滚动、焦点滚动和长文编辑体验。
 - 元信息、标签区和正文标题提示区已压缩部分垂直间距。
 - 人工验收仍待完成：硬刷新后工具栏单实例、滚动时不残留、格式按钮保留编辑选区、代码块横向滚动，以及 iOS/Android 软键盘。
 
-## Stage 7：编辑工具栏重复显示修复
+## Stage 7：旧编辑器实例清理方案（已废弃）
 
-- 当前 `KnowledgeWorkspace.tsx` 只有一个 `KnowledgeEditor` 挂载点，`KnowledgeEditor.tsx` 只有一份 `role="toolbar"` JSX 和一个内容 host。
-- 不再使用 `@tiptap/react` 的 `useEditor + EditorContent` 自动挂载流程；改为从 `@tiptap/core` 创建 `Editor`，通过唯一 `mountRef` 直接挂载。
-- 每次 effect setup 前执行 `mount.replaceChildren()`；cleanup 时执行 `instance.destroy()` 并再次清空 host，防止重复 ProseMirror/contenteditable 节点残留。不要删除这两处清理。
-- 父组件用 `key={activeDocument.id + ':' + editorReloadKey}` 控制每篇笔记/恢复后的生命周期；不要重新引入 `useEditor` deps 触发的额外实例替换。
-- Toolbar 的 active/undo/redo 状态通过 Tiptap transaction / selection 事件刷新；相关 React 状态更新用 `queueMicrotask` 排出同步事务回调。
-- 工具栏保持普通文档流；正文宽度和行距保留 Stage 6；编辑卡片保持 `overflow:hidden`。
-- 最新代码仍需人工浏览器验收：硬刷新后单个 toolbar + 单个 contenteditable，切换笔记、恢复数据、连续编辑后 DOM 数量始终为 1。
+- 曾以 `@tiptap/core` 的 `new Editor()` + 手动 ref host 管理视图；CI 通过后，真实页面仍出现重复工具栏和多个正文编辑区。
+- 这说明问题并非单纯 sticky 样式；不要再恢复该 imperative DOM 方案，也不要恢复 `mount.replaceChildren()` 管理。
+- 现行规范全部以 Stage 9 为准：Tiptap React adapter 负责 Editor 生命周期，父级工作台维护唯一 toolbar。
+
 
 ## Stage 8：附件折叠与返回顶部
 
@@ -143,3 +140,16 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 归档/标签视图具有独立空状态，不把归档空列表误显示成可新建笔记的入口。
 - 手机窄屏优化覆盖标题、元信息、标签输入、Tiptap 正文和保存按钮；目标宽度 360px 起。
 - CSS 保留 prefers-reduced-motion 约束。真实设备布局、键盘全流程、屏幕阅读器和动画体验仍应由浏览器验收。
+
+
+## Stage 9：编辑器与吸顶工具栏（当前实现，以本节为准）
+
+- `KnowledgeEditor.tsx` 使用 `@tiptap/react` 的 `useEditor + EditorContent`；禁止手动 `new Editor()`、ref host、`replaceChildren()` 或另起第二个 ProseMirror view。
+- `KnowledgeEditor` 只负责正文编辑，不得渲染格式工具栏。
+- `KnowledgeWorkspace.tsx` 在当前笔记编辑区域只渲染一个 `KnowledgeToolbar`；它位于 `KnowledgeEditor` 外部，绑定当前文档的 Editor 实例。不要将 toolbar 搬回编辑器组件或在其他层重复挂载。
+- 父级通过 `editorBinding.documentId` 与当前 activeDocument 对齐，并忽略已销毁实例；`KnowledgeEditor` 的 key 继续使用 `documentId + ':' + editorReloadKey`。
+- Toolbar 状态使用 `useEditorState`，并通过 button 的 mousedown preventDefault 保留文本选区；命令仍由当前 editor.chain().focus() 执行。
+- `.tiptap-toolbar` 当前必须为 sticky：桌面 `top:82px`，手机 <=760px `top:65px`；z-index 低于 `.knowledge-topbar`。工具栏采用不带 `backdrop-filter` 的实体浅色背景。
+- `.editor-panel` 与 `.note-editor` 必须保持 `overflow:visible`；`.knowledge-workarea` 入场动画关闭，避免 sticky 祖先变换影响稳定性。正文保持页面自然纵向滚动，不创建内嵌纵向滚动区。
+- GitHub Actions Run #80（commit `f3d7391`）的 TypeScript、Vite build 与 Pages deploy 已全部成功。
+- 仍须人工硬刷新验收：'[role=toolbar]' 数量 1、'[contenteditable=true]' 数量 1；连续切换笔记、恢复、输入、键盘选区格式化；桌面和 360/390px 手机吸顶及软键盘。

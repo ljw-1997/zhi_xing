@@ -103,20 +103,16 @@
 - [x] 调整 Tiptap 正文阅读宽度，上限约 760px；窄屏使用完整可用宽度。
 - [x] 桌面正文调整为 15px 字号与约 1.95 行高；手机正文调整为 16px 与约 1.9 行高，标题、列表、引用和代码块分别优化排版间距。
 - [x] 收紧文件夹/更新时间元信息、标签区和正文提示区的垂直间距，降低进入正文前的界面高度。
-- [x] 为格式工具栏尝试吸顶时发现部分浏览器有重复/残影显示问题；已在 Stage 7 撤销 sticky 和 backdrop-filter，恢复单个正常文档流工具栏。
-- [x] 恢复编辑卡片 overflow:hidden，正文继续自然向下滚动，不创建内嵌纵向滚动区。
-- [ ] 真实浏览器验收：工具栏滚动前后始终只有一个、选择文本后点击格式按钮、代码块横向滚动及移动端键盘遮挡。
+- [x] 之前的吸顶实现被回退；原因为页面实际 DOM 存在重复 toolbar/contenteditable 节点，不能归因于单纯 CSS 残影。
+- [x] Stage 9 已重新设计工具栏挂载和编辑器生命周期；当前吸顶方式采用独立 React 工具栏，不再沿用这一阶段的旧实现。
+- [x] 正文继续自然向下滚动，不创建编辑器内嵌纵向滚动区。
+- [ ] 真实浏览器复验当前 Stage 9 版本：工具栏单实例、选区格式化、连续切换笔记及移动端吸顶。
 
-## 第七阶段：编辑工具栏重复显示修复
+## 第七阶段：编辑工具栏重复显示（旧实现，已由第九阶段替代）
 
-- [x] 已从当前已登录页面的可读 DOM 文本发现三组完整格式按钮 + 三个正文 contenteditable，不是单纯 CSS 残影；初步只数 JSX 挂载点不足以发现此生命周期问题。
-- [x] 将编辑器从 `@tiptap/react` 的 `useEditor + EditorContent` 自动挂载流程改为 `@tiptap/core` 的显式 `Editor` 实例，直接挂载到唯一 React ref host。
-- [x] 每个编辑器实例在 effect 初始化前先清空 host；effect cleanup 时 destroy 实例并再次 `replaceChildren()`，防止 StrictMode effect replay、卸载/重挂载或旧 ProseMirror DOM 残留形成多个正文编辑区。
-- [x] 由父组件 `key={documentId + editorReloadKey}` 作为唯一生命周期边界；不再使用 Tiptap React `useEditor` 的依赖数组触发编辑器实例替换。
-- [x] 每篇笔记只渲染一个 `role="toolbar"`，一个 mount host；工具栏状态通过 Editor transaction/selection 事件更新，React 状态更新排入 microtask。
-- [x] 保留普通文档流工具栏、正文阅读排版、自动保存回调、笔记切换和恢复后的重新挂载。
-- [x] GitHub Actions Run #78（commit 0fdab0b）：TypeScript、Vite build、Pages artifact 和 GitHub Pages Deploy 全部成功。
-- [ ] 人工浏览器复验：硬刷新后页面只出现一组工具栏和一个正文区；切换笔记、恢复数据、连续编辑后仍保持单实例。
+- [x] 曾改用 `@tiptap/core` 显式创建 Editor 并手动挂载到 React ref；该方案曾通过 CI，但之后在真实打开页面中仍观察到两组工具栏和两个正文编辑区，因此不能视为根治。
+- [x] 原因判断已修正：实际 DOM 存在重复的 toolbar 和 contenteditable，不是仅有 CSS 吸顶残影；单纯调整 sticky/overflow 无法解决。
+- [x] 本阶段的 `new Editor()`、`mount.replaceChildren()` 手动管理方案已废弃。当前实现以第九阶段为准，不要恢复手动挂载。
 
 
 ## 第八阶段：附件与长页面导航便利性
@@ -129,3 +125,15 @@
 ## 交接原则
 
 架构变化同步更新 PROJECT_OVERVIEW.md；完成/阻塞时更新本文件；所有数据库变更通过 migration；禁止提交个人数据、Secret Key、Service Role Key 和数据库密码。
+
+
+## 第九阶段：编辑器与吸顶工具栏重新设计
+
+- [x] 使用 Tiptap 官方 React 集成 `useEditor + EditorContent` 管理单篇笔记的 ProseMirror 生命周期；移除 `new Editor()`、手动 ref host、`replaceChildren()` 等 imperative DOM 挂载逻辑。
+- [x] 将格式工具栏从 `KnowledgeEditor` 中拆出，提升到 `KnowledgeWorkspace` 的单一挂载点；`KnowledgeEditor` 只负责正文，工具栏只由 `KnowledgeWorkspace` 渲染。
+- [x] 通过 documentId + editorReloadKey 控制切换笔记和恢复后的编辑器生命周期；父层绑定当前 Editor 并过滤旧文档/已销毁实例。
+- [x] 使用 `useEditorState` 订阅当前编辑器选区和事务状态，保持粗体、斜体、标题、列表、代码块、撤销/重做按钮状态同步；按钮 mousedown 保留文本选区。
+- [x] 重新启用吸顶：桌面 top 82px、手机 top 65px；工具栏实体浅色背景，不使用 backdrop-filter；编辑卡片与正文容器 overflow:visible，页面自然纵向滚动。
+- [x] 移除知识工作区入场 transform 动画对吸顶区域的干扰；保留其他页面动效与 prefers-reduced-motion。
+- [x] GitHub Actions Run #80（commit f3d7391）：TypeScript、Vite build、Pages artifact 和 GitHub Pages Deploy 全部成功。
+- [ ] 用户硬刷新后人工复验：DOM 中 '[role=toolbar]' 数量为 1、'[contenteditable=true]' 数量为 1；切换笔记/恢复/连续输入仍为 1；测试选区按钮、PC 长文吸顶、360/390px 手机和软键盘。
