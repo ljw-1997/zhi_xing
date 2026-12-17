@@ -26,7 +26,7 @@
 - src/modules/knowledge/types.ts：文件夹、文章和 Tiptap JSONB 类型及文本序列化。
 - src/modules/knowledge/services/knowledge.ts：知识库表 CRUD 和版本条件更新。
 - src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索和编辑 UI。
-- src/styles.css：登录页、知识库工作台、响应式样式和动效。
+- src/styles.css：全局设计 token、登录页、知识库工作台、响应式样式和动效。保留原始 :root 主题变量以及 `.brand-mark` 基础样式；品牌 Logo 和新建笔记按钮有 scoped 显式样式。
 - supabase/migrations：只追加 SQL 迁移。
 - .github/workflows/deploy.yml：GitHub Pages 发布。
 - PROJECT_OVERVIEW.md：设计和数据模型。
