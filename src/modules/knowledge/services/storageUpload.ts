@@ -1,5 +1,6 @@
 import { Upload as TusUpload, type PreviousUpload } from 'tus-js-client'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { supabasePublishableKey, supabaseUrl } from '../../../lib/supabase'
 import {
   getTusUploadEndpoint, isRetryableTusStatus, shouldUseTusUpload,
   TUS_CHUNK_SIZE_BYTES, TUS_RETRY_DELAYS_MS,
@@ -87,8 +88,9 @@ export async function uploadStorageObject(
   if (sessionError) throw sessionError
   if (!session?.access_token) throw new Error('登录状态已失效，请重新登录后上传附件。')
 
-  const supabaseKey = client.supabaseKey
-  if (!supabaseKey) throw new Error('Supabase Publishable Key 不可用，无法开始可续传上传。')
+  if (!supabaseUrl || !supabasePublishableKey) {
+    throw new Error('Supabase 上传配置不可用，请刷新页面后重试。')
+  }
 
   const fileLike = file as Blob & { lastModified?: number }
   const fingerprint = () => createFingerprint(
@@ -106,12 +108,12 @@ export async function uploadStorageObject(
     let latestUploadedBytes = 0
 
     const upload = new TusUpload(file, {
-      endpoint: getTusUploadEndpoint(client.supabaseUrl),
+      endpoint: getTusUploadEndpoint(supabaseUrl),
       retryDelays: [...TUS_RETRY_DELAYS_MS],
       chunkSize: TUS_CHUNK_SIZE_BYTES,
       headers: {
         authorization: 'Bearer ' + session.access_token,
-        apikey: supabaseKey,
+        apikey: supabasePublishableKey,
         ...(upsert ? { 'x-upsert': 'true' } : {}),
       },
       metadata: {
@@ -139,10 +141,13 @@ export async function uploadStorageObject(
         // A 24-hour TUS upload URL may have expired. Remove its local fingerprint
         // so a later user retry starts a fresh session instead of replaying a dead URL.
         if ((status === 404 || status === 410) && resumedUpload) {
-          void upload.options.urlStorage.removeUpload(resumedUpload.urlStorageKey)
-            .catch(() => undefined)
-            .then(() => reject(error))
-          return
+          const urlStorage = upload.options.urlStorage
+          if (urlStorage) {
+            void urlStorage.removeUpload(resumedUpload.urlStorageKey)
+              .catch(() => undefined)
+              .then(() => reject(error))
+            return
+          }
         }
         reject(error)
       },
@@ -168,7 +173,7 @@ export async function uploadStorageObject(
       if (previous?.metadata.objectName) {
         activePath = previous.metadata.objectName
         resumedUpload = previous
-        upload.options.metadata.objectName = activePath
+        if (upload.options.metadata) upload.options.metadata.objectName = activePath
         report(0, 'resuming')
         upload.resumeFromPreviousUpload(previous)
       }
