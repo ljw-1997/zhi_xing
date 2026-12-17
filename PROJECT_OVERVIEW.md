@@ -149,4 +149,4 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 桌面端笔记列表采用 sticky 面板，列表标题固定，列表项区域在面板内部独立滚动，整体高度随视口计算；手机端恢复自然布局与页面纵向滚动。保存状态、立即保存、恢复草稿与冲突载入操作统一放在编辑器正文及附件后的底部 sticky 栏。云端笔记数据保持不变；当前只读核查显示 14 篇中 12 篇为空白初始正文，另 2 篇正文内容不同，未发现已填写笔记完全重复。
 
 
-草稿状态已进一步强化为按 documentId 隔离的 EditableDocumentDraft（title/contentJson/tags），视图只接受与当前 activeDocument.id 相同的草稿；状态更新器再次校验选择 ID，拒绝旧编辑器迟到回调。KnowledgeToolbar 现位于对应 KnowledgeEditor 内，和 EditorContent 同属一份笔记的组件生命周期，不再由父组件根据异步 editorBinding 单独挂载。桌面端整个笔记列表面板（标题与列表）固定于视口，卡片区内部独立滚动；手机端自然页面滚动。
+草稿现在以 documentId 为键保存在 EditableDocumentDraft 映射中；每篇笔记拥有独立的标题、正文、标签工作副本、保存 Promise、冲突与草稿恢复状态。列表点击不等待云端保存返回，而是先保存本机快照并立即切换，旧笔记在后台按自己的 ID 保存。KnowledgeToolbar 与 EditorContent 同属对应 KnowledgeEditor 生命周期，useEditor 也显式依赖 documentId/editorReloadKey。桌面端整个笔记列表面板（标题与列表）固定于视口，卡片区内部独立滚动；手机端自然页面滚动。当前数据库有 6 篇笔记，其中 5 篇为正文为空的初始测试笔记，1 篇 test 有非空正文。
