@@ -10,6 +10,7 @@
 - [x] GitHub Pages；不使用 Cloudflare。
 - [x] React + TypeScript + Vite。
 - [x] Supabase Auth + RLS；前端只使用 Publishable Key。
+- [x] Supabase Auth 的 Leaked Password Protection 告警按项目所有者决策接受（当前使用 Free 方案，暂不启用）；不作为项目待办或发布阻塞项。
 
 ## 第一阶段：基础工程与云端接入
 
