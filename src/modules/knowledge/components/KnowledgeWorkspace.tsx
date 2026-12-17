@@ -661,7 +661,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <small>最多 12 个标签 · Enter 或逗号添加</small>
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
-                <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey} documentId={activeDocument.id}
+                <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
                   content={activeDocument.content_json} onChange={setContentJson}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline}/>
                 <div className="editor-footer">
