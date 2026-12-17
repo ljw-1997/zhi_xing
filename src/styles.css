@@ -1030,7 +1030,7 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 
 
 /* Stage 13: embedded private media, image sizing and formatting palettes. */
-.tiptap-content em{font-style:italic}
+.tiptap-content em{font-style:oblique;font-synthesis:style}
 .tiptap-content mark.tiptap-highlight{padding:0 2px;border-radius:3px;color:inherit}
 .tiptap-content span[data-text-color]{color:inherit}
 .tiptap-content .embedded-image-resize-container{
