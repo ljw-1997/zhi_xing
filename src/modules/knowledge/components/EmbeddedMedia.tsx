@@ -9,13 +9,13 @@ import { createEmbeddedMediaSignedUrl } from '../services/attachments'
 export type EmbeddedMediaOptions = {
   client: SupabaseClient | null
   userId: string
-  documentId: string
+  getDocumentId: () => string
 }
 
 type MediaViewProps = NodeViewProps & {
   client: SupabaseClient | null
   userId: string
-  documentId: string
+  getDocumentId: () => string
 }
 
 function useMediaUrl(client: SupabaseClient | null, userId: string, documentId: string, path: string, downloadName?: string) {
@@ -53,7 +53,8 @@ function useMediaUrl(client: SupabaseClient | null, userId: string, documentId: 
   return { url, failed }
 }
 
-function EmbeddedAttachmentView({ node, deleteNode, selected, client, userId, documentId }: MediaViewProps) {
+function EmbeddedAttachmentView({ node, deleteNode, selected, client, userId, getDocumentId }: MediaViewProps) {
+  const documentId = getDocumentId()
   const path = String(node.attrs.path ?? '')
   const name = String(node.attrs.name ?? '附件')
   const size = Math.max(0, Number(node.attrs.size) || 0)
@@ -94,7 +95,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
   selectable: true,
 
   addOptions() {
-    return { client: null, userId: '', documentId: '' }
+    return { client: null, userId: '', getDocumentId: () => '' }
   },
 
   addAttributes() {
@@ -131,7 +132,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
   },
 
   addNodeView() {
-    const { client, userId, documentId } = this.options
+    const { client, userId, getDocumentId } = this.options
     const editor = this.editor
 
     return ({ node, view, getPos }) => {
@@ -248,7 +249,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       async function refreshImageUrl() {
         try {
           if (!client) throw new Error('Storage client is unavailable')
-          const signedUrl = await createEmbeddedMediaSignedUrl(client, userId, documentId, String(currentNode.attrs.path ?? ''))
+          const signedUrl = await createEmbeddedMediaSignedUrl(client, userId, getDocumentId(), String(currentNode.attrs.path ?? ''))
           if (!destroyed) image.src = signedUrl
         } catch {
           if (!destroyed) figure.dataset.mediaUnavailable = 'true'
@@ -278,7 +279,7 @@ export const EmbeddedAttachmentNode = Node.create<EmbeddedMediaOptions>({
   selectable: true,
 
   addOptions() {
-    return { client: null, userId: '', documentId: '' }
+    return { client: null, userId: '', getDocumentId: () => '' }
   },
 
   addAttributes() {
@@ -299,8 +300,8 @@ export const EmbeddedAttachmentNode = Node.create<EmbeddedMediaOptions>({
   },
 
   addNodeView() {
-    const { client, userId, documentId } = this.options
+    const { client, userId, getDocumentId } = this.options
     return ReactNodeViewRenderer((props: NodeViewProps) =>
-      <EmbeddedAttachmentView {...props} client={client} userId={userId} documentId={documentId}/>)
+      <EmbeddedAttachmentView {...props} client={client} userId={userId} getDocumentId={getDocumentId}/>)
   },
 })

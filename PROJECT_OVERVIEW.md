@@ -150,3 +150,8 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 
 
 草稿现在以 documentId 为键保存在 EditableDocumentDraft 映射中；每篇笔记拥有独立的标题、正文、标签工作副本、保存 Promise、冲突与草稿恢复状态。列表点击不等待云端保存返回，而是先保存本机快照并立即切换，旧笔记在后台按自己的 ID 保存。KnowledgeToolbar 与 EditorContent 同属对应 KnowledgeEditor 生命周期，useEditor 也显式依赖 documentId/editorReloadKey。桌面端整个笔记列表面板（标题与列表）固定于视口，卡片区内部独立滚动；手机端自然页面滚动。当前数据库有 6 篇笔记，其中 5 篇为正文为空的初始测试笔记，1 篇 test 有非空正文。
+
+
+## Editor lifecycle invariant
+
+The knowledge workspace owns one persistent React editor host. A note transition destroys the previous Tiptap Core editor instance, clears the host, then mounts the next instance into the same host. Do not add a document-specific React key to the editor host or use Tiptap React `useEditor` dependency recreation for this component; those paths caused stale editor DOM to accumulate in the live page. Embedded-media extensions receive a document-scoped getter for signed URL resolution. This preserves per-note editor history isolation while ensuring there is only one active ProseMirror root.

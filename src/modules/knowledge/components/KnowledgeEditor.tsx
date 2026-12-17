@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type ChangeEvent } from 'react'
-import { Extension, Mark, mergeAttributes } from '@tiptap/core'
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
-import type { Editor } from '@tiptap/core'
+import { useLayoutEffect, useRef, useState, type ReactNode, type ChangeEvent } from 'react'
+import { Editor, Extension, Mark, mergeAttributes } from '@tiptap/core'
+import { useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Code2, FilePlus2, Heading1, Heading2, Heading3,
@@ -220,53 +219,66 @@ export function KnowledgeEditor({
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
-  const extensions = useMemo(() => [
-    StarterKit,
-    UnderlineMark,
-    HighlightMark,
-    TextColorMark,
-    SafeLinkMark,
-    TextAlignment,
-    EmbeddedImageNode.configure({ client, userId, documentId }),
-    EmbeddedAttachmentNode.configure({ client, userId, documentId }),
-  ], [client, userId, documentId])
+  const editorHostRef = useRef<HTMLDivElement>(null)
+  const [editor, setEditor] = useState<Editor | null>(null)
 
-  const editor = useEditor({
-    extensions,
-    content,
-    autofocus: false,
-    editorProps: {
-      attributes: {
-        class: 'tiptap-content',
-        'aria-label': '笔记正文',
-        spellcheck: 'true',
+  // Keep one React-owned host for the lifetime of this component. The core
+  // Editor mounts directly into this empty element instead of swapping
+  // EditorContent adapters on each note selection.
+  useLayoutEffect(() => {
+    const host = editorHostRef.current
+    if (!host) return
+
+    // Invariant: one host can contain only one ProseMirror view.
+    host.replaceChildren()
+
+    const nextEditor = new Editor({
+      element: host,
+      extensions: [
+        StarterKit,
+        UnderlineMark,
+        HighlightMark,
+        TextColorMark,
+        SafeLinkMark,
+        TextAlignment,
+        EmbeddedImageNode.configure({ client, userId, getDocumentId: () => documentId }),
+        EmbeddedAttachmentNode.configure({ client, userId, getDocumentId: () => documentId }),
+      ],
+      content,
+      autofocus: false,
+      editorProps: {
+        attributes: {
+          class: 'tiptap-content',
+          'aria-label': '笔记正文',
+          spellcheck: 'true',
+        },
       },
-    },
-    onUpdate: ({ editor: currentEditor }) => {
-      // Publish synchronously so an unmounted editor cannot deliver a stale
-      // queued update after the user has switched to another document.
-      if (currentEditor.isDestroyed) return
-      onChangeRef.current(currentEditor.getJSON() as TiptapDocument)
-    },
-  }, [documentId, editorReloadKey])
+      onUpdate: ({ editor: currentEditor }) => {
+        if (currentEditor.isDestroyed) return
+        onChangeRef.current(currentEditor.getJSON() as TiptapDocument)
+      },
+    })
 
-  useEffect(() => {
-    if (!editor) return
-    onEditorReady(documentId, editor)
-    return () => onEditorReady(documentId, null, editor)
-  }, [documentId, editor, onEditorReady])
+    setEditor(nextEditor)
+    onEditorReady(documentId, nextEditor)
+
+    return () => {
+      onEditorReady(documentId, null, nextEditor)
+      nextEditor.destroy()
+      // Clear any residual child after ProseMirror has released its view.
+      host.replaceChildren()
+    }
+  }, [client, userId, documentId, editorReloadKey])
 
   return <div className="tiptap-editor" data-document-id={documentId}>
-    {editor ? <>
-      <KnowledgeToolbar
-        key={documentId + ':toolbar'}
-        editor={editor}
-        mediaUploading={mediaUploading}
-        onInsertImages={(files, selection) => onInsertImages(files, selection, editor)}
-        onInsertAttachments={(files, selection) => onInsertAttachments(files, selection, editor)}
-      />
-      <EditorContent editor={editor}/>
-    </> : <div className="tiptap-loading">正在准备编辑器…</div>}
+    {editor ? <KnowledgeToolbar
+      key={documentId + ':toolbar'}
+      editor={editor}
+      mediaUploading={mediaUploading}
+      onInsertImages={(files, selection) => onInsertImages(files, selection, editor)}
+      onInsertAttachments={(files, selection) => onInsertAttachments(files, selection, editor)}
+    /> : <div className="tiptap-loading">正在准备编辑器…</div>}
+    <div ref={editorHostRef} className="tiptap-content-host"/>
   </div>
 }
 

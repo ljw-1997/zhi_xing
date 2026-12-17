@@ -1035,7 +1035,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <small>最多 12 个标签 · Enter 或逗号添加</small>
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
-                <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
+                <KnowledgeEditor
                   client={client} userId={userId} documentId={activeDocument.id} editorReloadKey={editorReloadKey} content={contentJson}
                   mediaUploading={mediaUploading}
                   onInsertImages={(files, selection, editor) => { void insertMediaFiles(files, 'image', selection, editor) }}

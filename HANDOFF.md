@@ -252,3 +252,8 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 如果旧文档 editor 在切换后迟到更新，回调只能使用闭包中的旧 documentId，不能通过当前 activeDocument 来决定写入目标。
 - 当前 Supabase 只读检查显示 6 篇笔记：标题「1」至「5」的 5 篇正文均为空白初始段落，test 为唯一非空正文。若用户希望这些空白笔记有不同内容，需要重新输入；不得把空白正文误报成数据库非空数据串联。未修改/删除这些记录。
 - 必做浏览器验收：在冲突状态下点击另一篇；空白笔记切换标题；给 1/2/3 分别写入不同正文，快速切换并刷新后检查；确认自动保存分别写回自己的 document ID；确认工具栏在每次切换后由新 Editor 显示并读取当前选区状态。
+
+
+## Current handoff — Stage 19 editor lifecycle refactor
+
+The editor no longer uses Tiptap React's `EditorContent/useEditor` pair for document switching. `KnowledgeEditor` keeps one stable React-owned host and mounts a Tiptap Core `Editor` into it. On document ID or cloud-reload epoch changes, the old editor is destroyed and the host is cleared before the replacement editor is created. The parent no longer supplies a document-keyed React key. Embedded-media extensions use a scoped `getDocumentId()` callback so signed URLs remain bound to the selected document. This is intended to prevent accumulated toolbars/ProseMirror roots and prevent undo history crossing note boundaries. Cloud data was not modified. Verify the latest GitHub Actions Build + Deploy run before considering the change published; then refresh the live page and check repeated list selection.

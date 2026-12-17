@@ -234,3 +234,12 @@
 - [x] Tiptap useEditor 显式依赖 documentId 与 editorReloadKey；父级 key 和 hook dependencies 双重约束 editor 重建。onEditorReady 清理同时比较原 editor 实例身份，防止 StrictMode/重建期间旧实例清空新实例绑定。
 - [x] Supabase 只读核查当前共 6 篇笔记：标题为「1」至「5」的 5 篇正文是同一种空白初始段落；「test」笔记为非空正文。数据库中不是多篇非空正文被错误合并；未修改或删除任何笔记数据。
 - [ ] 用户浏览器验收：从列表逐篇点击 1–5 与 test，确认标题立即切换；给不同笔记填入独特正文并快速切换，等待各自自动保存，再逐一重开比对；测试当前笔记冲突时仍能切换到别篇并正常保存。
+
+
+## Stage 19 — Single-host editor lifecycle rearchitecture
+
+- Live DOM inspection confirmed repeated editor toolbars and `contenteditable` roots accumulated after each note selection; this was an editor-instance/DOM lifecycle defect, not duplicate cloud note data.
+- Removed the keyed `KnowledgeEditor` remount and the `useEditor` dependency-driven recreation path. The workspace now retains one React-owned editor host.
+- Each document transition explicitly creates a Tiptap Core `Editor` into that stable host; cleanup destroys the previous instance and clears the host before the next instance is installed. This also isolates undo/redo history between notes.
+- Embedded image and attachment extensions resolve the document ID through the editor instance's document-scoped getter, preserving private signed-URL behavior without remounting the React editor host.
+- No Supabase rows, note contents, or Storage objects were changed.
