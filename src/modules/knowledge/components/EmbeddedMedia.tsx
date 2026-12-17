@@ -104,8 +104,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       mimeType: { default: 'image/png', parseHTML: (element: HTMLElement) => element.getAttribute('data-mime-type') ?? 'image/png', renderHTML: (attrs) => ({ 'data-mime-type': attrs.mimeType }) },
       alt: { default: '', parseHTML: (element: HTMLElement) => element.querySelector('img')?.getAttribute('alt') ?? '', renderHTML: () => ({}) },
       width: { default: 100, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-width') ?? 100), renderHTML: (attrs) => ({ 'data-width': attrs.width }) },
-      resizeWidth: { default: null, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-resize-width')) || null, renderHTML: (attrs) => attrs.resizeWidth ? { 'data-resize-width': attrs.resizeWidth } : {} },
-      resizeHeight: { default: null, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-resize-height')) || null, renderHTML: (attrs) => attrs.resizeHeight ? { 'data-resize-height': attrs.resizeHeight } : {} },
+      height: { default: null, parseHTML: (element: HTMLElement) => Number(element.querySelector('img')?.getAttribute('height')) || null, renderHTML: (attrs) => attrs.height ? { height: attrs.height } : {} },
     }
   },
 
@@ -114,11 +113,9 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    const resizeWidth = Number(node.attrs.resizeWidth)
-    const width = resizeWidth > 0
-      ? resizeWidth + 'px'
-      : Math.max(20, Math.min(100, Number(node.attrs.width) || 100)) + '%'
-    const height = Number(node.attrs.resizeHeight)
+    const storedWidth = Number(node.attrs.width)
+    const width = storedWidth > 100 ? storedWidth + 'px' : Math.max(20, Math.min(100, storedWidth || 100)) + '%'
+    const height = Number(node.attrs.height)
     return ['figure', mergeAttributes(HTMLAttributes, {
       'data-embedded-image': 'true',
       style: 'width:' + width + (height > 0 ? ';height:' + height + 'px' : ''),
@@ -181,11 +178,13 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       const applySize = (target: typeof currentNode) => {
         const resizeWidth = Number(target.attrs.resizeWidth)
         const resizeHeight = Number(target.attrs.resizeHeight)
-        if (resizeWidth > 0 && resizeHeight > 0) {
-          figure.style.width = resizeWidth + 'px'
-          figure.style.height = resizeHeight + 'px'
+        const storedWidth = Number(target.attrs.width)
+        const storedHeight = Number(target.attrs.height)
+        if (storedWidth > 100 && storedHeight > 0) {
+          figure.style.width = storedWidth + 'px'
+          figure.style.height = storedHeight + 'px'
         } else {
-          const legacyWidth = Math.max(20, Math.min(100, Number(target.attrs.width) || 100))
+          const legacyWidth = Math.max(20, Math.min(100, storedWidth || 100))
           figure.style.width = legacyWidth + '%'
           figure.style.height = 'auto'
         }
@@ -194,9 +193,21 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       }
       applySize(node)
 
+      // Older documents stored width as a percentage from 20–100. The native
+      // ResizableNodeView reads width/height as pixels, so normalize legacy
+      // percentages only for its initial measurement; the document is changed
+      // to pixel dimensions after the first native resize commit.
+      const legacyWidth = Number(node.attrs.width)
+      const normalizedNode = node.type.create({
+        ...node.attrs,
+        width: legacyWidth > 100 ? legacyWidth : null,
+        height: Number(node.attrs.height) > 0 ? Number(node.attrs.height) : null,
+      }, node.content, node.marks)
+
       const resizeView = new ResizableNodeView({
         element: figure,
-        node,
+        node: normalizedNode,
+        editor,
         getPos,
         onResize: (width, height) => {
           figure.style.width = width + 'px'
@@ -209,8 +220,8 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
           if (!current || current.type !== node.type) return
           view.dispatch(view.state.tr.setNodeMarkup(position, undefined, {
             ...current.attrs,
-            resizeWidth: Math.round(width),
-            resizeHeight: Math.round(height),
+            width: Math.round(width),
+            height: Math.round(height),
           }))
         },
         onUpdate: (updatedNode) => {
