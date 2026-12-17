@@ -27,7 +27,7 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
 
-export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
+export function KnowledgeWorkspace({ client, session, onGoHome }: { client: SupabaseClient; session: Session; onGoHome: () => void }) {
   const userId = session.user.id
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
@@ -347,11 +347,17 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (signOutError) setError('退出登录失败：' + signOutError.message)
   }
 
+  async function goHome() {
+    const saved = await persistDraft()
+    if (!saved) return
+    onGoHome()
+  }
+
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : '全部笔记'
 
   return <div className="knowledge-shell">
     <aside className="knowledge-sidebar">
-      <a className="knowledge-brand" href="#home"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></a>
+      <a className="knowledge-brand" href="#home" onClick={(event) => { event.preventDefault(); void goHome() }} aria-label="返回知行首页" title="返回知行首页"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></a>
       <button className="new-note-button" onClick={() => void createDocument()}><Plus size={17}/>新建笔记</button>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">

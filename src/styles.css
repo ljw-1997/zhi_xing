@@ -204,3 +204,17 @@
     width: 114px;
   }
 }
+
+
+/* Authenticated landing-page entry action. */
+.home-entry-card .home-account {
+  overflow-wrap: anywhere;
+}
+.home-entry-card .primary {
+  width: 100%;
+  cursor: pointer;
+}
+.home-entry-card .primary:focus-visible {
+  outline: 3px solid #8eb39a;
+  outline-offset: 3px;
+}
