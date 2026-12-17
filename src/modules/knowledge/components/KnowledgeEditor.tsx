@@ -205,7 +205,7 @@ export function KnowledgeEditor({ client, userId, documentId, content, onChange,
   onChangeRef.current = onChange
 
   const extensions = useMemo(() => [
-    StarterKit.configure({ italic: true }),
+    StarterKit,
     UnderlineMark,
     HighlightMark,
     TextColorMark,
