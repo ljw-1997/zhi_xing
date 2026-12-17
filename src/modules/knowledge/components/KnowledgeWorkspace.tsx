@@ -43,6 +43,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [showFolderDialog, setShowFolderDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
   const [folderBusy, setFolderBusy] = useState(false)
+  const [editorReloadKey, setEditorReloadKey] = useState(0)
 
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
@@ -98,7 +99,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
     setTitle(activeDocument.title)
     setBody(documentToPlainText(activeDocument.content_json))
-  }, [activeDocument?.id])
+  }, [activeDocument?.id, editorReloadKey])
+
+  useEffect(() => {
+    if (loading) return
+    if (!visibleDocuments.some((document) => document.id === selectedDocumentId)) {
+      setSelectedDocumentId(visibleDocuments[0]?.id ?? null)
+    }
+  }, [visibleDocuments, selectedDocumentId, loading])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -142,6 +150,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       })
       if (!updated) {
         await refresh()
+        setEditorReloadKey((current) => current + 1)
         setError('这篇笔记已在其他设备或窗口中发生变化。已重新载入云端版本，请核对内容后再次编辑。')
         return
       }
@@ -180,7 +189,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     try {
       await removeKnowledgeFolder(client, userId, folder.id)
       setFolders((current) => current.filter((item) => item.id !== folder.id))
-      setDocuments((current) => current.map((item) => item.folder_id === folder.id ? { ...item, folder_id: null } : item))
+      await refresh()
       if (activeFolderId === folder.id) {
         setActiveFolderId(null)
         setFilterMode('all')
@@ -215,6 +224,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       })
       if (!updated) {
         await refresh()
+        setEditorReloadKey((current) => current + 1)
         setError('笔记刚刚在其他窗口更新，已重新载入最新版本。')
         return
       }

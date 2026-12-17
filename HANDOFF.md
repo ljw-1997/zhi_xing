@@ -5,7 +5,7 @@
 ## 环境
 
 - Node.js 22.x；npm。
-- GitHub Pages 项目站点：https://ljw-1997.github.io/zhi_xing/
+- GitHub Pages：https://ljw-1997.github.io/zhi_xing/
 - GitHub 仓库：ljw-1997/zhi_xing（公开仓库）。
 - Supabase Project Ref：nmaljzkxfaqnmwkdhscg。
 - Supabase 区域：eu-west-1。
@@ -15,21 +15,22 @@
 1. npm install
 2. 复制 .env.example 为 .env.local。
 3. 设置 VITE_SUPABASE_URL 和 VITE_SUPABASE_PUBLISHABLE_KEY。
-4. npm run dev。
+4. npm run dev
 
 检查：npm run typecheck；构建：npm run build；预览：npm run preview。首次安装后应提交 package-lock.json；之后 CI 使用 npm ci。
 
 ## 目录约定
 
-- src/App.tsx：会话恢复、登录页和工作台占位。
-- src/lib/supabase.ts：浏览器 Supabase 客户端。
-- src/styles.css：视觉、响应式和基础动效。
+- src/App.tsx：Auth 会话恢复、登录页和知识库工作台入口。
+- src/lib/supabase.ts：浏览器 Supabase client。
+- src/modules/knowledge/types.ts：文件夹、文章和 Tiptap JSONB 类型及文本序列化。
+- src/modules/knowledge/services/knowledge.ts：知识库表 CRUD 和版本条件更新。
+- src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索和编辑 UI。
+- src/styles.css：登录页、知识库工作台、响应式样式和动效。
 - supabase/migrations：只追加 SQL 迁移。
 - .github/workflows/deploy.yml：GitHub Pages 发布。
 - PROJECT_OVERVIEW.md：设计和数据模型。
 - PROJECT_PROGRESS.md：实施状态和验收。
-
-后续知识库按 src/modules/knowledge/{components,hooks,pages,services,types} 拆分。
 
 ## 环境变量
 
@@ -46,17 +47,29 @@ workflow 在 build 前会校验两个变量存在，且客户端 key 必须为 s
 1. Settings → Pages → Source = GitHub Actions。
 2. Settings → Secrets and variables → Actions → Variables 添加上述变量。
 3. 推送 main 触发 deploy.yml。
-4. 访问 https://ljw-1997.github.io/zhi_xing/。
+4. 网站地址：https://ljw-1997.github.io/zhi_xing/
 
-Vite base 必须为 /zhi_xing/。Run #6（49944164160）已经完成 Build 和 Deploy；Run #7（49944168643）已通过 Supabase 变量检查、TypeScript、Vite 构建和 artifact 上传。
+Vite base 必须为 /zhi_xing/。Run #6（49944164160）与 Run #7（49944168643）均已完成 Build 和 Deploy。
 
 ## Supabase
 
-Authentication → Users 创建个人账号。创建拥有者后关闭公开注册。每张业务表启用 RLS，策略绑定 auth.uid()。附件桶保持 private，对象路径以用户 UUID 为第一层目录。不要开放 anon 全表访问来规避报错。
+Authentication → Users 创建个人账号。创建账号后关闭公开注册。浏览器只用 Publishable Key。
+
+### 知识库迁移
+
+- 已应用 migration version：20261217005118。
+- 文件：supabase/migrations/20261217005118_knowledge_base_foundation.sql。
+- 表：knowledge_folders、knowledge_documents。
+- 两张表都启用 RLS，CRUD policy 通过 auth.uid() = user_id 限制拥有者。
+- 显式 GRANT 仅给 authenticated，撤销 anon 权限；不要通过开放 anon 来绕过 Data API 权限问题。
+- 文章与文件夹通过 (user_id, folder_id) 复合外键关联，删除文件夹会把 folder_id 置空，不会删除文章。
+- knowledge_documents.content_json 是 JSONB，结构与 Tiptap/ProseMirror 文档兼容；版本触发器在内容或元数据改变时递增 version。
+
+当前前端提供文件夹和文章 CRUD、收藏、搜索、手动保存与版本冲突检测。编辑器当前为纯文本，按段落序列化到 JSONB；Tiptap 富文本工具栏、自动保存、Realtime、离线草稿均未完成。保存必须保留 id + user_id + version 条件，禁止改成无版本保护的静默覆盖。
 
 ## 数据库变更
 
-新增顺序 migration → 应用至目标项目 → 核对表/索引/GRANT/RLS/Storage policies → 检查 Supabase Issues → 更新总览和进度文档。
+新增顺序 migration → 应用至目标项目 → 核对表/索引/GRANT/RLS/Storage policies → 检查 Supabase Issues → 更新总览和进度文档。数据库迁移文件需与已应用的 migration version 对齐。
 
 ## 安全
 

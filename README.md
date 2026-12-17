@@ -2,13 +2,21 @@
 
 个人知识与信息管理网站。前端使用 GitHub Pages，身份认证、数据库和文件存储由 Supabase 提供；不使用 Cloudflare，不自建服务器。
 
-当前阶段为第一阶段基础工程与认证接入。知识库编辑、实时同步、完整备份恢复和空间监控将在后续阶段实现。
+## 当前能力
+
+- 个人账号登录，不开放公开注册。
+- 云端知识库：创建/删除文件夹，创建/编辑/删除笔记。
+- 笔记搜索、收藏、文件夹移动。
+- 手动保存到 Supabase，使用版本号检测并发更新。
+- PC / 手机响应式工作台。
+
+当前正文编辑为纯文本；数据库已采用 Tiptap/ProseMirror 兼容 JSONB 结构。完整 Tiptap 富文本工具栏、自动保存、Realtime、离线草稿、附件管理、备份恢复和容量监控仍在后续开发中。
 
 ## 技术栈
 
 - React + TypeScript + Vite：浏览器端应用。
 - Supabase Auth：个人登录。
-- Supabase PostgreSQL：个人资料和业务数据。
+- Supabase PostgreSQL：个人资料、文件夹和文章数据。
 - Supabase Storage：私有附件桶。
 - Supabase Realtime：后续推送多设备数据变更。
 - GitHub Actions + GitHub Pages：自动构建发布。
@@ -21,7 +29,7 @@
 2. 复制 .env.example 为 .env.local，填写 Supabase URL 和 Publishable Key。
 3. 执行 npm run dev。
 
-质量检查：npm run typecheck；生产构建：npm run build。首次 npm install 会生成 package-lock.json，请提交该文件；之后 CI 可改用 npm ci。
+质量检查：npm run typecheck；生产构建：npm run build。首次 npm install 生成的 package-lock.json 应提交；之后 CI 改用 npm ci。
 
 ## 首次配置
 
@@ -31,14 +39,12 @@
 4. GitHub Settings → Secrets and variables → Actions → Variables 添加 VITE_SUPABASE_URL 和 VITE_SUPABASE_PUBLISHABLE_KEY。
 5. 推送 main 分支，Actions 构建并发布 dist。
 
-预期站点：https://ljw-1997.github.io/zhi_xing/
-
-未设置 Actions Variables 时网站仍可构建，但会显示云端配置提示。
+网站：https://ljw-1997.github.io/zhi_xing/
 
 ## 工程交接文档
 
 - PROJECT_OVERVIEW.md：设计总览、架构边界、数据模型和关键决策。
-- PROJECT_PROGRESS.md：实施进度、待办和验收记录。
+- PROJECT_PROGRESS.md：实施进度、待办和验收。
 - HANDOFF.md：开发环境、发布与安全交接指南。
 - supabase/migrations：数据库迁移 SQL。
 

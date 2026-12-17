@@ -4,7 +4,7 @@
 - 基线日期：2026-12-17
 - GitHub：ljw-1997/zhi_xing（公开仓库，main）
 - Supabase：zhi_xing；Project Ref nmaljzkxfaqnmwkdhscg；区域 eu-west-1
-- 预期地址：https://ljw-1997.github.io/zhi_xing/
+- 网站地址：https://ljw-1997.github.io/zhi_xing/
 - 约束：不使用 Cloudflare；优先免费工具；PC 和手机浏览器共用同一云端数据。
 
 ## 1. 产品目标
@@ -20,7 +20,7 @@ GitHub Pages（React + TypeScript + Vite 静态站点）
 Supabase 项目 zhi_xing（eu-west-1）
 - Auth：身份认证与会话刷新
 - PostgreSQL：个人资料、知识文档、文件夹、标签和设置
-- Realtime：推送数据库变更
+- Realtime：后续推送数据库变更
 - Storage：私有附件桶，按用户目录授权
 
 GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据。浏览器直连 Supabase；数据库和 Storage 通过 RLS 与对象策略授权。
@@ -34,9 +34,9 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 | 认证 | Supabase Auth | 仅登录、不公开注册 |
 | 数据库 | PostgreSQL | 每条业务数据绑定 auth.uid() |
 | 附件 | Supabase Storage | 私有桶，路径以用户 UUID 开头 |
-| 同步 | Supabase Realtime | 事件通知后重新读取 RLS 可见数据 |
-| 富文本 | Tiptap OSS（后续） | 使用 JSONB 保存文档结构 |
-| 动效 | CSS，必要时 Motion | 轻量过渡并尊重 prefers-reduced-motion |
+| 同步 | Supabase Realtime | 当前为手动云端读写；Realtime 后续接入 |
+| 富文本 | Tiptap OSS | 数据库已采用 ProseMirror/Tiptap 兼容 JSONB；富文本编辑器后续接入 |
+| 动效 | CSS | 轻量过渡并尊重 prefers-reduced-motion |
 | 托管 | GitHub Pages + Actions | main 推送后自动构建发布 |
 | 本地缓存 | IndexedDB（后续） | 离线草稿，不作为唯一副本 |
 | 备份 | 浏览器端 ZIP（后续） | JSON、附件二进制、manifest、SHA-256 |
@@ -53,21 +53,28 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 4. 不给 anon 开放个人数据读写权限。
 5. 重置和覆盖恢复需二次确认，并建议先备份。
 6. 公开仓库只放源码和迁移，不放个人内容、备份或凭据。
+7. 新建 public 表要显式授予 authenticated 所需表权限；GRANT 不是行级授权，仍必须保留 RLS。当前知识库表没有向 anon 授权。
 
-## 5. 知识库模型方向
+## 5. 知识库数据模型
 
-知识模块阶段再落库，所有 schema 变更通过 migration：
-- profiles：个人资料（第一阶段已建立）。
-- knowledge_folders：支持 parent_id 的层级目录。
-- knowledge_documents：title、Tiptap JSONB content、摘要、收藏/归档状态、更新时间和版本。
-- knowledge_tags 与 knowledge_document_tags：标签及文章多对多关系。
-- app_settings：个人界面设置。
+已应用迁移：supabase/migrations/20261217005118_knowledge_base_foundation.sql（Supabase migration version 20261217005118）。
 
-文档至少考虑 id、owner_id、folder_id、title、content_json、created_at、updated_at、version、deleted_at。正文使用 Tiptap JSONB；HTML 不是唯一真源。
+- profiles：个人资料，第一阶段建立。
+- knowledge_folders：文件夹；包含 id、user_id、name、created_at、updated_at。同一用户下文件夹名称不区分大小写且唯一。
+- knowledge_documents：知识文档；包含 id、user_id、folder_id、title、content_json（JSONB）、summary、tags、is_favorite、is_archived、version、created_at、updated_at。
+- 文档 folder 关系使用 (user_id, folder_id) 复合外键，阻止将文章关联到其他用户的文件夹。删除文件夹时仅将文章 folder_id 置空，文章正文保留。
+- 两张知识库表均启用 RLS，分别提供 authenticated 用户自己的 select / insert / update / delete policy。UPDATE policy 同时具有 USING 和 WITH CHECK。
+- 两张表只向 authenticated 授予 CRUD；显式撤销 anon 权限。
+- knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
+- 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-## 6. 跨设备同步
+当前编辑界面为纯文本编辑器，内容序列化为 Tiptap/ProseMirror 兼容的段落 JSONB。它不是完整 Tiptap 富文本编辑器；后续接入 Tiptap 时应继续使用 content_json，不要把 HTML 设为唯一数据源。
 
-采用“云端权威数据源 + Realtime 通知 + 客户端重新拉取”。自动保存带版本号或 updated_at 比较，检测并发修改，避免静默覆盖。离线草稿放 IndexedDB，网络恢复后冲突检查再提交。首版不做多人协同光标或 CRDT。
+## 6. 跨设备同步与冲突处理
+
+当前知识库已能从 Supabase 读取，并通过显式保存写回云端。保存时使用 id + user_id + version 条件更新；如果版本不匹配，视为并发修改，重新载入云端版本并提示用户核对，而不是静默覆盖。数据库触发器负责递增版本号和更新时间。
+
+下一步接入自动保存（防抖）、Supabase Realtime 数据变更通知和 IndexedDB 离线草稿。Realtime 应作为刷新通知，仍通过 RLS 可见范围重新读取；首版不做多人协同光标或 CRDT。
 
 ## 7. 备份与恢复
 

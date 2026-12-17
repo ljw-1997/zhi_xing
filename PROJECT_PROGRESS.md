@@ -15,38 +15,45 @@
 
 - [x] 核对仓库归属、公开状态、main 分支和空仓库状态。
 - [x] 核对 Supabase 状态 ACTIVE_HEALTHY，PostgreSQL 17，区域 eu-west-1。
-- [x] 确认原先没有 public 业务表和项目迁移记录。
 - [x] 建立 React + TypeScript + Vite 工程。
 - [x] 配置 Pages 路径 /zhi_xing/。
 - [x] 建立 Actions 构建/发布工作流。
-- [x] 建立登录页、工作台占位和环境配置提示。
-- [x] 应用基础迁移：profiles 表启用 RLS；创建 private knowledge-attachments 桶；对象策略按用户 UUID 目录隔离。
-- [x] 核验 migration 记录、profiles 的 RLS；Supabase Issues 检查无 findings。
+- [x] 建立登录页和 Supabase Auth 会话恢复。
+- [x] 建立 profiles 表 RLS、private knowledge-attachments 桶和按用户 UUID 目录隔离的对象策略。
+- [x] 核验初始迁移、profiles RLS；Supabase Issues 检查无 findings。
 - [x] GitHub Pages 发布源配置为 GitHub Actions。
-- [x] 配置 VITE_SUPABASE_URL 与 VITE_SUPABASE_PUBLISHABLE_KEY；Run #6 构建日志确认变量注入成功。
+- [x] 配置 VITE_SUPABASE_URL 与 VITE_SUPABASE_PUBLISHABLE_KEY；Run #6 日志确认变量注入成功。
 - [x] 创建个人 Supabase Auth 用户并关闭公开注册（由项目所有者完成）。
-- [x] 修复 TypeScript TS6133：移除 App.tsx 未使用的 Layers3 import。
+- [x] 修复 TypeScript TS6133：移除未使用的 Layers3 import。
 - [x] GitHub Actions Run #6（49944164160）：TypeScript、Vite build、Pages artifact upload、Deploy 均成功。
-- [x] GitHub Actions Run #7（49944168643）：Supabase 配置校验、TypeScript、Vite build、Pages artifact upload 和 Pages Deploy 全部成功。
+- [x] GitHub Actions Run #7（49944168643）：Supabase 配置校验、TypeScript、Vite build、artifact 上传和 Pages Deploy 全部成功。
 - [ ] 在真实浏览器中完成个人账号登录验收。
 - [ ] 生成并提交 package-lock.json，之后将 CI 安装命令从 npm install 改为 npm ci。
 
 ### CI 故障记录
 
-- 原失败原因：src/App.tsx 导入但未使用 Layers3，严格 TypeScript 检查报 TS6133。
-- 修复：删除未使用 import。
-- 次要诊断：早期 Run #5 日志中的 Supabase 环境变量为空；项目所有者随后已配置。Run #6 日志确认 URL 和 Publishable Key 已注入。最新 deploy.yml 兼容 repository Variables 或 Secrets，并在构建前验证变量存在及 key 类型。
-- 当前 CI 依赖 npm install，直到锁文件提交后才切换 npm ci。
+- 原失败原因：src/App.tsx 导入但未使用 Layers3，严格 TypeScript 检查报 TS6133；已修复。
+- 早期 Run #5 日志中的 Supabase 环境变量为空；项目所有者随后已配置。Run #6 日志确认 URL 和 Publishable Key 已注入。
+- 最新 deploy.yml 支持 Repository Variables 或同名 Secrets fallback，并在构建前校验 URL 和 Publishable Key 类型。
+- 当前代码变更对应的 GitHub Actions 构建正在排队/验收；通过后记录最终 run。
 
-说明：本地执行环境无法访问 npm registry，因此没有声称在此环境完成 npm 本地构建。GitHub Actions 已成功完成生产构建及一次 Pages 正式部署。
+说明：本地执行环境无法访问 npm registry，因此没有声称在此环境完成 npm 本地构建。部署和构建结论以 GitHub Actions 为准。
 
 ## 第二阶段：知识库
 
-- [ ] 知识库表、索引和 RLS。
-- [ ] Tiptap 富文本编辑器。
-- [ ] 文章、文件夹、标签、收藏和搜索。
-- [ ] 自动保存、状态提示和版本冲突保护。
-- [ ] Realtime 更新与 IndexedDB 草稿恢复。
+- [x] 建立 knowledge_folders 与 knowledge_documents；添加复合外键、索引、更新时间和版本触发器。
+- [x] 两张业务表启用 RLS；authenticated 用户自己的 CRUD policies 完整，anon 权限撤销。
+- [x] 新增 public 表显式 GRANT，适配 Supabase Data API 不再自动暴露新表的规则。
+- [x] 实现文件夹创建、删除；删除文件夹后文章自动保留并移至未分类。
+- [x] 实现文章创建、编辑、删除、收藏、文件夹移动和标题/正文搜索。
+- [x] 实现手动保存至 Supabase、加载/空/错误状态及 Ctrl/⌘ + S 保存。
+- [x] 保存使用 id + user_id + version 乐观锁，检测并发更新，避免静默覆盖。
+- [ ] 接入完整 Tiptap 富文本工具栏（当前为纯文本编辑，保存为 Tiptap/ProseMirror 兼容 JSONB）。
+- [ ] 自动保存（防抖）和离开页面未保存提醒。
+- [ ] 标签编辑与归档管理界面。
+- [ ] Supabase Realtime 多设备变更通知。
+- [ ] IndexedDB 离线草稿和恢复。
+- [ ] 真实浏览器中端到端验收：登录、创建文件夹、创建/编辑/收藏/搜索笔记、多端冲突测试。
 
 ## 第三阶段：数据安全和空间管理
 
