@@ -6,19 +6,19 @@ import {
 } from 'lucide-react'
 import type { TiptapDocument } from '../types'
 
+const KNOWLEDGE_EDITOR_EXTENSIONS = [StarterKit]
+
 interface KnowledgeEditorProps {
-  documentId: string
   content: TiptapDocument
   onChange: (value: TiptapDocument) => void
 }
 
 export function KnowledgeEditor({
-  documentId,
   content,
   onChange,
 }: KnowledgeEditorProps) {
   const editor = useEditor({
-    extensions: [StarterKit],
+    extensions: KNOWLEDGE_EDITOR_EXTENSIONS,
     content,
     immediatelyRender: true,
     editorProps: {
@@ -31,7 +31,7 @@ export function KnowledgeEditor({
     onUpdate: ({ editor: currentEditor }) => {
       onChange(currentEditor.getJSON() as TiptapDocument)
     },
-  }, [documentId])
+  })
 
   if (!editor) return <div className="tiptap-loading">正在准备编辑器…</div>
 
