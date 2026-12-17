@@ -45,6 +45,8 @@
 
 说明：本地执行环境无法访问 npm registry，因此没有声称在此环境完成 npm 本地构建。部署和构建结论以 GitHub Actions 为准。
 
+- GitHub Actions Run #38（ID 49954640586；commit c901e62）：附件面板、私有 Storage 服务与合并恢复 ID 映射通过严格 TypeScript、Vite build、Pages artifact 和 GitHub Pages Deploy；全部成功。Run #49954519462 曾发现附件目标路径在恢复 RPC 返回 ID 映射前计算的顺序问题，已修复为 RPC 成功后再计算并移动附件。
+
 ## 第二阶段：知识库
 
 - [x] 建立 knowledge_folders 与 knowledge_documents；添加复合外键、索引、更新时间和版本触发器。
