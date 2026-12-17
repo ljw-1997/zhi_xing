@@ -1031,31 +1031,39 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
           <section className="editor-panel">
             {activeDocument ? <>
-              <div className="editor-toolbar">
-                <div className="editor-toolbar-leading">
-                  {notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}
-                  <div className="editor-breadcrumb"><FileText size={15}/><span>{folders.find((folder) => folder.id === activeDocument.folder_id)?.name ?? '未分类'}</span></div>
-                </div>
-                <div className="editor-actions">
-                  <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active' : 'editor-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={17} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
-                  <button className="editor-icon-button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}>{activeDocument.is_archived ? <ArchiveRestore size={16}/> : <Archive size={16}/>}</button>
-                  <button className="editor-icon-button danger-icon" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={16}/></button>
-                </div>
-              </div>
               <div className="note-editor" ref={noteEditorRef}>
-                  <input className="note-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
-                <div className="note-properties" aria-label="笔记属性">
-                  <div className="note-properties-meta">
-                    <label className="note-property-folder"><Folder size={14}/><select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹"><option value="">未分类</option>{folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></label>
-                    <span className="note-property-updated"><Clock3 size={14}/><span>更新于 <time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span></span>
-                    <span className="note-property-version">版本 {activeDocument.version}</span>
+                <div className="note-statusbar" role="group" aria-label="笔记状态栏">
+                  {notesCollapsed && <button type="button" className="statusbar-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                  <input className="note-title-input statusbar-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
+                  <span className="statusbar-divider" aria-hidden="true"/>
+                  <label className="statusbar-folder" title="笔记分类">
+                    <Folder size={13}/>
+                    <select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
+                      <option value="">未分类</option>
+                      {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
+                    </select>
+                  </label>
+                  <span className="statusbar-divider" aria-hidden="true"/>
+                  <div className="statusbar-tags" aria-label="笔记标签">
+                    <Tag size={13}/>
+                    {tags.map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                    <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                   </div>
-                  <div className="tag-editor">
-                    <label><Tag size={14}/>标签</label>
-                    <div className="tag-editor-body">
-                      {tags.map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={11}/></button></span>)}
-                      <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="添加标签…" aria-label="添加标签" maxLength={120}/>
-                    </div>
+                  <span className="statusbar-divider" aria-hidden="true"/>
+                  <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at}>{formatDateTime(activeDocument.updated_at)}</time></span>
+                  <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
+                  <span className="statusbar-divider" aria-hidden="true"/>
+                  <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'} title={saving ? '正在保存到云端' : mediaUploading ? '正在上传媒体' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
+                    {saving ? '保存中' : mediaUploading ? '上传中' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
+                  </span>
+                  <div className="statusbar-actions" aria-label="笔记操作">
+                    {localDraftAvailable && !showLocalDraftToast && <button className="statusbar-text-action" type="button" onClick={restoreLocalDraft} title="恢复本机草稿">恢复草稿</button>}
+                    <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={14} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
+                    <button className="editor-icon-button statusbar-icon-button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}>{activeDocument.is_archived ? <ArchiveRestore size={14}/> : <Archive size={14}/>}</button>
+                    <button className="editor-icon-button danger-icon statusbar-icon-button" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={14}/></button>
+                    {conflict
+                      ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={14}/></button>
+                      : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={14}/></button>}
                   </div>
                 </div>
                 <KnowledgeEditor
@@ -1068,14 +1076,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   }}
                   onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
-              <div className="editor-footer editor-footer-bottom">
-                  <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : mediaUploading ? '正在上传媒体…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
-                  {localDraftAvailable && !showLocalDraftToast && <button className="restore-draft-inline" type="button" onClick={restoreLocalDraft}>恢复本机草稿</button>}
-                  {conflict
-                    ? <button className="save-note-button conflict-load-button" type="button" onClick={() => void loadCloudVersion()}><Cloud size={15}/>载入云端版本</button>
-                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading}>{mediaUploading ? '上传中…' : saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
-                </div>
-
               </div>
             </> : <div className="editor-empty">{notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
