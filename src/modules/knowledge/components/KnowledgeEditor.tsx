@@ -146,6 +146,9 @@ interface KnowledgeEditorProps {
   onEditorReady: (documentId: string, editor: Editor | null) => void
 }
 
+type SavedEditorSelection = { from: number; to: number }
+type EditorChain = ReturnType<Editor['chain']>
+
 type ToolButtonProps = {
   title: string
   active?: boolean
@@ -167,7 +170,14 @@ function ToolButton({ title, active = false, disabled = false, onClick, children
   >{children}</button>
 }
 
-function ColorMenu({ editor, kind, active }: { editor: Editor; kind: 'textColor' | 'highlight'; active: boolean }) {
+function ColorMenu({
+  editor, kind, active, runCommand,
+}: {
+  editor: Editor
+  kind: 'textColor' | 'highlight'
+  active: boolean
+  runCommand: (command: (chain: EditorChain) => void) => void
+}) {
   const [open, setOpen] = useState(false)
   const colors = kind === 'textColor' ? TEXT_COLORS : HIGHLIGHT_COLORS
   const label = kind === 'textColor' ? '字体颜色' : '高亮颜色'
@@ -182,13 +192,13 @@ function ColorMenu({ editor, kind, active }: { editor: Editor; kind: 'textColor'
         style={{ backgroundColor: color }} title={color} aria-label={label + ' ' + color}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
-          editor.chain().focus().setMark(kind, { color }).run()
+          runCommand((chain) => { chain.setMark(kind, { color }) })
           setOpen(false)
         }}/>)}
       <button type="button" className="tool-color-clear" title="清除颜色"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
-          editor.chain().focus().unsetMark(kind).run()
+          runCommand((chain) => { chain.unsetMark(kind) })
           setOpen(false)
         }}>清除</button>
     </div>}
@@ -256,11 +266,38 @@ export function KnowledgeToolbar({
 }: {
   editor: Editor
   mediaUploading?: boolean
-  onInsertImages: (files: File[]) => void
-  onInsertAttachments: (files: File[]) => void
+  onInsertImages: (files: File[], selection: SavedEditorSelection | null) => void
+  onInsertAttachments: (files: File[], selection: SavedEditorSelection | null) => void
 }) {
   const imageInputRef = useRef<HTMLInputElement>(null)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
+  const savedSelectionRef = useRef<SavedEditorSelection | null>(null)
+
+  // The toolbar sits outside EditorContent. Capture ProseMirror's selection
+  // before the browser moves focus, then restore it in the same command chain.
+  function rememberSelection() {
+    const { from, to } = editor.state.selection
+    savedSelectionRef.current = { from, to }
+  }
+
+  function runToolbarCommand(command: (chain: EditorChain) => void) {
+    const savedSelection = savedSelectionRef.current
+    const chain = editor.chain().focus()
+    savedSelectionRef.current = null
+
+    if (
+      savedSelection &&
+      savedSelection.from >= 0 &&
+      savedSelection.from <= savedSelection.to &&
+      savedSelection.to <= editor.state.doc.content.size
+    ) {
+      chain.setTextSelection(savedSelection)
+    }
+
+    command(chain)
+    chain.run()
+  }
+
   const state = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => {
@@ -288,45 +325,58 @@ export function KnowledgeToolbar({
     },
   })
 
-  function handleFiles(event: ChangeEvent<HTMLInputElement>, handler: (files: File[]) => void) {
+  function handleFiles(
+    event: ChangeEvent<HTMLInputElement>,
+    handler: (files: File[], selection: SavedEditorSelection | null) => void,
+  ) {
     const files = Array.from(event.currentTarget.files ?? [])
     event.currentTarget.value = ''
-    if (files.length) handler(files)
+    const selection = savedSelectionRef.current ?? {
+      from: editor.state.selection.from,
+      to: editor.state.selection.to,
+    }
+    savedSelectionRef.current = null
+    if (files.length) handler(files, selection)
   }
 
   function setTextAlignment(alignment: 'left' | 'center' | 'right') {
     const blockType = editor.isActive('heading') ? 'heading' : 'paragraph'
-    editor.chain().focus().updateAttributes(blockType, { textAlign: alignment }).run()
+    runToolbarCommand((chain) => { chain.updateAttributes(blockType, { textAlign: alignment }) })
   }
 
   function toggleLink() {
     if (editor.isActive('safeLink')) {
-      editor.chain().focus().unsetMark('safeLink').run()
+      runToolbarCommand((chain) => { chain.unsetMark('safeLink') })
       return
     }
     const value = window.prompt('输入链接地址（支持 http、https 或 mailto）')
-    if (!value) return
+    if (!value) {
+      savedSelectionRef.current = null
+      return
+    }
     if (!isSafeLinkHref(value)) {
+      savedSelectionRef.current = null
       window.alert('链接仅支持 http、https 或 mailto 地址。')
       return
     }
-    editor.chain().focus().setMark('safeLink', { href: value.trim() }).run()
+    runToolbarCommand((chain) => { chain.setMark('safeLink', { href: value.trim() }) })
   }
 
-  return <div className="tiptap-toolbar" role="toolbar" aria-label="文本格式" data-editor-toolbar="singleton">
-    <ToolButton title="粗体" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></ToolButton>
-    <ToolButton title="斜体" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16}/></ToolButton>
-    <ToolButton title="下划线" active={state.underline} onClick={() => editor.chain().focus().toggleMark('underline').run()}><UnderlineIcon size={16}/></ToolButton>
-    <ToolButton title="删除线" active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16}/></ToolButton>
+  return <div className="tiptap-toolbar" role="toolbar" aria-label="文本格式" data-editor-toolbar="singleton"
+    onPointerDownCapture={rememberSelection}>
+    <ToolButton title="粗体" active={state.bold} onClick={() => runToolbarCommand((chain) => { chain.toggleBold() })}><Bold size={16}/></ToolButton>
+    <ToolButton title="斜体" active={state.italic} onClick={() => runToolbarCommand((chain) => { chain.toggleItalic() })}><Italic size={16}/></ToolButton>
+    <ToolButton title="下划线" active={state.underline} onClick={() => runToolbarCommand((chain) => { chain.toggleMark('underline') })}><UnderlineIcon size={16}/></ToolButton>
+    <ToolButton title="删除线" active={state.strike} onClick={() => runToolbarCommand((chain) => { chain.toggleStrike() })}><Strikethrough size={16}/></ToolButton>
     <ToolButton title={state.link ? '取消链接' : '插入链接'} active={state.link} onClick={toggleLink}><Link2 size={16}/></ToolButton>
-    <ColorMenu editor={editor} kind="textColor" active={state.textColor}/>
-    <ColorMenu editor={editor} kind="highlight" active={state.highlight}/>
+    <ColorMenu editor={editor} kind="textColor" active={state.textColor} runCommand={runToolbarCommand}/>
+    <ColorMenu editor={editor} kind="highlight" active={state.highlight} runCommand={runToolbarCommand}/>
 
     <span className="tool-divider" aria-hidden="true"/>
-    <ToolButton title="正文段落" active={state.paragraph} onClick={() => editor.chain().focus().setParagraph().run()}><Pilcrow size={16}/></ToolButton>
-    <ToolButton title="一级标题" active={state.heading1} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}><Heading1 size={17}/></ToolButton>
-    <ToolButton title="二级标题" active={state.heading2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17}/></ToolButton>
-    <ToolButton title="三级标题" active={state.heading3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}><Heading3 size={17}/></ToolButton>
+    <ToolButton title="正文段落" active={state.paragraph} onClick={() => runToolbarCommand((chain) => { chain.setParagraph() })}><Pilcrow size={16}/></ToolButton>
+    <ToolButton title="一级标题" active={state.heading1} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 1 }) })}><Heading1 size={17}/></ToolButton>
+    <ToolButton title="二级标题" active={state.heading2} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 2 }) })}><Heading2 size={17}/></ToolButton>
+    <ToolButton title="三级标题" active={state.heading3} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 3 }) })}><Heading3 size={17}/></ToolButton>
 
     <span className="tool-divider" aria-hidden="true"/>
     <ToolButton title="左对齐" active={state.textAlign === 'left'} onClick={() => setTextAlignment('left')}><AlignLeft size={16}/></ToolButton>
@@ -334,12 +384,12 @@ export function KnowledgeToolbar({
     <ToolButton title="右对齐" active={state.textAlign === 'right'} onClick={() => setTextAlignment('right')}><AlignRight size={16}/></ToolButton>
 
     <span className="tool-divider" aria-hidden="true"/>
-    <ToolButton title="项目符号列表" active={state.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={17}/></ToolButton>
-    <ToolButton title="编号列表" active={state.orderedList} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></ToolButton>
-    <ToolButton title="引用" active={state.blockquote} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote size={16}/></ToolButton>
-    <ToolButton title="代码块" active={state.codeBlock} onClick={() => editor.chain().focus().toggleCodeBlock().run()}><Code2 size={16}/></ToolButton>
-    <ToolButton title="插入分隔线" onClick={() => editor.chain().focus().setHorizontalRule().run()}><Minus size={16}/></ToolButton>
-    <ToolButton title="清除格式" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={16}/></ToolButton>
+    <ToolButton title="项目符号列表" active={state.bulletList} onClick={() => runToolbarCommand((chain) => { chain.toggleBulletList() })}><List size={17}/></ToolButton>
+    <ToolButton title="编号列表" active={state.orderedList} onClick={() => runToolbarCommand((chain) => { chain.toggleOrderedList() })}><ListOrdered size={17}/></ToolButton>
+    <ToolButton title="引用" active={state.blockquote} onClick={() => runToolbarCommand((chain) => { chain.toggleBlockquote() })}><Quote size={16}/></ToolButton>
+    <ToolButton title="代码块" active={state.codeBlock} onClick={() => runToolbarCommand((chain) => { chain.toggleCodeBlock() })}><Code2 size={16}/></ToolButton>
+    <ToolButton title="插入分隔线" onClick={() => runToolbarCommand((chain) => { chain.setHorizontalRule() })}><Minus size={16}/></ToolButton>
+    <ToolButton title="清除格式" onClick={() => runToolbarCommand((chain) => { chain.unsetAllMarks().clearNodes() })}><RemoveFormatting size={16}/></ToolButton>
 
     <span className="tool-divider" aria-hidden="true"/>
     <ToolButton title="插入图片" disabled={mediaUploading} onClick={() => imageInputRef.current?.click()}><ImagePlus size={16}/></ToolButton>
@@ -351,7 +401,7 @@ export function KnowledgeToolbar({
       accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx" disabled={mediaUploading}
       onChange={(event) => handleFiles(event, onInsertAttachments)} aria-label="选择要插入的附件"/>
     <span className="tool-spacer"/>
-    <ToolButton title="撤销" disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16}/></ToolButton>
-    <ToolButton title="重做" disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16}/></ToolButton>
+    <ToolButton title="撤销" disabled={!state.canUndo} onClick={() => runToolbarCommand((chain) => { chain.undo() })}><Undo2 size={16}/></ToolButton>
+    <ToolButton title="重做" disabled={!state.canRedo} onClick={() => runToolbarCommand((chain) => { chain.redo() })}><Redo2 size={16}/></ToolButton>
   </div>
 }
