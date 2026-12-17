@@ -430,3 +430,8 @@ The note list now renders only the note title, folder name, and updated date. Th
 ## Current handoff — Stage 38
 
 The editor status bar now follows the balanced single-row layout: note title and folder at the left; tags and updated timestamp in the middle; sync state, draft recovery, and editor actions grouped at the right. The tag list sizes to its contents rather than stretching across empty space. The right action group uses a light divider instead of a sticky gradient/shadow. Narrow editor columns reduce control sizes via container queries; the status bar itself can scroll horizontally at very small widths instead of clipping controls. Frontend-only change; no Supabase or database changes.
+
+
+## Current handoff — Stage 39
+
+The balanced one-row status bar now uses consistent subtle 1px vertical separators between title/folder, folder/tags, tags/updated time, updated time/sync state, and sync state/actions. The separators are approximately 16px tall and shrink to 13–14px in narrow editor columns. Individual action icons remain an uninterrupted group. The former action-group border was removed to avoid a duplicate line. Frontend-only change.

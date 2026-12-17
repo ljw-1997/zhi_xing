@@ -2089,3 +2089,49 @@
     font-size: 7px;
   }
 }
+
+
+/* Stage 39: use one consistent quiet vertical divider between status-bar groups. */
+.note-statusbar .statusbar-divider.statusbar-group-divider {
+  display: block;
+  width: 1px;
+  height: 16px;
+  flex: 0 0 1px !important;
+  margin-inline: 1px;
+  border: 0;
+  border-radius: 1px;
+  background: #e3eae2;
+  opacity: .9;
+}
+.note-statusbar .statusbar-actions {
+  border-left: 0;
+  padding-left: 0;
+  gap: 4px;
+}
+.note-statusbar .statusbar-actions > .statusbar-group-divider {
+  margin-inline: 2px 3px;
+}
+.note-statusbar .statusbar-context > .statusbar-group-divider {
+  margin-inline: 1px 2px;
+}
+@container note-editor (max-width: 900px) {
+  .note-statusbar .statusbar-divider.statusbar-group-divider {
+    height: 14px;
+    margin-inline: 0;
+  }
+  .note-statusbar .statusbar-actions {
+    padding-left: 0;
+    gap: 2px;
+  }
+  .note-statusbar .statusbar-actions > .statusbar-group-divider {
+    margin-inline: 1px 2px;
+  }
+}
+@container note-editor (max-width: 620px) {
+  .note-statusbar .statusbar-divider.statusbar-group-divider {
+    height: 13px;
+  }
+  .note-statusbar .statusbar-actions > .statusbar-group-divider {
+    margin-inline: 0 1px;
+  }
+}
