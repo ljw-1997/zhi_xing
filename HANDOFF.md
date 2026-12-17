@@ -172,7 +172,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## Stage 13：正文格式、图片和附件（当前实现）
 
-- 斜体：KnowledgeEditor.tsx 使用 StarterKit 内置 italic 扩展（不要配置为 false，也不要另建同名 ItalicMark）；工具栏使用 `toggleItalic()`，按钮状态使用 `isActive('italic')`。CSS 保持 `.tiptap-content em{font-style:italic}`。
+- 斜体：KnowledgeEditor.tsx 使用 StarterKit 内置 italic 扩展（不要配置为 false，也不要另建同名 ItalicMark）；工具栏使用 `toggleItalic()`，按钮状态使用 `isActive('italic')`。中文 CJK 字体通常缺少 italic/oblique 字形，编辑器 CSS 对 `em` 使用 `font-style: oblique` 与 `font-synthesis: style`，确保中文也能看到合成倾斜效果。
 - 颜色：textColor Mark 保存 data-text-color / color 属性；highlight Mark 保存高亮 color 属性。颜色面板通过 ColorMenu 修改 mark；颜色值必须通过 normalizeHexColor() 校验，新增颜色需保持 HEX 白名单。
 - 正文媒体节点只有两个：embeddedImage、embeddedAttachment，定义在 EmbeddedMedia.tsx。图片节点由 Tiptap Core 原生 ResizableNodeView 实现拖拽缩放；附件节点使用 ReactNodeViewRenderer。禁止手动 createEditor/另建 toolbar。
 - 媒体 Storage 路径：<user_uuid>/<document_uuid>/embedded-media/<unique_filename>。content_json 只保存路径、名称、MIME、文件大小、alt 与 width/height 像素尺寸；不可保存 signed URL 或 data URL。读取时 createEmbeddedMediaSignedUrl() 按当前 user/document 校验路径并签发 1 小时 URL，NodeView 定期刷新。
@@ -200,6 +200,10 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 ## Stage 14：斜体与保存成功提示
 
 - 斜体必须保留 StarterKit 内置 italic 扩展；工具栏调用 `editor.chain().focus().toggleItalic().run()`，按钮状态通过 `isActive('italic')` 读取。不要重复注册自定义 `ItalicMark`，也不要把 StarterKit 的 italic 关闭。
-- `persistDraft(confirmRecovery, showSaveNotice)` 的第二个参数只在明确的手动保存入口传 `true)：编辑器底部「立即保存」与 Ctrl/⌘ + S。约 900ms 自动保存、切换笔记前保存、新建/文件夹/归档等流程调用默认保持静默。
+- `persistDraft(confirmRecovery, showSaveNotice)` 的第二个参数只在明确的手动保存入口传 `true`：编辑器顶部「立即保存」与 Ctrl/⌘ + S。约 900ms 自动保存、切换笔记前保存、新建/文件夹/归档等流程调用默认保持静默。
 - 仅手动保存成功时显示「已保存到云端」或离线时的本机保存提示。自动保存成功不弹 Toast；自动保存失败、冲突和本机草稿失败仍通过错误 Toast 提示。手动保存若加入已有自动保存 Promise，应在 Promise 成功后补发一次手动成功提示。
 - 必须在真实浏览器确认：斜体点击/选区状态/重载持久化；自动保存无成功 Toast；手动按钮与 Ctrl/⌘ + S 各显示一次成功 Toast。CI 不代替浏览器验收。
+
+- 工具栏在根容器的 `onPointerDownCapture` 记录 ProseMirror `{from,to}`，所有格式化/结构命令通过 `runToolbarCommand()` 先 focus 再 setTextSelection，最后在同一 chain 内运行命令。新增工具或改动菜单时必须沿用该 helper；不要直接写 `editor.chain().focus().<command>()`，否则容易丢失外部工具栏点击前的文本选区。
+- 字体颜色/高亮弹出面板使用同一 `runToolbarCommand`；链接输入框弹窗在显示期间保留保存的选区；插入文件时将工具栏捕获的选区随文件选择回调传入，在异步上传后恢复位置再 insertContent。
+- 保存状态与手动保存按钮在笔记顶部、标题输入框之前；保持移动端同一行可换行，冲突时仍使用「载入云端版本」替代保存按钮。
