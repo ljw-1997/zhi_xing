@@ -77,6 +77,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [tagInput, setTagInput] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [mediaUploading, setMediaUploading] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -452,6 +453,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) return
+    if (mediaUploading) { setError('媒体上传完成后再切换笔记。'); return }
     const saved = await persistDraft()
     if (saved) setSelectedDocumentId(documentId)
   }
@@ -469,6 +471,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
     const targetDocumentId = activeDocument.id
     const targetEditor = activeEditor
+    setMediaUploading(true)
+    try {
     const nodes: Array<Record<string, unknown>> = []
     const uploadedPaths: string[] = []
     const failures: string[] = []
@@ -528,6 +532,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
     if (failures.length > 0) {
       setError((kind === 'image' ? '部分图片上传失败：' : '部分附件上传失败：') + failures.join('；'))
+    }
+    } finally {
+      setMediaUploading(false)
     }
   }
 
@@ -607,6 +614,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   async function deleteDocument() {
     if (!activeDocument) return
+    if (mediaUploading) { setError('媒体上传完成后再删除笔记。'); return }
     if (!window.confirm('永久删除笔记「' + activeDocument.title + '」、其附件及未保存修改？此操作无法撤销。')) return
     setError('')
     try {
@@ -724,6 +732,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }
 
   async function loadCloudVersion() {
+    if (mediaUploading) { setError('媒体上传完成后再载入云端版本。'); return }
     if (!window.confirm('载入云端版本会放弃当前本地草稿，是否继续？')) return
     if (activeDocument) await deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
     await refresh(true)
@@ -736,6 +745,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }
 
   async function signOut() {
+    if (mediaUploading) { setError('媒体上传完成后再退出登录。'); return }
     if (draftRef.current.hasChanges) {
       const saved = await persistDraft()
       if (!saved) return
@@ -856,7 +866,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <small>最多 12 个标签 · Enter 或逗号添加</small>
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
-                {activeEditor && <KnowledgeToolbar editor={activeEditor}
+                {activeEditor && <KnowledgeToolbar editor={activeEditor} mediaUploading={mediaUploading}
                   onInsertImages={(files) => { void insertMediaFiles(files, 'image') }}
                   onInsertAttachments={(files) => { void insertMediaFiles(files, 'attachment') }}/>}
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
