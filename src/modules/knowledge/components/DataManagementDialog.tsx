@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AlertTriangle, Archive, CheckCircle2, Database, Download, FileArchive, HardDrive, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
+import { Archive, Database, Download, FileArchive, HardDrive, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
 import {
   createBackupZip, inspectBackup, loadKnowledgeUsage, resetPersonalData, restoreBackup,
   type KnowledgeUsage, type PreparedBackup,
@@ -10,6 +10,7 @@ type Props = {
   client: SupabaseClient
   userId: string
   onClose: () => void
+  onNotify: (message: string, type: 'success' | 'error') => void
   onRestored: () => Promise<void>
 }
 
@@ -30,25 +31,23 @@ function quotaState(bytes: number, quota: number): 'normal' | 'warning' | 'high'
   return 'normal'
 }
 
-export function DataManagementDialog({ client, userId, onClose, onRestored }: Props) {
+export function DataManagementDialog({ client, userId, onClose, onNotify, onRestored }: Props) {
   const [busy, setBusy] = useState(false)
   const [usageLoading, setUsageLoading] = useState(true)
   const [usage, setUsage] = useState<KnowledgeUsage | null>(null)
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [fileName, setFileName] = useState('')
 
   async function refreshUsage() {
     setUsageLoading(true)
     try { setUsage(await loadKnowledgeUsage(client, userId)) }
-    catch (loadError) { setError('用量读取失败：' + (loadError instanceof Error ? loadError.message : '请检查网络后重试。')) }
+    catch (loadError) { onNotify('用量读取失败：' + (loadError instanceof Error ? loadError.message : '请检查网络后重试。'), 'error') }
     finally { setUsageLoading(false) }
   }
   useEffect(() => { void refreshUsage() }, [])
 
   async function createBackup() {
-    setBusy(true); setError(''); setNotice('')
+    setBusy(true);
     try {
       const blob = await createBackupZip(client, userId)
       const url = URL.createObjectURL(blob)
@@ -57,23 +56,23 @@ export function DataManagementDialog({ client, userId, onClose, onRestored }: Pr
       anchor.download = 'zhi-xing-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip'
       document.body.appendChild(anchor); anchor.click(); anchor.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      setNotice('完整 ZIP 备份已生成并开始下载。请将文件保存在安全位置。')
+      onNotify('完整 ZIP 备份已生成并开始下载。请将文件保存在安全位置。', 'success')
     } catch (backupError) {
-      setError('备份失败：' + (backupError instanceof Error ? backupError.message : '请检查网络和存储权限。'))
+      onNotify('备份失败：' + (backupError instanceof Error ? backupError.message : '请检查网络和存储权限。'), 'error')
     } finally { setBusy(false) }
   }
 
   async function chooseBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    setPrepared(null); setFileName(''); setError(''); setNotice('')
+    setPrepared(null); setFileName('');
     if (!file) return
     setBusy(true)
     try {
       const next = await inspectBackup(file, userId)
       setPrepared(next); setFileName(file.name)
-      setNotice('备份清单、记录结构和 SHA-256 校验均已通过。')
+      onNotify('备份清单、记录结构和 SHA-256 校验均已通过。', 'success')
     } catch (inspectError) {
-      setError('无法导入此备份：' + (inspectError instanceof Error ? inspectError.message : '文件校验失败。'))
+      onNotify('无法导入此备份：' + (inspectError instanceof Error ? inspectError.message : '文件校验失败。'), 'error')
     } finally { setBusy(false); event.target.value = '' }
   }
 
@@ -81,17 +80,17 @@ export function DataManagementDialog({ client, userId, onClose, onRestored }: Pr
     if (!prepared || busy) return
     if (mode === 'replace' && !window.confirm('覆盖恢复会删除当前知识库的全部笔记和文件夹，再写入备份中的内容。附件也会按备份替换。建议先下载一份当前备份。确定继续？')) return
     if (mode === 'replace' && !window.confirm('最后确认：此操作不可撤销。确定覆盖当前个人知识库？')) return
-    setBusy(true); setError(''); setNotice('')
+    setBusy(true);
     try {
       const result = await restoreBackup(client, userId, prepared, mode)
       await onRestored()
       setPrepared(null); setFileName('')
-      setNotice((mode === 'merge' ? '合并导入' : '覆盖恢复') + '完成：' +
+      onNotify((mode === 'merge' ? '合并导入' : '覆盖恢复') + '完成：' +
         result.folders + ' 个文件夹、' + result.documents + ' 篇笔记、' + result.attachments + ' 个附件。' +
-        (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : ''))
+        (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : ''), 'success')
       await refreshUsage()
     } catch (restoreError) {
-      setError('恢复失败：' + (restoreError instanceof Error ? restoreError.message : '请检查网络后重试。'))
+      onNotify('恢复失败：' + (restoreError instanceof Error ? restoreError.message : '请检查网络后重试。'), 'error')
     } finally { setBusy(false) }
   }
 
@@ -99,15 +98,15 @@ export function DataManagementDialog({ client, userId, onClose, onRestored }: Pr
     if (busy) return
     if (!window.confirm('这会永久删除当前账号的所有笔记、文件夹和私有附件，且不会删除登录账号。建议先下载完整 ZIP 备份。是否继续？')) return
     if (!window.confirm('最后确认：所有知识库数据将被清空，无法通过撤销恢复。')) return
-    setBusy(true); setError(''); setNotice('')
+    setBusy(true);
     try {
       const result = await resetPersonalData(client, userId)
       await onRestored()
-      setNotice(result.warnings.length ? result.warnings.join(' ') : '个人知识库数据已清空，登录账号保持不变。')
+      onNotify(result.warnings.length ? result.warnings.join(' ') : '个人知识库数据已清空，登录账号保持不变。', 'success')
       setPrepared(null); setFileName('')
       await refreshUsage()
     } catch (resetError) {
-      setError('清空失败：' + (resetError instanceof Error ? resetError.message : '请检查网络和权限。'))
+      onNotify('清空失败：' + (resetError instanceof Error ? resetError.message : '请检查网络和权限。'), 'error')
     } finally { setBusy(false) }
   }
 
@@ -127,8 +126,6 @@ export function DataManagementDialog({ client, userId, onClose, onRestored }: Pr
         <button className="data-manager-close" onClick={onClose} disabled={busy} aria-label="关闭"><X size={18}/></button>
       </header>
 
-      {error && <div className="data-manager-message data-manager-error" role="alert"><AlertTriangle size={15}/>{error}</div>}
-      {notice && <div className="data-manager-message data-manager-notice"><CheckCircle2 size={15}/>{notice}</div>}
 
       <div className="data-manager-section">
         <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>

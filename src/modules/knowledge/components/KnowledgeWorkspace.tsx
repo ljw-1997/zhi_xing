@@ -112,6 +112,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
   )
+  const notify = useCallback((message: string, type: 'success' | 'error') => {
+    if (type === 'error') setError(message)
+    else setNotice(message)
+  }, [])
   const handleEditorReady = useCallback((documentId: string, editor: Editor | null) => {
     setEditorBinding((current) => {
       if (!editor) return current?.documentId === documentId ? null : current
@@ -733,7 +737,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
                   documentId={activeDocument.id} content={activeDocument.content_json}
                   onChange={setContentJson} onEditorReady={handleEditorReady}/>
-                <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline}/>
+                <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
                 <div className="editor-footer">
                   <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
                   {localDraftAvailable && !showLocalDraftToast && <button className="restore-draft-inline" type="button" onClick={restoreLocalDraft}>恢复本机草稿</button>}
@@ -756,7 +760,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       }}
       aria-label="返回页面顶部" title="返回页面顶部"><ArrowUp size={18}/><span>顶部</span></button>}
 
-    {showDataDialog && <DataManagementDialog client={client} userId={userId} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); setEditorReloadKey((current) => current + 1); setConflict(false); setError(""); }}/>} 
+    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); setEditorReloadKey((current) => current + 1); setConflict(false); setError(""); }}/>} 
 
     {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
       <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">

@@ -6,7 +6,7 @@ import {
   type KnowledgeAttachment,
 } from '../services/attachments'
 
-type Props = { client: SupabaseClient; userId: string; documentId: string; isOnline: boolean }
+type Props = { client: SupabaseClient; userId: string; documentId: string; isOnline: boolean; onNotify: (message: string, type: 'success' | 'error') => void }
 const ACCEPT = '.jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx'
 
 function formatBytes(value: number): string {
@@ -22,28 +22,24 @@ function formatDate(value: string | null): string {
 function displayName(value: string): string { return value.replace(/^\d+-[0-9a-f-]+-/i, '') }
 function isImage(item: KnowledgeAttachment): boolean { return item.contentType.startsWith('image/') }
 
-export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props) {
+export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotify }: Props) {
   const [attachments, setAttachments] = useState<KnowledgeAttachment[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState('')
   const [busyPath, setBusyPath] = useState<string | null>(null)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    setError('')
     try { setAttachments(await listKnowledgeAttachments(client, userId, documentId)) }
-    catch (loadError) { setError(loadError instanceof Error ? loadError.message : '附件列表读取失败。') }
+    catch (loadError) { onNotify(loadError instanceof Error ? loadError.message : '附件列表读取失败。', 'error') }
     finally { setLoading(false) }
-  }, [client, userId, documentId])
+  }, [client, userId, documentId, onNotify])
 
   useEffect(() => {
     setAttachments([])
-    setNotice('')
     void refresh()
   }, [refresh])
 
@@ -51,12 +47,10 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
     const files = Array.from(event.currentTarget.files ?? [])
     event.currentTarget.value = ''
     if (!files.length) return
-    if (!isOnline) { setError('当前离线，不能上传附件；请联网后重试。'); return }
+    if (!isOnline) { onNotify('当前离线，不能上传附件；请联网后重试。', 'error'); return }
 
     setExpanded(true)
     setUploading(true)
-    setError('')
-    setNotice('')
     let uploaded = 0
     const failures: string[] = []
     for (const [index, file] of files.entries()) {
@@ -69,21 +63,19 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
     await refresh()
     setUploading(false)
     setUploadProgress('')
-    if (uploaded > 0) setNotice('已上传 ' + uploaded + ' 个附件。')
-    if (failures.length > 0) setError(failures.join('；'))
+    if (uploaded > 0) onNotify('已上传 ' + uploaded + ' 个附件。', 'success')
+    if (failures.length > 0) onNotify(failures.join('；'), 'error')
   }
 
   async function deleteAttachment(item: KnowledgeAttachment) {
     const name = displayName(item.name)
     if (!window.confirm('永久删除附件「' + name + '」？此操作无法撤销。')) return
     setBusyPath(item.path)
-    setError('')
-    setNotice('')
     try {
       await removeKnowledgeAttachment(client, userId, documentId, item.path)
       setAttachments((current) => current.filter((entry) => entry.path !== item.path))
-      setNotice('附件已删除。')
-    } catch (removeError) { setError(removeError instanceof Error ? removeError.message : '附件删除失败。') }
+      onNotify('附件已删除。', 'success')
+    } catch (removeError) { onNotify(removeError instanceof Error ? removeError.message : '附件删除失败。', 'error') }
     finally { setBusyPath(null) }
   }
 
@@ -106,8 +98,6 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
         </label>
       </div>
     </div>
-    {error && <div className="attachment-message attachment-error" role="alert">{error}</div>}
-    {notice && !error && <div className="attachment-message" role="status" aria-live="polite">{notice}</div>}
     <div id={contentId} className="attachments-content" hidden={!expanded}>
       <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX；单个文件最多 20 MB。文件仅对当前账号开放。</p>
       {uploadProgress && <div className="attachment-status" role="status" aria-live="polite">{uploadProgress}</div>}
