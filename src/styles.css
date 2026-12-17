@@ -703,3 +703,18 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   .tiptap-toolbar{scroll-behavior:auto}
 }
 
+/* Stage 7: stable formatting toolbar; avoid sticky paint duplication. */
+/* Keep exactly one formatting toolbar in normal document flow.
+   Sticky + backdrop-filter inside the animated editor layout caused
+   duplicated/ghost toolbar painting in some browser scroll composites. */
+.editor-panel{overflow:hidden}
+.tiptap-toolbar{
+  position:relative;
+  top:auto;
+  z-index:auto;
+  background:#fbfcfa;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  box-shadow:none;
+}
+
