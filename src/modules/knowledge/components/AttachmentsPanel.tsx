@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Download, Eye, File, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { ChevronDown, Download, Eye, File, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
 import {
   listKnowledgeAttachments, removeKnowledgeAttachment, uploadKnowledgeAttachment,
   type KnowledgeAttachment,
@@ -30,6 +30,8 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
   const [busyPath, setBusyPath] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const contentId = useId()
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -51,6 +53,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
     if (!files.length) return
     if (!isOnline) { setError('当前离线，不能上传附件；请联网后重试。'); return }
 
+    setExpanded(true)
     setUploading(true)
     setError('')
     setNotice('')
@@ -86,37 +89,48 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
 
   return <section className="attachments-panel" aria-labelledby="attachments-heading">
     <div className="attachments-heading">
-      <div><b id="attachments-heading"><Paperclip size={14}/>附件</b><span>{attachments.length} 个文件</span></div>
-      <div className="attachments-tools"><button type="button" className="attachment-refresh" onClick={() => void refresh()} disabled={loading || uploading || !isOnline} aria-label="刷新附件列表" title="刷新附件列表"><RefreshCw size={14}/></button>
-      <label className={uploading || !isOnline ? 'attachment-upload disabled' : 'attachment-upload'}>
-        <Upload size={14}/>{uploading ? '上传中…' : '添加附件'}
-        <input type="file" multiple accept={ACCEPT} disabled={uploading || !isOnline}
-          onChange={(event) => void handleFilesChange(event)} aria-label="选择要上传的附件"/>
-      </label></div>
+      <div className="attachments-title">
+        <button type="button" className="attachments-toggle" onClick={() => setExpanded((current) => !current)}
+          aria-expanded={expanded} aria-controls={contentId} aria-label={expanded ? '折叠附件区域' : '展开附件区域'}>
+          <ChevronDown size={14} className={expanded ? 'attachment-chevron expanded' : 'attachment-chevron'}/>
+          <b id="attachments-heading"><Paperclip size={14}/>附件</b>
+        </button>
+        <span>{attachments.length} 个文件</span>
+      </div>
+      <div className="attachments-tools">
+        <button type="button" className="attachment-refresh" onClick={() => void refresh()} disabled={loading || uploading || !isOnline} aria-label="刷新附件列表" title="刷新附件列表"><RefreshCw size={14}/></button>
+        <label className={uploading || !isOnline ? 'attachment-upload disabled' : 'attachment-upload'}>
+          <Upload size={14}/>{uploading ? '上传中…' : '添加附件'}
+          <input type="file" multiple accept={ACCEPT} disabled={uploading || !isOnline}
+            onChange={(event) => void handleFilesChange(event)} aria-label="选择要上传的附件"/>
+        </label>
+      </div>
     </div>
-    <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX；单个文件最多 20 MB。文件仅对当前账号开放。</p>
-    {uploadProgress && <div className="attachment-status" role="status" aria-live="polite">{uploadProgress}</div>}
     {error && <div className="attachment-message attachment-error" role="alert">{error}</div>}
     {notice && !error && <div className="attachment-message" role="status" aria-live="polite">{notice}</div>}
-    {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
-      ? <div className="attachments-empty">这篇笔记还没有附件。</div>
-      : <div className="attachments-list">
-        {attachments.map((item) => <div className="attachment-item" key={item.path}>
-          <div className="attachment-preview">
-            {isImage(item)
-              ? <a href={item.previewUrl} target="_blank" rel="noreferrer" aria-label={'预览 ' + displayName(item.name)}><img src={item.previewUrl} alt={displayName(item.name)} loading="lazy"/></a>
-              : item.contentType === 'application/pdf' ? <FileText size={20}/> : <File size={20}/>}
-          </div>
-          <div className="attachment-details"><b title={displayName(item.name)}>{displayName(item.name)}</b>
-            <small>{formatBytes(item.size)}{formatDate(item.createdAt) ? ' · ' + formatDate(item.createdAt) : ''}</small></div>
-          {(item.contentType === 'application/pdf' || item.contentType.startsWith('text/')) && <a className="attachment-open" href={item.previewUrl} target="_blank" rel="noreferrer"
-            aria-label={'预览 ' + displayName(item.name)} title="预览附件"><Eye size={15}/></a>}
-          <a className="attachment-download" href={item.downloadUrl} target="_blank" rel="noreferrer"
-            aria-label={'下载 ' + displayName(item.name)} title="下载附件"><Download size={15}/></a>
-          <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
-            disabled={busyPath === item.path || uploading || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
-        </div>)}
-      </div>}
+    <div id={contentId} className="attachments-content" hidden={!expanded}>
+      <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX；单个文件最多 20 MB。文件仅对当前账号开放。</p>
+      {uploadProgress && <div className="attachment-status" role="status" aria-live="polite">{uploadProgress}</div>}
+      {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
+        ? <div className="attachments-empty">这篇笔记还没有附件。</div>
+        : <div className="attachments-list">
+          {attachments.map((item) => <div className="attachment-item" key={item.path}>
+            <div className="attachment-preview">
+              {isImage(item)
+                ? <a href={item.previewUrl} target="_blank" rel="noreferrer" aria-label={'预览 ' + displayName(item.name)}><img src={item.previewUrl} alt={displayName(item.name)} loading="lazy"/></a>
+                : item.contentType === 'application/pdf' ? <FileText size={20}/> : <File size={20}/>}
+            </div>
+            <div className="attachment-details"><b title={displayName(item.name)}>{displayName(item.name)}</b>
+              <small>{formatBytes(item.size)}{formatDate(item.createdAt) ? ' · ' + formatDate(item.createdAt) : ''}</small></div>
+            {(item.contentType === 'application/pdf' || item.contentType.startsWith('text/')) && <a className="attachment-open" href={item.previewUrl} target="_blank" rel="noreferrer"
+              aria-label={'预览 ' + displayName(item.name)} title="预览附件"><Eye size={15}/></a>}
+            <a className="attachment-download" href={item.downloadUrl} target="_blank" rel="noreferrer"
+              aria-label={'下载 ' + displayName(item.name)} title="下载附件"><Download size={15}/></a>
+            <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
+              disabled={busyPath === item.path || uploading || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
+          </div>)}
+        </div>}
+    </div>
     {!isOnline && <div className="attachments-offline">离线状态下只能查看已加载附件，上传与删除需要联网。</div>}
   </section>
 }
