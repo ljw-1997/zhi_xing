@@ -405,3 +405,8 @@ The fullscreen target is now the complete `.knowledge-shell` workbench. Native f
 Paragraph spacing is a persistent Tiptap paragraph attribute. The toolbar offers 0, 8, 12, 18, 24, or 32px; older paragraphs default to 18px. The tag strip scrolls independently and keeps its tag icon pinned to the left edge. No database, Supabase, Storage, or RLS changes are included. Verify the exact commit's Actions run before describing it as deployed; desktop/mobile browser acceptance remains separate from CI.
 
 Mobile fullscreen retains the existing 36dvh sidebar cap and allows the main workspace to flex into the remaining viewport; desktop 100%-height sidebar sizing is overridden at the mobile breakpoint.
+
+
+## Current handoff — Stage 34 correction
+
+The fullscreen action now targets only the selected note's `.note-editor` element. The surrounding sidebar, page navigation, and note list are not part of native fullscreen; the CSS fallback hides only those surrounding regions while expanding the note editor to the viewport. Quote blocks inherit the actual text size and use em-based spacing instead of a fixed smaller font/line-height. The tag strip shows the first two labels plus a `+N` count; activating it expands the strip for horizontal scrolling and tag removal. Stage 33's paragraph spacing control remains unchanged. No backend or database changes.

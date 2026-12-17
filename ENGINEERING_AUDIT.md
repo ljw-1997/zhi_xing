@@ -190,3 +190,11 @@ alter default privileges for role postgres
 - 无 Supabase migration、表结构、bucket 配置、RLS 或 Storage 权限调整。仍需在真实桌面浏览器和移动浏览器验证 Fullscreen API/fallback、段间距菜单和标签横向滑动；CI 不代替人工 UI 验收。
 
 - 移动端全屏显式恢复侧栏 `height:auto; max-height:36dvh` 及主内容区 `height:auto; flex:1`，避免桌面全高侧栏规则覆盖移动端工作区分配。
+
+
+## Stage 34 — 编辑区全屏、引用字号和标签数量提示（2026-12-17）
+
+- Fullscreen API 目标恢复为 `.note-editor`，仅单篇笔记编辑区进入全屏。CSS fallback 在根壳层中隐藏其余页面区域并拉伸当前编辑区，而非把所有工作区栏位一起全屏。
+- 引用样式取消固定的 `.94em` 字号及独立固定行高，改为继承编辑正文字号与行高；padding、内部段落间距使用 em 单位，从而随字体大小变化。
+- 标签溢出以 `+N` 数值按钮呈现，默认保留首两个标签；展开后可浏览和删除其余标签。Tag 图标 sticky pinned-left。
+- 未改变 Supabase、数据库迁移、Storage 或 RLS。CI 验证通过后仍需手工检查桌面/移动浏览器显示。

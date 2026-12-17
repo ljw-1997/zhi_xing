@@ -1250,9 +1250,52 @@
 }
 
 
-/* Stage 33: full-workbench fullscreen, fluid editor sizing, paragraph spacing and pinned tag icon. */
-.knowledge-shell:fullscreen,
-.knowledge-shell.workspace-fullscreen-fallback {
+/* Stage 34: fullscreen only the note editor, with viewport-aware editor body. */
+.note-editor:fullscreen {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100vh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: #fbfcfa;
+  box-shadow: none;
+}
+.note-editor:fullscreen > .note-statusbar {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+.note-editor:fullscreen > .tiptap-toolbar {
+  top: var(--note-statusbar-height, 46px);
+}
+.note-editor:fullscreen > .tiptap-content-host {
+  display: flex;
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.note-editor:fullscreen > .tiptap-content-host > .tiptap-content {
+  width: min(100%, 1100px);
+  max-width: 1100px;
+  min-height: 100%;
+  flex: 1 0 auto;
+  margin-inline: auto;
+}
+.knowledge-shell.editor-fullscreen-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: block;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
@@ -1263,69 +1306,75 @@
   overflow: hidden;
   background: #f7f9f6;
 }
-.knowledge-shell.workspace-fullscreen-fallback {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
+.knowledge-shell.editor-fullscreen-fallback > .knowledge-sidebar,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-topbar,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-heading,
+.knowledge-shell.editor-fullscreen-fallback .notes-panel,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-footnote {
+  display: none !important;
 }
-.knowledge-shell:fullscreen {
-  border: 0;
-  border-radius: 0;
-}
-.knowledge-shell:fullscreen > .knowledge-sidebar,
-.knowledge-shell.workspace-fullscreen-fallback > .knowledge-sidebar {
-  height: 100%;
-  min-height: 0;
-  max-height: 100%;
-}
-.knowledge-shell:fullscreen > .knowledge-main,
-.knowledge-shell.workspace-fullscreen-fallback > .knowledge-main {
+.knowledge-shell.editor-fullscreen-fallback > .knowledge-main {
   width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
-.knowledge-shell:fullscreen .knowledge-content,
-.knowledge-shell.workspace-fullscreen-fallback .knowledge-content {
+.knowledge-shell.editor-fullscreen-fallback .knowledge-content {
   width: 100%;
   height: 100%;
   max-width: none;
   min-height: 0;
-  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
 }
-.knowledge-shell:fullscreen .knowledge-workarea,
-.knowledge-shell.workspace-fullscreen-fallback .knowledge-workarea {
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-.knowledge-shell:fullscreen .editor-panel,
-.knowledge-shell.workspace-fullscreen-fallback .editor-panel {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-.knowledge-shell:fullscreen .note-editor,
-.knowledge-shell.workspace-fullscreen-fallback .note-editor {
+.knowledge-shell.editor-fullscreen-fallback .knowledge-workarea {
   width: 100%;
   height: 100%;
   min-height: 0;
   flex: 1 1 auto;
+  display: block;
+  overflow: hidden;
+  gap: 0;
+}
+.knowledge-shell.editor-fullscreen-fallback .editor-panel {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.knowledge-shell.editor-fullscreen-fallback .note-editor {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: #fbfcfa;
 }
-.knowledge-shell:fullscreen .note-editor > .tiptap-content-host,
-.knowledge-shell.workspace-fullscreen-fallback .note-editor > .tiptap-content-host {
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .note-statusbar {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host {
   display: flex;
   flex: 1 0 auto;
   width: 100%;
   min-width: 0;
   min-height: 0;
 }
-.knowledge-shell:fullscreen .note-editor > .tiptap-content-host > .tiptap-content,
-.knowledge-shell.workspace-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content {
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content {
   width: min(100%, 1100px);
   max-width: 1100px;
   min-height: 100%;
@@ -1333,43 +1382,25 @@
   margin-inline: auto;
 }
 @media (max-width: 760px) {
-  .knowledge-shell:fullscreen > .knowledge-sidebar,
-  .knowledge-shell.workspace-fullscreen-fallback > .knowledge-sidebar {
-    height: auto;
-    max-height: 36dvh;
-  }
-  .knowledge-shell:fullscreen > .knowledge-main,
-  .knowledge-shell.workspace-fullscreen-fallback > .knowledge-main {
-    height: auto;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .knowledge-shell:fullscreen .knowledge-content,
-  .knowledge-shell.workspace-fullscreen-fallback .knowledge-content {
-    height: auto;
-  }
-  .knowledge-shell:fullscreen .knowledge-content,
-  .knowledge-shell.workspace-fullscreen-fallback .knowledge-content {
-    min-height: 0;
-  }
-  .knowledge-shell:fullscreen .note-editor > .tiptap-content-host > .tiptap-content,
-  .knowledge-shell.workspace-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content {
+  .note-editor:fullscreen > .tiptap-content-host > .tiptap-content,
+  .knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content {
     width: 100%;
     max-width: 100%;
   }
 }
 
-/* Keep the tag icon pinned at the left edge while the tag chips scroll. */
+/* Keep the tag icon pinned at the left edge; show an explicit count for overflow. */
 .note-statusbar .statusbar-tags {
   min-width: 0;
-  overflow-x: auto;
+  overflow-x: hidden;
   overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
-.note-statusbar .statusbar-tags::-webkit-scrollbar {
-  display: none;
+.note-statusbar .statusbar-tags.expanded {
+  max-width: 300px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .note-statusbar .statusbar-tags > svg {
   position: sticky;
@@ -1378,59 +1409,35 @@
   flex: 0 0 13px;
   background: #fbfcfa;
 }
-
-/* Paragraph spacing is stored on each paragraph node, so it survives reloads and sync. */
-.tiptap-content p {
-  margin-bottom: 18px;
-}
-.tiptap-content p[data-paragraph-spacing="0"] { margin-bottom: 0 !important; }
-.tiptap-content p[data-paragraph-spacing="8"] { margin-bottom: 8px !important; }
-.tiptap-content p[data-paragraph-spacing="12"] { margin-bottom: 12px !important; }
-.tiptap-content p[data-paragraph-spacing="18"] { margin-bottom: 18px !important; }
-.tiptap-content p[data-paragraph-spacing="24"] { margin-bottom: 24px !important; }
-.tiptap-content p[data-paragraph-spacing="32"] { margin-bottom: 32px !important; }
-
-.tool-paragraph-spacing {
-  position: relative;
-  display: flex;
+.note-statusbar .statusbar-tags-more {
   flex: 0 0 auto;
-}
-.tool-spacing-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 70;
-  display: grid;
-  gap: 3px;
-  width: 132px;
-  padding: 6px;
-  border: 1px solid #e1e9df;
-  border-radius: 9px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(31, 55, 42, .16);
-}
-.tool-spacing-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 29px;
-  padding: 0 7px;
-  border: 0;
+  min-width: 27px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid #e3ebe1;
   border-radius: 6px;
-  background: transparent;
-  color: #617365;
-  font-size: 10px;
-  text-align: left;
+  background: #f6f9f4;
+  color: #66846a;
+  font-size: 9px;
   cursor: pointer;
 }
-.tool-spacing-option small {
-  color: #98a69a;
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-}
-.tool-spacing-option:hover,
-.tool-spacing-option.active {
+.note-statusbar .statusbar-tags-more:hover,
+.note-statusbar .statusbar-tags-more:focus-visible {
+  border-color: #cbdcc8;
   background: #edf4eb;
-  color: #4b704f;
 }
+
+/* Quote blocks scale their padding and line height with the inherited text size. */
+.tiptap-content blockquote {
+  box-sizing: border-box;
+  padding: .55em .95em;
+  font-size: inherit;
+  line-height: inherit;
+}
+.tiptap-content blockquote > p {
+  font-size: inherit;
+  line-height: inherit;
+  margin-bottom: .55em;
+}
+.tiptap-content blockquote > :first-child { margin-top: 0; }
+.tiptap-content blockquote > :last-child { margin-bottom: 0; }
