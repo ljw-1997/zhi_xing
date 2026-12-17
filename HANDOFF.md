@@ -274,3 +274,8 @@ Selection navigation resets .note-editor.scrollTop to zero; it no longer scrolls
 ## Current handoff — Stage 22 editor sticky and footer layout repair
 
 The inner .tiptap-editor layout wrapper was removed so the singleton toolbar and stable ProseMirror host are direct children of the .note-editor scroll container. This makes sticky positioning use the real editor scrollport. The content host now has natural document height and may grow to fill remaining space for short notes; it does not introduce a nested scroll area. Attachment panel and save footer are non-shrinking flow items; the save footer remains sticky at the bottom of the editor scrollport with safe-area spacing. Editor lifecycle, document isolation, formatting commands, attachment services, save logic and Supabase data are unchanged. The latest GitHub Actions Build/Deploy must pass; manually verify long-document sticky toolbar, full attachment visibility, and save-footer placement on desktop and mobile.
+
+
+## Current handoff — Stage 23 collapsed editor expansion
+
+When the note list is collapsed, .editor-panel is explicitly placed across the entire first grid row and available workspace width. The ProseMirror content host and content surface also expand to 100% width without the normal 760px reading-width cap. On mobile, the note list is now explicitly hidden and the workarea collapses to one row, so the editor is not placed into an implicit second grid row. Expanding the list restores the regular two-column layout and normal content width. No note data or persistence logic changed.

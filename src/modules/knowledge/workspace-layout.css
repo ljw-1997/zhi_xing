@@ -466,3 +466,37 @@
     scroll-behavior: auto;
   }
 }
+
+
+/* Stage 23: let the editor consume the complete workspace after collapsing the navigator. */
+.knowledge-workarea.notes-collapsed > .editor-panel {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.knowledge-workarea.notes-collapsed .note-editor > .tiptap-content-host {
+  width: 100%;
+  min-width: 0;
+}
+
+.knowledge-workarea.notes-collapsed .note-editor > .tiptap-content-host > .tiptap-content {
+  width: 100%;
+  max-width: none;
+}
+
+@media (max-width: 760px) {
+  .knowledge-workarea.notes-collapsed > .notes-panel {
+    display: none;
+  }
+
+  .knowledge-workarea.notes-collapsed {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .knowledge-workarea.notes-collapsed > .editor-panel {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
