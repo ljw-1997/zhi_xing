@@ -459,9 +459,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           setSavingDocumentIds((current) => current.filter((id) => id !== documentId))
         }
       } finally {
-        if (savingPromisesRef.current.get(documentId) === task) {
-          savingPromisesRef.current.delete(documentId)
-        }
+        savingPromisesRef.current.delete(documentId)
       }
     })()
     savingPromisesRef.current.set(documentId, task)
