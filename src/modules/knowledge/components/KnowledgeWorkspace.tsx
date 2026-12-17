@@ -256,6 +256,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             setError('检测到同一篇笔记已在其他窗口或设备更新。本地内容已保留，请载入云端版本或检查本机草稿。')
             return false
           }
+          // Advance the Realtime echo guard synchronously, before React's next render.
+          draftRef.current.version = Math.max(draftRef.current.version, updated.version)
           setDocuments((current) => current.map((item) => item.id === updated.id ? updated : item))
           setRecoveryPending(false)
           try {
