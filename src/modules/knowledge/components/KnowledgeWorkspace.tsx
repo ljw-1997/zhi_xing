@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import type { Editor } from '@tiptap/core'
 import {
   Archive, ArchiveRestore, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
   FileText, Folder, FolderPlus, LogOut, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
@@ -10,7 +11,7 @@ import {
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import { removeKnowledgeAttachments } from '../services/attachments'
-import { KnowledgeEditor } from './KnowledgeEditor'
+import { KnowledgeEditor, KnowledgeToolbar } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
@@ -63,6 +64,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
   const [folderBusy, setFolderBusy] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
+  const [editorBinding, setEditorBinding] = useState<{ documentId: string; editor: Editor } | null>(null)
   const [showBackToTop, setShowBackToTop] = useState(false)
   const savingRef = useRef(false)
   const savingPromiseRef = useRef<Promise<boolean> | null>(null)
@@ -79,6 +81,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
   )
+  const handleEditorReady = useCallback((documentId: string, editor: Editor | null) => {
+    setEditorBinding((current) => {
+      if (!editor) return current?.documentId === documentId ? null : current
+      if (editor.isDestroyed) return current?.documentId === documentId ? null : current
+      return { documentId, editor }
+    })
+  }, [])
+  const activeEditor = activeDocument && editorBinding?.documentId === activeDocument.id && !editorBinding.editor.isDestroyed
+    ? editorBinding.editor
+    : null
 
   const visibleDocuments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase()
@@ -661,8 +673,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <small>最多 12 个标签 · Enter 或逗号添加</small>
                 </div>
                 <div className="editor-format-hint"><span>正文</span><small>自动保存 · 本机草稿与云端同步</small></div>
+                {activeEditor && <KnowledgeToolbar editor={activeEditor}/>}
                 <KnowledgeEditor key={activeDocument.id + ':' + editorReloadKey}
-                  content={activeDocument.content_json} onChange={setContentJson}/>
+                  documentId={activeDocument.id} content={activeDocument.content_json}
+                  onChange={setContentJson} onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline}/>
                 <div className="editor-footer">
                   <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
