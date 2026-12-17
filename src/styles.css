@@ -337,3 +337,51 @@
 @media(prefers-reduced-motion:reduce){
   .sidebar-tag,.tag-editor-body,.tag-chip{transition:none}
 }
+
+
+/* Stage 4: keyboard focus and narrow-screen editing refinements. */
+:where(button,a,input,select,textarea,[contenteditable="true"]):focus-visible{
+  outline:2px solid #83a588;
+  outline-offset:2px;
+}
+.tiptap-content:focus-visible{
+  outline:2px solid #83a588;
+  outline-offset:3px;
+  border-radius:6px;
+}
+.nav-item:focus-visible,.folder-item:focus-visible,.note-item:focus-visible,
+.editor-icon-button:focus-visible,.tool-button:focus-visible,
+.sidebar-tag:focus-visible,.tag-chip button:focus-visible{
+  outline:2px solid #83a588;
+  outline-offset:2px;
+  z-index:1;
+}
+button:disabled:focus-visible{outline-color:#b6c2b6}
+@media(max-width:760px){
+  .knowledge-heading>div{min-width:0;flex:1}
+  .create-note-action{flex:none}
+  .note-editor{padding:19px 15px 14px}
+  .note-title-input{max-width:100%;font-size:21px}
+  .note-meta{gap:10px}
+  .note-meta select{max-width:140px}
+  .tiptap-content{font-size:15px;line-height:1.85}
+  .tiptap-content h1{font-size:22px}
+  .tiptap-content h2{font-size:18px}
+  .save-note-button{font-size:9px;padding:0 9px}
+  .tag-editor-body>input{min-width:95px}
+}
+@media(max-width:420px){
+  .knowledge-heading{align-items:flex-start;flex-wrap:wrap}
+  .knowledge-heading>div{flex-basis:100%}
+  .knowledge-heading .create-note-action{margin-left:auto}
+  .note-editor{padding:17px 12px 13px}
+  .note-meta{gap:8px;font-size:9px}
+  .note-meta select{max-width:112px;font-size:9px}
+  .editor-footer{gap:7px}
+  .save-state{max-width:52%;line-height:1.5}
+  .save-note-button{max-width:48%;height:auto;min-height:34px;white-space:normal;line-height:1.35;text-align:center}
+  .tiptap-toolbar{padding:4px}
+}
+@media(prefers-reduced-motion:reduce){
+  .knowledge-nav,.notes-list,.editor-actions,.tag-editor-body{scroll-behavior:auto}
+}

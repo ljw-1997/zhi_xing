@@ -96,4 +96,4 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 ## 10. 质量门槛
 
-严格 TypeScript；提交前跑 npm run typecheck 和 npm run build。每次数据库迁移后核验表、索引、GRANT、RLS 和 Storage policies。业务查询需有加载、空和错误状态。移动端覆盖 360px；动效响应 prefers-reduced-motion。
+严格 TypeScript；提交前跑 npm run typecheck 和 npm run build。每次数据库迁移后核验表、索引、GRANT、RLS 和 Storage policies。业务查询需有加载、空和错误状态。移动端覆盖 360px；键盘操作使用 :focus-visible 焦点环；动效响应 prefers-reduced-motion。

@@ -593,11 +593,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
         {error && <div className="knowledge-alert error-alert" role="alert">{error}</div>}
         {notice && !error && <div className="knowledge-alert success-alert"><Check size={15}/>{notice}</div>}
-        {localDraftAvailable && <div className="local-draft-banner">
+        {localDraftAvailable && <div className="local-draft-banner" role="status" aria-live="polite">
           <div><b>发现本机未同步草稿</b><span>保存于 {new Date(localDraftAvailable.saved_at).toLocaleString('zh-CN')} · 基于云端版本 {localDraftAvailable.base_version}</span></div>
           <button onClick={restoreLocalDraft}>恢复草稿</button><button className="local-draft-discard" onClick={() => void discardLocalDraft()}>丢弃</button>
         </div>}
-        {recoveryPending && <div className="local-draft-confirm">
+        {recoveryPending && <div className="local-draft-confirm" role="status" aria-live="polite">
           本机草稿已放入编辑器。检查无误后，请点击下方“确认保存恢复草稿”；此操作才会同步到云端。
         </div>}
         {localDraftError && <div className="local-draft-error" role="status">{localDraftError}</div>}
@@ -608,7 +608,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             <div className="panel-heading"><div><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div><ChevronDown size={15}/></div>
             {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
               visibleDocuments.length === 0 ?
-                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
+                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
                 <div className="notes-list">{visibleDocuments.map((document) => {
                   const preview = documentToPlainText(document.content_json).replace(/\s+/g, ' ').trim()
                   return <button className={selectedDocumentId === document.id ? 'note-item active' : 'note-item'} key={document.id} onClick={() => void selectDocument(document.id)}>
@@ -653,7 +653,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving || conflict}>{saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>
                 </div>
               </div>
-            </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>给思考一个安放的地方</h2><p>从一篇笔记开始，逐步构建自己的知识体系。</p><button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button></div>}
+            </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
