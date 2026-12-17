@@ -510,7 +510,7 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 }
 @media(max-width:760px){
   .knowledge-sidebar{
-    position:static;
+    position:relative;
     height:auto;
     max-height:none;
     min-height:0;
