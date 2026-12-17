@@ -419,3 +419,54 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 @media(max-width:760px){.attachments-panel{margin-top:13px;padding:11px}.attachment-item{gap:7px}.attachment-details>b{font-size:9px}}
 @media(max-width:420px){.attachments-heading{align-items:flex-start}.attachment-upload{min-height:29px;padding:0 8px;font-size:8px}.attachment-preview{width:30px;height:30px}.attachment-download,.attachment-delete{width:26px;height:26px}}
 @media(prefers-reduced-motion:reduce){.attachment-upload,.attachment-item{transition:none}}
+
+
+/* Stage 4: restrained workspace and surface motion. */
+@keyframes surface-enter{
+  from{opacity:0;transform:translateY(7px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes backdrop-enter{
+  from{opacity:0}
+  to{opacity:1}
+}
+.knowledge-heading{animation:surface-enter .24s ease both}
+.knowledge-workarea{animation:surface-enter .28s .035s ease both}
+.notes-panel,.editor-panel{transition:border-color .18s ease,box-shadow .18s ease}
+.notes-panel:hover,.editor-panel:hover{border-color:#dfe8dd;box-shadow:0 13px 36px #233e510d}
+.notes-list .note-item{animation:surface-enter .22s ease both}
+.notes-list .note-item:nth-child(1){animation-delay:0ms}
+.notes-list .note-item:nth-child(2){animation-delay:24ms}
+.notes-list .note-item:nth-child(3){animation-delay:48ms}
+.notes-list .note-item:nth-child(4){animation-delay:72ms}
+.notes-list .note-item:nth-child(5){animation-delay:96ms}
+.knowledge-alert,.local-draft-banner,.local-draft-confirm,.local-draft-error,.conflict-banner{
+  animation:surface-enter .2s ease both
+}
+.editor-toolbar{transition:background .18s ease,border-color .18s ease}
+.editor-actions .editor-icon-button{transition:background .16s ease,color .16s ease,transform .16s ease}
+.editor-actions .editor-icon-button:hover{transform:translateY(-1px)}
+.attachment-item{transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.attachment-item:hover{border-color:#dce8da;background:#fcfefb;transform:translateY(-1px)}
+.dialog-backdrop,.data-manager-backdrop{animation:backdrop-enter .16s ease both}
+.folder-dialog,.data-manager-dialog{animation:surface-enter .22s ease both}
+.knowledge-nav .nav-item,.folder-item,.sidebar-tag{transition:background .16s ease,color .16s ease,transform .16s ease}
+.knowledge-nav .nav-item:hover,.folder-item:hover,.sidebar-tag:hover{transform:translateX(1px)}
+@media(max-width:760px){
+  .notes-panel:hover,.editor-panel:hover{border-color:#e8eee7;box-shadow:0 10px 34px #233e5108}
+  .knowledge-nav .nav-item:hover,.folder-item:hover,.sidebar-tag:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .knowledge-heading,.knowledge-workarea,.notes-list .note-item,
+  .knowledge-alert,.local-draft-banner,.local-draft-confirm,.local-draft-error,.conflict-banner,
+  .dialog-backdrop,.data-manager-backdrop,.folder-dialog,.data-manager-dialog{
+    animation:none!important
+  }
+  .notes-panel,.editor-panel,.editor-actions .editor-icon-button,
+  .attachment-item,.knowledge-nav .nav-item,.folder-item,.sidebar-tag{
+    transition:none!important
+  }
+  .attachment-item:hover,.knowledge-nav .nav-item:hover,.folder-item:hover,.sidebar-tag:hover{
+    transform:none
+  }
+}

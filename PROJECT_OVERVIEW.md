@@ -38,7 +38,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 | 附件 | Supabase Storage | 私有桶，路径以用户 UUID 开头 |
 | 同步 | Supabase Realtime | 防抖自动保存、按用户过滤 Postgres Changes，版本号冲突保护 |
 | 富文本 | Tiptap 3.x OSS | StarterKit 基础工具栏，持久化 ProseMirror JSONB |
-| 动效 | CSS | 轻量过渡并尊重 prefers-reduced-motion |
+| 动效 | CSS | 页面/面板/列表/弹窗轻量过渡，并尊重 prefers-reduced-motion |
 | 托管 | GitHub Pages + Actions | main 推送后自动构建发布 |
 | 本地缓存 | IndexedDB（已实现） | 设备本地离线草稿和恢复提示；云端仍为主副本 |
 | 备份 | 浏览器端 ZIP（已实现） | JSON、私有附件二进制、版本化 manifest、SHA-256 和校验预览 |
