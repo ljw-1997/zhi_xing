@@ -89,3 +89,24 @@
 .knowledge-content{width:calc(100% - 24px)}.knowledge-heading{align-items:flex-start}.knowledge-heading h1{font-size:22px}.knowledge-heading p:not(.eyebrow){max-width:200px;font-size:9px}.create-note-action{gap:5px;padding:0 8px;font-size:9px}
 .notes-list{grid-template-columns:1fr}.note-item p{-webkit-line-clamp:1}.editor-format-hint{align-items:flex-start;flex-direction:column;gap:3px}}
 
+
+/* Rich text editor */
+.conflict-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-7px 0 15px;padding:11px 13px;border:1px solid #eddfc6;border-radius:9px;background:#fffaf0;color:#94713d;font-size:10px}
+.conflict-banner button{height:28px;flex:none;padding:0 9px;border:1px solid #e7d4af;border-radius:7px;background:#fff;color:#906c36;font-size:10px}
+.conflict-banner button:hover{background:#fdf2db}
+.tiptap-editor{min-height:0;flex:1;display:flex;flex-direction:column;margin-top:12px}
+.tiptap-toolbar{min-height:39px;display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:4px 5px;border:1px solid #e9eee7;border-radius:9px;background:#fbfcfa}
+.tool-button{width:29px;height:28px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#829187;cursor:pointer}
+.tool-button:hover{background:#edf3eb;color:#42634b}.tool-button.active{background:#e5eee3;color:#315d42}
+.tool-button:disabled{cursor:not-allowed;opacity:.35}.tool-divider{width:1px;height:18px;margin:0 4px;background:#e5ebe3}.tool-spacer{flex:1}
+.tiptap-content{min-height:340px;flex:1;outline:0;padding:17px 3px;color:#52675a;font-size:12px;line-height:1.9;overflow-wrap:anywhere}
+.tiptap-content p{margin:0 0 12px}.tiptap-content h1{margin:18px 0 12px;color:#304a39;font-size:24px;line-height:1.4;letter-spacing:-.035em}
+.tiptap-content h2{margin:17px 0 10px;color:#3b5944;font-size:19px;line-height:1.45}
+.tiptap-content ul,.tiptap-content ol{padding-left:23px;margin:8px 0 14px}.tiptap-content li{padding-left:3px;margin:3px 0}
+.tiptap-content blockquote{margin:12px 0;padding:4px 13px;border-left:3px solid #a4bda1;color:#7c8b7e;background:#f7faf5}
+.tiptap-content pre{overflow-x:auto;padding:13px;border-radius:9px;background:#263b32;color:#e7f0e7;font-size:11px}
+.tiptap-content code{padding:2px 4px;border-radius:4px;background:#eef3ec;color:#54745a;font-size:.92em}
+.tiptap-content pre code{padding:0;background:transparent;color:inherit}
+.tiptap-content p.is-editor-empty:first-child:before{float:left;height:0;color:#b4beb6;content:attr(data-placeholder);pointer-events:none}
+.tiptap-loading{min-height:340px;display:grid;place-items:center;color:#a0ada3;font-size:11px}
+@media(max-width:760px){.tiptap-content{min-height:300px;padding:14px 1px}.tiptap-toolbar{gap:2px}.tool-button{width:27px;height:27px}.conflict-banner{align-items:flex-start}}

@@ -1,3 +1,5 @@
+import type { JSONContent } from '@tiptap/core'
+
 export interface KnowledgeFolder {
   id: string
   user_id: string
@@ -6,19 +8,9 @@ export interface KnowledgeFolder {
   updated_at: string
 }
 
-export interface TiptapTextNode {
-  type: 'text'
-  text: string
-}
-
-export interface TiptapBlockNode {
-  type: string
-  content?: Array<TiptapTextNode | TiptapBlockNode>
-}
-
-export interface TiptapDocument {
+export type TiptapDocument = JSONContent & {
   type: 'doc'
-  content: TiptapBlockNode[]
+  content: JSONContent[]
 }
 
 export interface KnowledgeDocument {
@@ -42,18 +34,21 @@ export function plainTextToDocument(value: string): TiptapDocument {
     type: 'doc',
     content: lines.map((line) => ({
       type: 'paragraph',
-      ...(line ? { content: [{ type: 'text' as const, text: line }] } : {}),
+      ...(line ? { content: [{ type: 'text', text: line }] } : {}),
     })),
   }
 }
 
-function readNodeText(node: TiptapTextNode | TiptapBlockNode): string {
-  if (node.type === 'text' && 'text' in node) return node.text
-  if (!('content' in node) || !Array.isArray(node.content)) return ''
-  return node.content.map(readNodeText).join('')
+function readNodeText(node: JSONContent): string {
+  if (node.type === 'text') return node.text ?? ''
+  if (!node.content?.length) return ''
+  return node.content.map(readNodeText).join(
+    node.type === 'doc' || node.type === 'bulletList' || node.type === 'orderedList' ||
+      node.type === 'listItem' || node.type === 'blockquote' ? '\n' : '',
+  )
 }
 
 export function documentToPlainText(document: TiptapDocument | null | undefined): string {
   if (!document || !Array.isArray(document.content)) return ''
-  return document.content.map(readNodeText).join('\n')
+  return document.content.map(readNodeText).join('\n').trim()
 }
