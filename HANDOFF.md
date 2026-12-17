@@ -233,10 +233,22 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## Stage 17：编辑状态隔离与工具栏归属
 
-- 编辑数据只能放在按文档 ID 隔离的 EditableDocumentDraft 中。activeDraft 必须先比较 documentDraft.documentId === activeDocument.id；不匹配时在同一渲染阶段回退到当前文档云端字段，不能等待 effect 再重置。
-- updateActiveDraft 是标题、正文和标签的唯一写入口；在 functional setState 执行期间再次比较 selectedDocumentIdRef 与目标 ID，阻止旧回调晚到时写入另一个文档。
-- 选择文档统一走 selectDocumentState。相同 ID 的 refresh 不得重置 draftRef.hasChanges/version；不同 ID 切换才更新 echo guard。异步筛选选择和手动点击必须通过 selectionRequestRef 丢弃过期请求。
+- 编辑数据只能放在 documentDrafts: Record<documentId, EditableDocumentDraft> 中。activeDraft 必须从 documentDrafts[activeDocument.id] 读取；未访问过的笔记直接回退到当前云端标题/正文/标签，不能等待 effect 清理其他笔记的状态。
+- updateDocumentDraft(documentId, updater) 是标题、正文和标签的统一写入口；按源文档 ID 更新映射。迟到的旧 editor 回调只能影响旧文档映射，绝不能覆盖当前文档字段。
+- 列表选择不能等待云端 persistDraft() 返回成功后才更新 selectedDocumentId。先保存当前文档的 IndexedDB 快照并启动按 ID 保存，再同步切换到目标 ID；冲突或恢复待确认不应阻止查看别篇笔记。
+- 保存 Promise 与 saving 状态按 documentId 使用 Map/Set；conflict 与 recoveryPending 也按 documentId 存储。不要使用单个全局 in-flight Promise 或单个全局冲突布尔值，否则 A 笔记的保存会阻断 B 笔记。
+- selectDocumentState 负责同步更新 selectedDocumentIdRef/state。相同 ID refresh 不得重置 draftRef.hasChanges/version；切换时保留旧文档的 draft map 项。
 - KnowledgeToolbar 必须在 KnowledgeEditor 内部，与同一 editor 的 EditorContent 同挂载、同卸载，并处在文档 key 生命周期中。不要再在 Workspace 外部依赖 editorBinding 条件渲染 toolbar。媒体回调传入发起上传的 editor 实例，插入前检查它仍有效且文档 ID 未变。
-- 对同一 ID 重新加载远端数据（Realtime / loadCloudVersion / backup restore）前要清空 documentDraft，再增加 editorReloadKey，以免新 Editor 初始化时拿到旧的同 ID 本地草稿。
+- 对同一 ID 重新加载远端数据（Realtime / loadCloudVersion / backup restore）前要清除该 ID 的 documentDrafts 映射项（备份全量恢复清空所有映射），再增加 editorReloadKey，以免新 Editor 初始化时拿到旧的同 ID 本地草稿。
+- Tiptap useEditor 的第二参数必须包含 [documentId, editorReloadKey]；父级也保留按 documentId + editorReloadKey 的 KnowledgeEditor key。onEditorReady 清理回调要带回 owner Editor，只有当前绑定实例等于 owner 才能清空，避免旧实例 cleanup 干掉新实例。
 - 桌面完整笔记列表面板（标题+卡片）sticky，面板高度贴合视口，列表内容单独滚动；移动端 <=760px 解除 sticky 与固定高度，保持自然页面滚动。
 - 必测：为 A/B/C 三笔记分别写入不同标记文本，快速连续切换并等待自动保存，再重新打开逐一核对；检查 toolbar 不闪断、不绑定旧 editor、各格式按钮状态随选区变化；同时测 realtime echo、离线草稿恢复、远端载入和备份恢复。
+
+
+## Stage 18：笔记列表切换与每篇独立保存
+
+- 选中列表项必须先切换当前文档 ID，不得等待云端保存成功。当前笔记有未保存改动时，先调用 IndexedDB 保存该笔记的快照，再触发该笔记的后台云端保存；无论冲突/恢复待确认/网络失败，都不能让目标标题一直停留在旧笔记。
+- 所有活动状态必须按 documentId 隔离：草稿映射、saving Promise Map、saving ID Set、冲突映射和恢复待确认映射。禁止回退成单个全局保存 Promise 或全局冲突布尔值。
+- 如果旧文档 editor 在切换后迟到更新，回调只能使用闭包中的旧 documentId，不能通过当前 activeDocument 来决定写入目标。
+- 当前 Supabase 只读检查显示 6 篇笔记：标题「1」至「5」的 5 篇正文均为空白初始段落，test 为唯一非空正文。若用户希望这些空白笔记有不同内容，需要重新输入；不得把空白正文误报成数据库非空数据串联。未修改/删除这些记录。
+- 必做浏览器验收：在冲突状态下点击另一篇；空白笔记切换标题；给 1/2/3 分别写入不同正文，快速切换并刷新后检查；确认自动保存分别写回自己的 document ID；确认工具栏在每次切换后由新 Editor 显示并读取当前选区状态。
