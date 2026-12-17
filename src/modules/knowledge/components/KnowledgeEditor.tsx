@@ -261,10 +261,12 @@ export function KnowledgeEditor({ client, userId, documentId, content, onChange,
  */
 export function KnowledgeToolbar({
   editor,
+  mediaUploading = false,
   onInsertImages,
   onInsertAttachments,
 }: {
   editor: Editor
+  mediaUploading?: boolean
   onInsertImages: (files: File[]) => void
   onInsertAttachments: (files: File[]) => void
 }) {
@@ -351,13 +353,13 @@ export function KnowledgeToolbar({
     <ToolButton title="清除格式" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={16}/></ToolButton>
 
     <span className="tool-divider" aria-hidden="true"/>
-    <ToolButton title="插入图片" onClick={() => imageInputRef.current?.click()}><ImagePlus size={16}/></ToolButton>
-    <ToolButton title="插入附件" onClick={() => attachmentInputRef.current?.click()}><FilePlus2 size={16}/></ToolButton>
+    <ToolButton title="插入图片" disabled={mediaUploading} onClick={() => imageInputRef.current?.click()}><ImagePlus size={16}/></ToolButton>
+    <ToolButton title="插入附件" disabled={mediaUploading} onClick={() => attachmentInputRef.current?.click()}><FilePlus2 size={16}/></ToolButton>
     <input ref={imageInputRef} className="editor-file-input" type="file" multiple
-      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={mediaUploading}
       onChange={(event) => handleFiles(event, onInsertImages)} aria-label="选择要插入的图片"/>
     <input ref={attachmentInputRef} className="editor-file-input" type="file" multiple
-      accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx"
+      accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx" disabled={mediaUploading}
       onChange={(event) => handleFiles(event, onInsertAttachments)} aria-label="选择要插入的附件"/>
     <span className="tool-spacer"/>
     <ToolButton title="撤销" disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16}/></ToolButton>
