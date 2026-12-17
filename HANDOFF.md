@@ -24,10 +24,10 @@
 - src/App.tsx：Auth 会话恢复和入口路由。有效会话（包括刷新恢复）直接显示 KnowledgeWorkspace；无会话时显示第一阶段品牌登录页。
 - src/lib/supabase.ts：浏览器 Supabase client。
 - src/modules/knowledge/types.ts：文件夹、文章和 Tiptap JSONB 类型及文本序列化。
-- src/modules/knowledge/services/knowledge.ts：知识库表 CRUD 和版本条件更新。
+- src/modules/knowledge/services/knowledge.ts：知识库表 CRUD、版本条件更新，以及按 user_id + folder_id 修改文件夹名称。
 - src/modules/knowledge/services/attachments.ts：私有附件分页列表、限时签名 URL、上传、单项/整篇笔记附件清理。
-- src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索和编辑 UI；
-- src/modules/knowledge/components/AttachmentsPanel.tsx：当前笔记附件上传、图片预览、下载和删除 UI；左上角「知行」Logo 触发 `goHome()`，先调用 `persistDraft()`，保存成功后清除筛选并返回全部笔记；保存冲突时留在当前视图。
+- src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索、编辑 UI、右上角自动消失 Toast 和唯一工具栏挂载；左上角「知行」Logo 仅为静态品牌，不触发导航；左侧不再显示新建笔记按钮。
+- src/modules/knowledge/components/AttachmentsPanel.tsx：当前笔记附件上传、图片预览、下载和删除 UI。
 - src/styles.css：全局设计 token、未登录品牌登录页、知识库工作台、响应式样式和动效。保留原始 :root 主题变量以及 `.brand-mark` 基础样式；品牌 Logo 和新建笔记按钮有 scoped 显式样式。
 - supabase/migrations：只追加 SQL 迁移。
 - .github/workflows/deploy.yml：GitHub Pages 发布。
@@ -104,7 +104,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## Stage 5：工作台滚动与导航
 
-- PC： `.knowledge-sidebar` 使用 sticky + 100dvh；当导航内容高于视口时，侧栏自身允许纵向滚动。顶部 `.knowledge-topbar` 使用 sticky，保持搜索和数据/备份入口可访问。
+- PC： `.knowledge-sidebar` 使用 sticky + 100dvh；当前 Stage 10 将侧栏固定为视口总高度，标签 `.tag-list` 和文件夹 `.folder-list` 独立纵向滚动，禁止让整个侧栏出现纵向滚动条。顶部 `.knowledge-topbar` 使用 sticky，保持搜索和数据/备份入口可访问。
 - 手机（<=760px）：侧栏恢复普通文档流；顶部工具栏吸顶。标签区 `.tag-section` 和文件夹容器 `.folder-list` 使用横向滚动，文件夹 DOM 必须保留 `.folder-list` 包裹层。
 - 手机笔记列表取消 330px max-height 与 hidden 裁切，采用自然展开；正文也保持页面自然纵向滚动，不擅自给 Tiptap 正文添加独立纵向滚动条。
 - 涉及滚动行为的 CSS 集中在 `src/styles.css` 的 Stage 5 追加区，避免随意改动历史断点规则；若调整断点，需一并检查 760px、420px。
@@ -153,3 +153,13 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - `.editor-panel` 与 `.note-editor` 必须保持 `overflow:visible`；`.knowledge-workarea` 入场动画关闭，避免 sticky 祖先变换影响稳定性。正文保持页面自然纵向滚动，不创建内嵌纵向滚动区。
 - GitHub Actions Run #80（commit `f3d7391`）的 TypeScript、Vite build 与 Pages deploy 已全部成功。
 - 仍须人工硬刷新验收：'[role=toolbar]' 数量 1、'[contenteditable=true]' 数量 1；连续切换笔记、恢复、输入、键盘选区格式化；桌面和 360/390px 手机吸顶及软键盘。
+
+## Stage 10：工作台行为与提示规范（当前实现）
+
+- Logo：侧栏品牌标识为静态 div，不可点击，不调用首页导航；不要重新加入 goHome 点击行为。
+- 新建笔记：左侧不再放新建按钮，只保留右侧标题区的主入口。createDocument() 在 filterMode='folder' 时用 activeFolderId 创建记录；创建成功只 prepend 数据并发出 toast，保留 filterMode、activeFolderId、selectedDocumentId 和滚动位置，不要自动切回全部笔记或强制选中新笔记。
+- 文件夹重命名：knowledge.ts 的 updateKnowledgeFolder(client,userId,folderId,name) 必须同时 .eq('id',folderId) 和 .eq('user_id',userId)，不更改文档关系；侧栏 .folder-rename 打开复用的创建/改名 modal。
+- Realtime 冲突：draftRef 保存当前活动文档 version。当前文档事件若正在本机保存，忽略；非 DELETE 事件的 row.version <= draftRef.current.version 视作本机回声/旧事件，忽略。只有更高的云端版本并且本地仍有未保存改动才设置 conflict。冲突消息 Toast 自动消失后，编辑器 footer 仍提供「载入云端版本」操作；不要把 conflict 状态随 toast 清理。
+- Toast：error 6.5 秒、notice 3.8 秒、localDraftError 6.5 秒自动清理。所有 transient global feedback 位于 .toast-stack 固定右上角并允许手动关闭。IndexedDB 恢复 Toast 12 秒收起，但 localDraftAvailable 数据状态仍保留，Toast 收起后 footer 出现「恢复本机草稿」按钮。recoveryPending 状态在 footer 展示并保留「确认保存恢复草稿」操作。
+- 左侧栏：PC .knowledge-sidebar 使用视口高度并 overflow:hidden；只让 .tag-list / .folder-list 各自 overflow-y:auto。不允许侧栏整体滚动或被标签/文件夹数量无限拉长。<=760px 侧栏回归自然流式布局，标签和文件夹仍为横向滚动；重命名/删除图标在触屏端始终可见。
+- 「删除全部笔记」未执行：该操作涉及不可逆地删除当前账户的所有笔记及其 Storage 附件。只有收到项目所有者对清空范围的明确确认后才可操作；普通 UI 修改不得调用批量删除。
