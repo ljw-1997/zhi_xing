@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Download, File, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { Download, Eye, File, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
 import {
   listKnowledgeAttachments, removeKnowledgeAttachment, uploadKnowledgeAttachment,
   type KnowledgeAttachment,
@@ -87,7 +87,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
   return <section className="attachments-panel" aria-labelledby="attachments-heading">
     <div className="attachments-heading">
       <div><b id="attachments-heading"><Paperclip size={14}/>附件</b><span>{attachments.length} 个文件</span></div>
-      <div className="attachments-tools"><button type="button" className="attachment-refresh" onClick={() => void refresh()} disabled={loading || uploading} aria-label="刷新附件列表" title="刷新附件列表"><RefreshCw size={14}/></button>
+      <div className="attachments-tools"><button type="button" className="attachment-refresh" onClick={() => void refresh()} disabled={loading || uploading || !isOnline} aria-label="刷新附件列表" title="刷新附件列表"><RefreshCw size={14}/></button>
       <label className={uploading || !isOnline ? 'attachment-upload disabled' : 'attachment-upload'}>
         <Upload size={14}/>{uploading ? '上传中…' : '添加附件'}
         <input type="file" multiple accept={ACCEPT} disabled={uploading || !isOnline}
@@ -109,10 +109,12 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline }: Props
           </div>
           <div className="attachment-details"><b title={displayName(item.name)}>{displayName(item.name)}</b>
             <small>{formatBytes(item.size)}{formatDate(item.createdAt) ? ' · ' + formatDate(item.createdAt) : ''}</small></div>
+          {(item.contentType === 'application/pdf' || item.contentType.startsWith('text/')) && <a className="attachment-open" href={item.previewUrl} target="_blank" rel="noreferrer"
+            aria-label={'预览 ' + displayName(item.name)} title="预览附件"><Eye size={15}/></a>}
           <a className="attachment-download" href={item.downloadUrl} target="_blank" rel="noreferrer"
             aria-label={'下载 ' + displayName(item.name)} title="下载附件"><Download size={15}/></a>
           <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
-            disabled={busyPath === item.path || uploading} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
+            disabled={busyPath === item.path || uploading || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
         </div>)}
       </div>}
     {!isOnline && <div className="attachments-offline">离线状态下只能查看已加载附件，上传与删除需要联网。</div>}
