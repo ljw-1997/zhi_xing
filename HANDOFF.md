@@ -410,3 +410,8 @@ Mobile fullscreen retains the existing 36dvh sidebar cap and allows the main wor
 ## Current handoff — Stage 34 correction
 
 The fullscreen action now targets only the selected note's `.note-editor` element. The surrounding sidebar, page navigation, and note list are not part of native fullscreen; the CSS fallback hides only those surrounding regions while expanding the note editor to the viewport. Quote blocks inherit the actual text size and use em-based spacing instead of a fixed smaller font/line-height. The tag strip shows the first two labels plus a `+N` count; activating it expands the strip for horizontal scrolling and tag removal. Stage 33's paragraph spacing control remains unchanged. No backend or database changes.
+
+
+## Current handoff — Stage 35 layout edge cases
+
+The tag count button is now a flex sibling outside the horizontally clipped tag-chip strip. Only one tag chip is shown in the compact state, with the remaining count as a separate +N button; container queries compact the title/folder/meta layout when the editor column is narrow. Fullscreen native and fallback modes explicitly pin the note editor to the viewport edges and lock it to 100vw × 100dvh, independent of whether the note list was open or collapsed before entering fullscreen.

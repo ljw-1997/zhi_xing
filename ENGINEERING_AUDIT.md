@@ -198,3 +198,11 @@ alter default privileges for role postgres
 - 引用样式取消固定的 `.94em` 字号及独立固定行高，改为继承编辑正文字号与行高；padding、内部段落间距使用 em 单位，从而随字体大小变化。
 - 标签溢出以 `+N` 数值按钮呈现，默认保留首两个标签；展开后可浏览和删除其余标签。Tag 图标 sticky pinned-left。
 - 未改变 Supabase、数据库迁移、Storage 或 RLS。CI 验证通过后仍需手工检查桌面/移动浏览器显示。
+
+
+## Stage 35 — 标签计数裁切与列表状态下的全屏尺寸（2026-12-17）
+
+- 将 +N 计数按钮移出 .statusbar-tags 的 overflow:hidden 容器，并设置 flex: 0 0 auto，计数不再随标签 chip 一起被裁切。默认显示首个标签，其他数量始终由按钮完整展示；展开后可以横向浏览标签。
+- 增加 .note-editor inline-size container query：列表展开导致编辑列收窄时，缩短标题/文件夹/标签输入占位并隐藏非关键日期与版本字段，优先保留计数与主要操作。
+- 原生 Fullscreen 和 CSS fallback 都使用固定视口定位与 100vw × 100dvh 尺寸，摆脱 workspace grid 在笔记列表展开/折叠时分配给编辑区的不同起始宽度。
+- 无后端或 Supabase schema / policy / Storage 修改。
