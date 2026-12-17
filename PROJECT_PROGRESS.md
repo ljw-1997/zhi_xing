@@ -375,3 +375,5 @@
 
 
 - [x] 补充 sequence default ACL 二次核对：追加 migration `20261217074828_revoke_public_sequence_update_defaults.sql`，撤销初次权限加固后仍残留的 sequence UPDATE 默认权限；部署后再次核查默认 ACL。
+
+- [x] 合并并发刷新：Realtime 事件触发的旧查询结果不再覆盖新查询；较旧调用等待最新刷新，避免旧回调提前清除冲突/草稿状态。

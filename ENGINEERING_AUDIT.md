@@ -30,6 +30,7 @@
 | A-09 | 低中 | 依赖安全检查和自动更新此前不在 CI | 已加入 high 级别 npm audit、Dependabot 每周更新 |
 | A-10 | 低中 | Supabase Auth leaked password protection 当前关闭 | 项目所有者此前选择暂时接受；保留为已知安全提示，不擅自更改账号策略 |
 | A-11 | 信息 | knowledge_documents.tags GIN 索引被 Supabase advisor 标记 unused | 暂不删除；数据量很小，未来标签筛选可能使用，需基于查询负载评估 |
+| A-12 | 中 | Realtime/恢复流程可能触发并发刷新，较旧查询晚返回时覆盖更新结果并提前触发旧回调 | 已修复：以请求序号只应用最新结果，旧调用等待最新刷新完成 |
 
 ## 数据库与权限审查
 
@@ -120,3 +121,6 @@
 - profiles 权限复核：anon 的 CRUD 全部 false；authenticated 的 SELECT/INSERT/UPDATE true、DELETE false。
 - 在 authenticated role + 当前用户 JWT claims 下执行 folder INSERT/UPDATE 的事务回滚测试成功，确认撤销 trigger helper 的直接 EXECUTE 未破坏触发器运行。
 - GitHub Actions Run #175（ID `50003790958`）的 npm audit、Node 单元测试、TypeScript、Vite build、Pages artifact 与 deploy 全部成功；Run #176（ID `50004002881`）文档/迁移对齐提交的 Build 与 Deploy 也成功。
+
+
+并发刷新防护：Realtime 与手动刷新现在使用请求序号；只允许最新请求写入列表/选中状态，较旧调用在依赖结果的后续处理前等待最新查询结果完成。

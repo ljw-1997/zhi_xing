@@ -85,6 +85,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const noteEditorRef = useRef<HTMLDivElement>(null)
   const documentsRef = useRef<KnowledgeDocument[]>([])
   const selectionRequestRef = useRef(0)
+  const refreshRequestRef = useRef(0)
+  const refreshPromiseRef = useRef<Promise<boolean> | null>(null)
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [notesCollapsed, setNotesCollapsed] = useState(false)
@@ -323,26 +325,47 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [activeDocument, hasChanges, userId, title, contentJson, tags])
   draftRef.current = { documentId: selectedDocumentId, hasChanges, version: activeDocument?.version ?? 0 }
 
-  const refresh = useCallback(async (silent = false) => {
+  const refresh = useCallback((silent = false): Promise<boolean> => {
+    const requestId = ++refreshRequestRef.current
     if (!silent) setLoading(true)
-    try {
-      const [nextFolders, nextDocuments] = await Promise.all([
-        listKnowledgeFolders(client),
-        listKnowledgeDocuments(client),
-      ])
-      setFolders(nextFolders)
-      documentsRef.current = nextDocuments
-      setDocuments(nextDocuments)
-      const preferredId = selectedDocumentIdRef.current
-      const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
-        ? preferredId
-        : nextDocuments[0]?.id ?? null
-      selectDocumentState(nextId)
-    } catch (loadError) {
-      setError('无法读取知识库：' + getErrorMessage(loadError))
-    } finally {
-      if (!silent) setLoading(false)
-    }
+
+    const request = (async (): Promise<boolean> => {
+      try {
+        const [nextFolders, nextDocuments] = await Promise.all([
+          listKnowledgeFolders(client),
+          listKnowledgeDocuments(client),
+        ])
+        // Realtime bursts can start overlapping reads. Only the newest result
+        // may replace workspace state; older callers wait for that read below.
+        if (requestId !== refreshRequestRef.current) return false
+
+        setFolders(nextFolders)
+        documentsRef.current = nextDocuments
+        setDocuments(nextDocuments)
+        const preferredId = selectedDocumentIdRef.current
+        const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
+          ? preferredId
+          : nextDocuments[0]?.id ?? null
+        selectDocumentState(nextId)
+        return true
+      } catch (loadError) {
+        if (requestId === refreshRequestRef.current) {
+          setError('无法读取知识库：' + getErrorMessage(loadError))
+        }
+        return false
+      } finally {
+        if (requestId === refreshRequestRef.current) setLoading(false)
+      }
+    })()
+
+    let coordinated: Promise<boolean>
+    coordinated = request.then(async (applied) => {
+      if (applied) return true
+      const newest = refreshPromiseRef.current
+      return newest && newest !== coordinated ? newest : false
+    })
+    refreshPromiseRef.current = coordinated
+    return coordinated
   }, [client, selectDocumentState])
 
   useEffect(() => { void refresh() }, [refresh])

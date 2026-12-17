@@ -355,3 +355,6 @@ The status and formatting rows now sit directly against each other without an ex
 
 
 生产迁移版本已与仓库文件名对齐：20261217074725、20261217074828。两条 migration 已应用并核验；sequence default ACL 仅保留 postgres owner 权限。真实浏览器 E2E 仍待执行。
+
+
+刷新并发约束：KnowledgeWorkspace 的 refresh 使用 request sequence coalescing。不要移除 refreshRequestRef / refreshPromiseRef；旧查询响应不能覆盖新数据，调用方的状态清理/编辑器重载应在协调后的 refresh Promise 完成后执行。
