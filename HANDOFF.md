@@ -1,5 +1,41 @@
 # 开发交接指南
 
+
+## 当前权威交接摘要（2026-12-17；优先于下方历史阶段记录）
+
+### 仓库与发布基线
+
+- 仓库：ljw-1997/zhi_xing，分支：main。
+- 当前代码基线：8dab643c86b7b772ca3daa625bfde673cfa935b5。
+- 对应 GitHub Actions Run #173（ID 49999763042）为 completed / success；Build 与 Deploy 两个 job 均成功。
+- 线上地址：https://ljw-1997.github.io/zhi_xing/；CI 记录：https://github.com/ljw-1997/zhi_xing/actions/runs/49999763042。
+- 技术边界仍为 GitHub Pages 静态前端 + Supabase；不引入 Cloudflare 或自建服务器。纯前端视觉调整不要触碰 Supabase schema、迁移或数据。
+
+### 当前产品能力
+
+文件夹/笔记管理、搜索、标签、收藏与归档、Tiptap 富文本、正文图片/附件、自动/手动保存、版本冲突保护、Realtime、IndexedDB 离线草稿、私有附件、ZIP 备份与恢复、个人数据重置和容量统计均已完成主要实现。README 与 PROJECT_PROGRESS.md 记录功能清单及仍待人工验收的边界。
+
+### 编辑器生命周期不变量（必须遵守）
+
+- KnowledgeEditor 持有一个长期存在的 React host（.tiptap-content-host）。在文档 ID 或 editorReloadKey 变化时，通过 effect 显式创建新的 Tiptap Core Editor；清理时销毁旧实例并清空 host。不要把这个 host 按文档加 React key，也不要恢复曾造成 DOM 累积的 useEditor 依赖重建或手动替换 React host 的旧方案。
+- KnowledgeEditor 返回 fragment：.tiptap-toolbar 与 .tiptap-content-host 是同级节点；工具栏只绑定它所属的 Editor。不要把 toolbar 或 content host 包进会改变滚动祖先/吸附边界的新包装层。
+- 工具栏命令需保存并恢复 ProseMirror selection；按钮 mousedown 不得抢走编辑器选区。正文媒体节点保存 Storage path，不持久化签名 URL；删除媒体必须先成功保存正文引用变更，再用 Supabase Storage API 清理对象。
+
+### 当前编辑区 DOM 与吸附规则（Stage 25–28）
+
+- .note-editor 是实际纵向 scrollport，且使用 flex column。状态栏是第一个直接子项；KnowledgeEditor 输出的 toolbar 和 content host 紧随其后；附件面板在正文之后。
+- .note-statusbar 必须保持为 .note-editor 的直接子节点，.tiptap-toolbar 也必须保持为直接子节点。不要在两者外层增加 wrapper，也不要把吸附元素移入 .editor-panel 或正文 host。
+- 状态栏 position: sticky; top: 0，桌面高度 46px、手机 44px，贴齐编辑区上沿；使用平直不透明底色，不做浮动圆角卡片。
+- 工具栏 position: sticky，top 为 var(--note-statusbar-height)；与状态栏零间距相接，z-index 低于状态栏，背景不透明。滚动正文时，两行连续保持在编辑区顶部。
+- Stage 25–28 的最终覆盖样式位于 src/modules/knowledge/workspace-layout.css 文件末尾。该文件在全局样式之后加载；新增相关规则时优先追加明确的 Stage 注释覆盖，不要只修改更早的旧规则后误判为最终样式已生效。
+
+### 当前尚未完成的验证
+
+GitHub Actions 已通过，但并未替代真人浏览器验收。仍需实际检查：长文滚动与两行吸附、状态栏窄屏横向滚动/标签展开/分类控件、工具栏选区格式化、快速切换笔记后的单实例和草稿隔离、PC/手机断点；以及媒体上传下载/删除、ZIP 备份恢复、离线和多设备冲突场景。未完成的验收不要仅凭 CI 通过标记为完成。
+
+下方 Stage 1–28 内容保留作为实施历史；若其中旧文字与本节冲突，以本节及当前源码为准。
+
+
 开始修改前先阅读 PROJECT_OVERVIEW.md 与 PROJECT_PROGRESS.md。
 
 ## 环境

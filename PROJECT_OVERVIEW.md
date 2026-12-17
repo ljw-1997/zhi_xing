@@ -76,7 +76,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 ## 5.1 长文阅读与写作布局
 
-Stage 6 优化编辑器长文体验：正文阅读列最大宽度约 760px；桌面正文 15px / 1.95 行高，手机正文 16px / 1.9 行高；标题、列表、引用和代码块采用独立间距与行高。编辑器上方的元信息、标签和正文提示区垂直留白已收紧。早期曾因编辑器生命周期管理不当出现重复 toolbar/contenteditable；Stage 7 的 `@tiptap/core new Editor()`、手动 ref host 与 `replaceChildren()` 方案已废弃，不得恢复。当前 Stage 9 采用 Tiptap 官方 React 集成 `useEditor + EditorContent` 管理唯一编辑器实例，`KnowledgeEditor` 只负责正文；唯一格式工具栏由 `KnowledgeWorkspace` 在编辑器外部挂载，并通过 `useEditorState` 读取状态。工具栏桌面端 `top:82px`、手机端 `top:65px` 吸顶；正文仍保持页面自然滚动。真实浏览器单实例、选区格式化及移动端吸顶验收仍待完成。
+Stage 6 优化编辑器长文体验：正文阅读列最大宽度约 760px；桌面正文 15px / 1.95 行高，手机正文 16px / 1.9 行高；标题、列表、引用和代码块采用独立间距与行高。编辑器上方的元信息、标签和正文提示区垂直留白已收紧。历史上的重复 toolbar/contenteditable 问题最终由 Stage 19 的稳定 host 架构处理：KnowledgeEditor 保留一个长期存在的 React host，在文档切换或 editorReloadKey 变化时显式创建/销毁 Tiptap Core Editor；不使用 useEditor 依赖变化重建实例，也不按文档 key 重挂 host。工具栏和正文 host 由 KnowledgeEditor 作为同级节点输出，并绑定当前 Editor。当前编辑区滚动及顶部吸附布局以 Stage 21–28 和下文第 5.5 节为准；Stage 9 的 useEditor + EditorContent 与页面自然滚动说明仅为历史记录，不再代表当前实现。
 
 Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认折叠，标题行保留附件数量、刷新与上传入口；展开使用 aria-expanded / aria-controls，点击上传会自动展开。Stage 10 起附件操作结果通过工作台统一 Toast 通知，提示不依赖附件面板是否展开。页面滚动超过 560px 后显示返回顶部浮动按钮，并尊重 prefers-reduced-motion。附件折叠、上传流程和浮动按钮的真实设备验收仍待完成。
 
@@ -114,6 +114,24 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 - 没有新增数据库表或放宽 Storage RLS；继续使用既有 private bucket、本人目录策略和 MIME/20 MB 限制。当前 Supabase bucket versioning_status 为 DISABLED，通过 Storage API 成功删除的对象不保留历史版本占用。
 - ZIP 备份递归包含 embedded-media 对象。合并恢复会根据 RPC 返回的 document_id_map 同时重写已导入笔记 JSONB 中媒体路径，再将 Storage 对象移动到新笔记目录；覆盖恢复保留原笔记 ID，无需改写路径。
 - 仍须人工验收：图片/附件插入与下载、尺寸调整、删除后 Storage 对象消失、自动保存期间删除/撤销边界、离线删除后联网清理，以及合并/覆盖恢复后媒体完整性。
+
+
+## 5.5 当前编辑器布局与双控制栏吸附（Stage 19、21、25–28）
+
+当前工作台使用固定视口布局；.note-editor 是编辑器内部的独立纵向滚动容器。其 DOM 顺序必须保持为：笔记状态栏、KnowledgeEditor 输出的富文本工具栏、稳定的正文 host、附件面板。状态栏与工具栏都是 .note-editor 的直接子节点，不能增加中间包装层，否则可能改变 sticky 的滚动参照关系。
+
+- 状态栏整合标题、文件夹、标签、更新时间、版本、同步状态及保存/收藏/归档/删除/草稿恢复等入口；采用固定单行布局，窄屏横向滚动；标签默认展示前两项，以 +N 展开其余标签。
+- 文件夹下拉使用自定义 Chevron，原生 select 箭头关闭并预留右侧空间；文件夹图标、箭头、分隔线和标签图标分别占据独立 flex 空间，避免图标重叠。
+- 状态栏 position: sticky; top: 0，桌面高 46px、手机高 44px，直接贴齐编辑区上边缘；不再表现为有圆角阴影的悬浮卡片。
+- 格式工具栏为第二条 sticky 行，top: var(--note-statusbar-height)；与状态栏之间没有垂直留白。状态栏层级更高，工具栏采用不透明背景，正文在两行下方滚动。
+- 当前最终覆盖规则位于 src/modules/knowledge/workspace-layout.css 的 Stage 25–28 区段，且该文件在全局样式后加载。后续维护时应检查 cascade 顺序，并在文件末尾追加有阶段注释的覆盖规则。
+- 上述仅涉及前端布局和交互，不改变正文 JSONB、标签语义、保存策略、Supabase schema、RLS 或 Storage 对象。
+
+## 5.6 当前编辑器生命周期不变量与验证状态
+
+KnowledgeEditor 持有一个稳定 React host（.tiptap-content-host），使用 Tiptap Core Editor 在文档切换或恢复重载时创建新实例；销毁时销毁实例并清空 host。不要恢复曾造成重复 DOM 的 EditorContent/useEditor 依赖重建路径，也不要按笔记 ID 给该 host 添加 React key。工具栏由同一组件输出并绑定对应 Editor，切换笔记时需确保旧实例回调不能覆盖当前笔记草稿。所有格式命令需恢复保存的文本选区。
+
+当前代码基线 8dab643c86b7b772ca3daa625bfde673cfa935b5 对应 GitHub Actions Run #173（ID 49999763042），TypeScript、Vite build、artifact upload 和 Pages Deploy 均成功。真实浏览器中的 toolbar/editor 单实例、长文双吸附、窄屏交互、媒体生命周期、离线与多端冲突仍需人工验收；CI 成功不能视作端到端验收完成。
 
 ## 6. 跨设备同步与冲突处理
 
