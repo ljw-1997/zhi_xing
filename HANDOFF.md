@@ -5,7 +5,8 @@
 ## 环境
 
 - Node.js 22.x；npm。
-- GitHub Pages 项目站点。
+- GitHub Pages 项目站点：https://ljw-1997.github.io/zhi_xing/
+- GitHub 仓库：ljw-1997/zhi_xing（公开仓库）。
 - Supabase Project Ref：nmaljzkxfaqnmwkdhscg。
 - Supabase 区域：eu-west-1。
 
@@ -32,11 +33,13 @@
 
 ## 环境变量
 
-本地 .env.local 与 GitHub Actions Variables：
+本地 .env.local 与 GitHub Actions Repository Variables：
 - VITE_SUPABASE_URL
 - VITE_SUPABASE_PUBLISHABLE_KEY
 
-VITE_ 变量会进入浏览器产物，只能放公开 URL 和 Publishable Key。sb_secret_、旧 service_role key 和数据库密码严禁放入 VITE_ 变量。
+workflow 也支持同名 Repository Secrets 作为 fallback。推荐将 Project URL 和 Publishable Key 放在 Repository Variables。VITE_ 变量会进入浏览器产物，只能放公开 URL 和 Publishable Key。sb_secret_、旧 service_role key 和数据库密码严禁放入 VITE_ 变量。
+
+workflow 在 build 前会校验两个变量存在，且客户端 key 必须为 sb_publishable_ 开头；若缺失或误用 Secret key，将在验证步骤明确失败。
 
 ## GitHub Pages
 
@@ -45,7 +48,7 @@ VITE_ 变量会进入浏览器产物，只能放公开 URL 和 Publishable Key�
 3. 推送 main 触发 deploy.yml。
 4. 访问 https://ljw-1997.github.io/zhi_xing/。
 
-Vite base 必须为 /zhi_xing/。
+Vite base 必须为 /zhi_xing/。Run #6（49944164160）已经完成 Build 和 Deploy；Run #7（49944168643）已通过 Supabase 变量检查、TypeScript、Vite 构建和 artifact 上传。
 
 ## Supabase
 
