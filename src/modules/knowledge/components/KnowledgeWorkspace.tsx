@@ -27,7 +27,7 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
 
-export function KnowledgeWorkspace({ client, session, onGoHome }: { client: SupabaseClient; session: Session; onGoHome: () => void }) {
+export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
@@ -350,7 +350,11 @@ export function KnowledgeWorkspace({ client, session, onGoHome }: { client: Supa
   async function goHome() {
     const saved = await persistDraft()
     if (!saved) return
-    onGoHome()
+    setFilterMode('all')
+    setActiveFolderId(null)
+    setSearchQuery('')
+    setError('')
+    setNotice('已返回全部笔记')
   }
 
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : '全部笔记'

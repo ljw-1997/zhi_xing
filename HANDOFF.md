@@ -21,12 +21,12 @@
 
 ## 目录约定
 
-- src/App.tsx：Auth 会话恢复、第一阶段统一应用首页、登录卡片，以及首页/知识空间视图切换。有效会话刷新后默认展示首页；首页 CTA 进入工作台，工作台左上角品牌 Logo 返回首页且不退出登录。
+- src/App.tsx：Auth 会话恢复和入口路由。有效会话（包括刷新恢复）直接显示 KnowledgeWorkspace；无会话时显示第一阶段品牌登录页。
 - src/lib/supabase.ts：浏览器 Supabase client。
 - src/modules/knowledge/types.ts：文件夹、文章和 Tiptap JSONB 类型及文本序列化。
 - src/modules/knowledge/services/knowledge.ts：知识库表 CRUD 和版本条件更新。
-- src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索和编辑 UI；`onGoHome` 导航前先调用 `persistDraft()`，只有保存成功才切回首页。
-- src/styles.css：全局设计 token、登录页、已登录首页入口卡片、知识库工作台、响应式样式和动效。保留原始 :root 主题变量以及 `.brand-mark` 基础样式；品牌 Logo 和新建笔记按钮有 scoped 显式样式。
+- src/modules/knowledge/components/KnowledgeWorkspace.tsx：文件夹、文章列表、搜索和编辑 UI；左上角「知行」Logo 触发 `goHome()`，先调用 `persistDraft()`，保存成功后清除筛选并返回全部笔记；保存冲突时留在当前视图。
+- src/styles.css：全局设计 token、未登录品牌登录页、知识库工作台、响应式样式和动效。保留原始 :root 主题变量以及 `.brand-mark` 基础样式；品牌 Logo 和新建笔记按钮有 scoped 显式样式。
 - supabase/migrations：只追加 SQL 迁移。
 - .github/workflows/deploy.yml：GitHub Pages 发布。
 - PROJECT_OVERVIEW.md：设计和数据模型。
