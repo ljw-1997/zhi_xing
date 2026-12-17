@@ -1203,3 +1203,59 @@
     gap: 7px;
   }
 }
+
+
+/* Stage 28: dock both editor control rows flush to the editor top edge. */
+.note-editor {
+  --note-statusbar-height: 46px;
+  padding-top: 0;
+  scroll-padding-top: calc(var(--note-statusbar-height) + 48px);
+}
+.note-editor > .note-statusbar {
+  position: sticky;
+  top: 0;
+  z-index: 22;
+  flex-basis: var(--note-statusbar-height);
+  min-height: var(--note-statusbar-height);
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+.note-editor > .tiptap-toolbar {
+  position: sticky;
+  top: var(--note-statusbar-height);
+  z-index: 21;
+  align-self: stretch;
+  flex: 0 0 auto;
+  margin: 0;
+  background: #fbfcfa;
+  border: 1px solid #e3ebe1;
+  border-radius: 0 0 9px 9px;
+  box-shadow: 0 4px 12px rgba(39, 65, 47, .07);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (max-width: 760px) {
+  .note-editor {
+    --note-statusbar-height: 44px;
+    padding-top: 0;
+  }
+  .note-editor > .note-statusbar {
+    width: calc(100% + 24px);
+    margin: 0 -12px 7px;
+    border-radius: 0;
+  }
+  .note-editor > .tiptap-toolbar {
+    top: var(--note-statusbar-height);
+    margin: 0;
+    border-radius: 0 0 8px 8px;
+  }
+}
+@media (max-width: 420px) {
+  .note-editor {
+    padding-top: 0;
+  }
+  .note-editor > .note-statusbar {
+    width: calc(100% + 18px);
+    margin: 0 -9px 7px;
+  }
+}

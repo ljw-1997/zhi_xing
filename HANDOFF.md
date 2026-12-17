@@ -299,3 +299,8 @@ The one-line status bar is divided into a flexible title zone, a folder/tag taxo
 ## Current handoff — Stage 27 fixed status-row styling
 
 The folder selector uses a custom chevron with native select appearance removed and explicit right-side padding. Folder icon, selector chevron, taxonomy divider and tag icon each have non-overlapping flex sizing and spacing; the tag icon is no longer sticky within the tag strip. The status bar remains sticky at the editor scrollport top but is no longer rendered as a floating card: it uses a flush, flat background with a bottom separator and no rounded-card shadow/backdrop. The formatting toolbar's sticky offset follows the status bar height. No note data, tag operations, save logic or Supabase resources changed. Verify on real desktop and mobile widths before considering visual acceptance complete.
+
+
+## Current handoff — Stage 28 docked status and formatting bars
+
+The status bar now begins flush with the top edge of the editor scrollport: the editor's top padding is removed and the status row no longer relies on a negative top offset. The formatting toolbar is explicitly sticky as the second docked row, with its top offset tied to the status bar height (46px desktop, 44px mobile). The status row has the higher stacking level; the toolbar has an opaque background and subtle lower separation so body content scrolls beneath both rows. Horizontal editor padding, note content, tag management, attachments, save logic, lifecycle and Supabase data are unchanged. Verify long-note scrolling, toolbar wrapping, mobile safe-area behavior and status-bar horizontal scrolling in a real browser.
