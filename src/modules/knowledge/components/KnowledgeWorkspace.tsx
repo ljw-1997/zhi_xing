@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
+  AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
   FileText, Folder, FolderPlus, LogOut, Pencil, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
@@ -1042,11 +1042,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   <span className="statusbar-divider" aria-hidden="true"/>
                   <div className="statusbar-taxonomy">
                     <label className="statusbar-folder" title="笔记分类">
-                      <Folder size={13}/>
-                      <select value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
+                      <Folder size={13} className="statusbar-folder-icon"/>
+                      <select className="statusbar-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
                         <option value="">未分类</option>
                         {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
                       </select>
+                      <ChevronDown size={12} className="statusbar-folder-chevron" aria-hidden="true"/>
                     </label>
                     <span className="statusbar-taxonomy-divider" aria-hidden="true"/>
                     <div className={showAllStatusTags ? 'statusbar-tags expanded' : 'statusbar-tags'} aria-label="笔记标签">

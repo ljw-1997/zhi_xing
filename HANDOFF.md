@@ -294,3 +294,8 @@ The editor's former top action strip, standalone title/metadata/tag card and bot
 ## Current handoff — Stage 26 status-bar hierarchy
 
 The one-line status bar is divided into a flexible title zone, a folder/tag taxonomy zone, a right-aligned updated/version/sync metadata zone, and a far-right action zone. The title retains priority width. Tags display the first two items by default, with a +N control to reveal the remaining tags and a collapse control to restore the compact view. The action zone remains sticky at the right edge when the status bar overflows horizontally; on mobile the remaining status content is horizontally scrollable. The toolbar sticky offset was adjusted to remain below the status bar. No note data or persistence logic changed. Verify desktop widths around 760–1100px, mobile horizontal scrolling, tag expansion/collapse and fixed action reachability in an actual browser.
+
+
+## Current handoff — Stage 27 fixed status-row styling
+
+The folder selector uses a custom chevron with native select appearance removed and explicit right-side padding. Folder icon, selector chevron, taxonomy divider and tag icon each have non-overlapping flex sizing and spacing; the tag icon is no longer sticky within the tag strip. The status bar remains sticky at the editor scrollport top but is no longer rendered as a floating card: it uses a flush, flat background with a bottom separator and no rounded-card shadow/backdrop. The formatting toolbar's sticky offset follows the status bar height. No note data, tag operations, save logic or Supabase resources changed. Verify on real desktop and mobile widths before considering visual acceptance complete.
