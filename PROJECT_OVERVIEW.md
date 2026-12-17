@@ -104,7 +104,7 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 
 - 正文图片和附件由 Tiptap 自定义原子节点 embeddedImage / embeddedAttachment 表示，React NodeView 负责呈现；KnowledgeEditor 仍只创建一个 EditorContent，工具栏仍由 KnowledgeWorkspace 单独挂载。
 - 媒体对象按当前用户和笔记分目录，具体路径为 <user_uuid>/<document_uuid>/embedded-media/<timestamp>-<random_uuid>-<filename>；正文 JSONB 只写 path、文件名、MIME、大小、alt 和图片宽度，不写入临时签名 URL。
-- 图片使用私有 Storage 限时签名 URL 显示，签名 URL 定期刷新；附件节点提供下载链接。图片宽度保存为 20–100% 的相对宽度，支持滑块与 50/75/100% 快捷值。
+- 图片使用私有 Storage 限时签名 URL 显示，签名 URL 定期刷新；附件节点提供下载链接。尺寸调整采用 Tiptap Core 原生 ResizableNodeView 四角拖拽并保持纵横比；拖拽结束将像素 width/height 保存至图片节点 JSONB。旧版百分比宽度数据会兼容读取，不再提供自定义滑块/快捷比例调整条。
 - 插入前校验 MIME/扩展名和 20 MB 单文件限制；上传期间禁止切换/删除当前笔记、手动保存或退出，避免尚未关联到正文的对象被留在错误文档目录。
 - 删除正文媒体节点时，先通过现有 id + user_id + version 条件更新将新 content_json 保存成功，再调用 Supabase Storage API remove() 删除不再引用的对象；绝不通过 SQL 删除 storage.objects 行。Storage 清理失败会保留待删除路径并显示错误，后续保存会再次尝试。离线编辑时对象清理推迟到联网保存成功之后。
 - 删除整篇笔记时，附件清理服务会递归遍历该笔记目录，覆盖普通附件及 embedded-media 子目录。

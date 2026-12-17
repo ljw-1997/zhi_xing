@@ -174,10 +174,11 @@
 
 - [x] 修复斜体：关闭 StarterKit 内置 italic，注册独立 italic Mark，支持 em/i HTML 解析与 em 输出，并显式设置正文 em 的斜体样式。
 - [x] 字体颜色支持多色选项；高亮支持多色底色并可清除；颜色通过 Tiptap Mark 属性保存在 content_json。
-- [x] 增加 embeddedImage 与 embeddedAttachment Tiptap 原子节点及 React NodeViews；工具栏支持插入图片/附件，图片宽度可通过滑块及 50/75/100% 快捷值调整。
+- [x] 增加 embeddedImage 与 embeddedAttachment Tiptap 原子节点；附件使用 React NodeView，图片尺寸改由 Tiptap Core 原生 ResizableNodeView 四角拖拽调整，不再使用自定义滑块及 50/75/100% 快捷值。
 - [x] 图片与附件上传至用户/笔记专属 embedded-media 私有目录；只在节点属性保存 Storage path，不持久化签名 URL；图片显示和附件下载采用限时签名 URL。
 - [x] 正文媒体单文件复用既有 20 MB 和 MIME allow list；保持当前 Storage RLS，不新增数据库迁移、不扩大访问权限。
 - [x] 媒体删除采用先保存新正文 JSONB、后调用 Storage API remove 的顺序；删除整篇笔记时递归清理普通附件及内嵌媒体子目录。上传期间禁止切换笔记、删除笔记、退出或手动保存，避免媒体上传与笔记生命周期交叉。
 - [x] ZIP 备份递归包含正文媒体；合并恢复根据 document_id_map 改写 JSONB 媒体路径，覆盖恢复沿用原路径。
 - [x] GitHub Actions Run #103（commit 284ebca4）验证备份合并媒体路径映射；Run #106（commit 87701313）TypeScript、生产构建和 GitHub Pages Deploy 均成功。
-- [ ] 用户浏览器验收：斜体、字体颜色/多色高亮、插入图片/附件、图片尺寸、删除后云端对象清理、离线删除后联网清理，以及 ZIP 合并/覆盖恢复媒体可用性。
+- [ ] 用户浏览器验收：斜体、字体颜色/多色高亮、插入图片/附件、拖拽图片四角调整尺寸并重载确认尺寸持久化、删除后云端对象清理、离线删除后联网清理，以及 ZIP 合并/覆盖恢复媒体可用性。
+- [x] 图片尺寸策略调整：使用 Tiptap 3.35.2 内置 ResizableNodeView 拖拽手柄，保持纵横比；提交后将像素 width/height 保存进图片节点 JSONB，并兼容旧版百分比 width。
