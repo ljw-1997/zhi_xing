@@ -77,7 +77,7 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 
 ## 安全
 
-不提交用户文章、附件、ZIP 备份、Secret Key、Service Role Key 或数据库密码。隐藏前端按钮不是权限控制；授权必须由 RLS/Storage policies 落实。覆盖恢复或删除操作必须二次确认并先备份。完整 ZIP 恢复必须同时处理数据库记录和 Storage 文件。
+不提交用户文章、附件、ZIP 备份、Secret Key、Service Role Key 或数据库密码。 Supabase Auth 的 Leaked Password Protection 当前按项目所有者决策暂不启用（Free 方案限制），视为已接受事项，不作为交接阻塞项；不因此调整现有 RLS、Storage policies 或其他访问控制。隐藏前端按钮不是权限控制；授权必须由 RLS/Storage policies 落实。覆盖恢复或删除操作必须二次确认并先备份。完整 ZIP 恢复必须同时处理数据库记录和 Storage 文件。
 
 
 ## Stage 3 数据安全功能
