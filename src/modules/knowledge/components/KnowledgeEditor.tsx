@@ -141,6 +141,7 @@ interface KnowledgeEditorProps {
   client: SupabaseClient
   userId: string
   documentId: string
+  editorReloadKey: number
   content: TiptapDocument
   mediaUploading: boolean
   onInsertImages: (files: File[], selection: SavedEditorSelection | null, editor: Editor) => void
@@ -213,7 +214,7 @@ function ColorMenu({
  * The parent key is the lifecycle boundary for document switches/restores.
  */
 export function KnowledgeEditor({
-  client, userId, documentId, content, mediaUploading,
+  client, userId, documentId, editorReloadKey, content, mediaUploading,
   onInsertImages, onInsertAttachments, onChange, onEditorReady,
 }: KnowledgeEditorProps) {
   const onChangeRef = useRef(onChange)
@@ -247,7 +248,7 @@ export function KnowledgeEditor({
       if (currentEditor.isDestroyed) return
       onChangeRef.current(currentEditor.getJSON() as TiptapDocument)
     },
-  }, [])
+  }, [documentId, editorReloadKey])
 
   useEffect(() => {
     if (!editor) return
