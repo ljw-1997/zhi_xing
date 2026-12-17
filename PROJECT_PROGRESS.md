@@ -250,3 +250,13 @@
 - Desktop note-list panel height now reserves the page title/intro region above the work area, so the panel's top, left, right, and bottom borders fit in the initial viewport; the list itself retains independent vertical scrolling.
 - Selecting a note scrolls the document to the selected note's title/top, using smooth scrolling unless reduced motion is enabled. Re-selecting the already-active item also returns to its top; automatic selection after filter changes does the same.
 - The target uses an 84px scroll margin to remain clear of the sticky workspace header.
+
+
+## Stage 21：固定工作台与独立滚动区域
+
+- 桌面知识库改为固定 100dvh 工作台；页面不再因笔记正文或列表内容增长而整体滚动。顶部导航、侧边栏、标题区和页脚占据固定布局空间，工作区内部严格使用 min-height:0 管理滚动边界。
+- 笔记列表面板完整固定在工作区内：面板标题固定，只让列表卡片在 .notes-list 内滚动。编辑器面板独立占据剩余高度，标题、标签、正文、附件和保存栏统一在 .note-editor 内滚动。
+- 新增折叠笔记列表入口；折叠后编辑区扩展至整行，并在编辑器工具栏（以及空状态）提供展开入口。没有宽度拖拽或自由调整宽度功能。
+- 选择笔记后只将 .note-editor 自身 scrollTop 重置到顶部，不再调用 scrollIntoView/window.scrollTo，也移除了依赖全局窗口滚动的返回顶部按钮。
+- 手机端使用紧凑的固定视口布局，列表和编辑区纵向排列且各自内部滚动；侧栏标签/文件夹仍可横向浏览。切换与折叠行为保持一致。
+- 此阶段只修改前端布局和交互，不访问或修改 Supabase 数据及 Storage 对象。GitHub Actions Build/Deploy 是发布验证依据；仍需在真实桌面与手机浏览器中检查视口高度、内部滚动、折叠/展开和连续笔记切换。

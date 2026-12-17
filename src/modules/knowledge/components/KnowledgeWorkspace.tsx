@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Archive, ArchiveRestore, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
+  AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
   FileText, Folder, FolderPlus, LogOut, Pencil, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
@@ -80,6 +80,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const selectionRequestRef = useRef(0)
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
+  const [notesCollapsed, setNotesCollapsed] = useState(false)
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -103,19 +104,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [folderBusy, setFolderBusy] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
   const [editorBinding, setEditorBinding] = useState<{ documentId: string; editor: Editor } | null>(null)
-  const [showBackToTop, setShowBackToTop] = useState(false)
   const savingDocumentIdsRef = useRef(new Set<string>())
   const savingPromisesRef = useRef(new Map<string, Promise<boolean>>())
   const draftRef = useRef({ documentId: null as string | null, hasChanges: false, version: 0 })
   const uncommittedMediaPathsRef = useRef(new Set<string>())
   const pendingMediaRemovalPathsRef = useRef(new Set<string>())
-
-  useEffect(() => {
-    const updateVisibility = () => setShowBackToTop(window.scrollY > 560)
-    updateVisibility()
-    window.addEventListener('scroll', updateVisibility, { passive: true })
-    return () => window.removeEventListener('scroll', updateVisibility)
-  }, [])
 
   // All transient workspace feedback is surfaced as a top-right toast.
   useEffect(() => {
@@ -165,11 +158,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       const target = noteEditorRef.current
       if (!target) return
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      target.scrollIntoView({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'start',
-        inline: 'nearest',
-      })
+      target.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
     })
   }, [])
 
@@ -1011,9 +1000,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>}
         </div>
 
-        <div className="knowledge-workarea">
+        <div className={notesCollapsed ? 'knowledge-workarea notes-collapsed' : 'knowledge-workarea'}>
           <section className="notes-panel">
-            <div className="panel-heading"><div><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div><ChevronDown size={15}/></div>
+            <div className="panel-heading">
+              <div><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
+              <button type="button" className="notes-collapse-button" onClick={() => setNotesCollapsed(true)} aria-label="折叠笔记列表" title="折叠笔记列表">
+                <ChevronLeft size={16}/>
+              </button>
+            </div>
             {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
               visibleDocuments.length === 0 ?
                 <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
@@ -1031,7 +1025,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <section className="editor-panel">
             {activeDocument ? <>
               <div className="editor-toolbar">
-                <div className="editor-breadcrumb"><FileText size={15}/><span>{folders.find((folder) => folder.id === activeDocument.folder_id)?.name ?? '未分类'}</span></div>
+                <div className="editor-toolbar-leading">
+                  {notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}
+                  <div className="editor-breadcrumb"><FileText size={15}/><span>{folders.find((folder) => folder.id === activeDocument.folder_id)?.name ?? '未分类'}</span></div>
+                </div>
                 <div className="editor-actions">
                   <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active' : 'editor-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={17} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
                   <button className="editor-icon-button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}>{activeDocument.is_archived ? <ArchiveRestore size={16}/> : <Archive size={16}/>}</button>
@@ -1073,19 +1070,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 </div>
 
               </div>
-            </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
+            </> : <div className="editor-empty">{notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
       </div>
     </main>
-
-    {showBackToTop && <button type="button" className="back-to-top"
-      onClick={() => {
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
-      }}
-      aria-label="返回页面顶部" title="返回页面顶部"><ArrowUp size={18}/><span>顶部</span></button>}
 
     {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); clearAllDocumentDrafts(); setEditorReloadKey((current) => current + 1); clearAllDocumentStatuses(); setError(""); }}/>} 
 

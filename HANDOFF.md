@@ -262,3 +262,10 @@ The editor no longer uses Tiptap React's `EditorContent/useEditor` pair for docu
 ## Stage 20 — Layout and navigation behavior
 
 The desktop note-list panel height reserves approximately 250px for the sticky top bar, page heading and intro above the workspace. Use the final desktop .notes-panel rule in src/styles.css; its internal .notes-list remains independently scrollable. When a user selects a note, scrollSelectedNoteToTop() scrolls the .note-editor title area to the top of the viewport (84px scroll margin) and honors reduced-motion preferences. The same behavior applies to reselecting the active note and auto-selection after filters change. No cloud records or Storage objects are modified by this UI change.
+
+
+## Current handoff — Stage 21 fixed workspace and collapse-only note list
+
+The knowledge workspace now uses a fixed 100dvh layout instead of document-level scrolling. The desktop sidebar/top bar/page heading remain in their layout regions; the note list has a fixed panel heading and scrolls only within .notes-list. The editor independently scrolls within .note-editor, including title, metadata, tags, rich-text body, attachments and save footer. The note list can be collapsed; the editor expands to the available width and provides an expand action in the editor toolbar (or empty state). There is no draggable width adjustment.
+
+Selection navigation resets .note-editor.scrollTop to zero; it no longer scrolls the window or calls scrollIntoView. The window-dependent back-to-top control was removed. Mobile uses a compact viewport-contained layout with the note list and editor stacked as separate internal scroll areas. No Supabase data or Storage objects were changed. Verify the latest GitHub Actions Build and Pages Deploy, then manually test desktop/mobile scrolling, collapse/expand, and rapid note selection in a real browser.
