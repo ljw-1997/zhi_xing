@@ -482,3 +482,115 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 .attachment-open{width:28px;height:28px;display:grid;place-items:center;flex:none;border:0;border-radius:6px;background:transparent;color:#829486}
 .attachment-open:hover{background:#edf4eb;color:#547557}
 @media(max-width:420px){.attachment-open{width:26px;height:26px}}
+
+/* Stage 5: predictable page scrolling across desktop and mobile. */
+.knowledge-topbar{
+  position:sticky;
+  top:0;
+  z-index:18;
+  background:rgba(250,252,249,.92);
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+}
+@media(min-width:761px){
+  .knowledge-sidebar{
+    position:sticky;
+    top:0;
+    align-self:start;
+    height:100vh;
+    height:100dvh;
+    min-height:0;
+    max-height:100dvh;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-width:thin;
+    scrollbar-color:#d9e3d8 transparent;
+  }
+  .folder-list{display:grid;gap:2px}
+}
+@media(max-width:760px){
+  .knowledge-sidebar{
+    position:static;
+    height:auto;
+    max-height:none;
+    min-height:0;
+    overflow:visible;
+  }
+  .knowledge-topbar{
+    top:0;
+    z-index:24;
+  }
+  .tag-section{
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    margin-top:9px;
+    padding:2px 0 5px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-inline:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+    scrollbar-color:#d9e3d8 transparent;
+  }
+  .tag-section .folder-section-heading{
+    position:sticky;
+    left:0;
+    z-index:1;
+    width:auto;
+    flex:0 0 auto;
+    padding:0 5px 0 2px;
+    background:#fbfcfa;
+  }
+  .tag-section .folder-section-heading svg{display:none}
+  .tag-section .sidebar-tag{
+    width:auto;
+    max-width:min(52vw,180px);
+    min-width:max-content;
+    flex:0 0 auto;
+    height:30px;
+    padding:0 9px;
+  }
+  .folder-section{min-width:0;margin-top:10px}
+  .folder-section-heading{padding-bottom:6px}
+  .folder-list{
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    padding:0 0 5px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-inline:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+    scrollbar-color:#d9e3d8 transparent;
+  }
+  .folder-row{
+    width:auto;
+    flex:0 0 auto;
+    margin:0;
+  }
+  .folder-row .folder-item{
+    width:auto;
+    max-width:180px;
+    height:30px;
+    padding:0 9px;
+    border:1px solid #edf1eb;
+    font-size:10px;
+  }
+  .folder-row .folder-item small,.folder-delete{display:none}
+  .folder-empty{flex:0 0 auto;margin:0 8px}
+  .notes-panel{
+    max-height:none;
+    overflow:visible;
+  }
+  .notes-list{
+    max-height:none;
+    overflow:visible;
+  }
+}
+
