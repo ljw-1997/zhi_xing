@@ -88,7 +88,9 @@ export async function uploadStorageObject(
   if (sessionError) throw sessionError
   if (!session?.access_token) throw new Error('登录状态已失效，请重新登录后上传附件。')
 
-  if (!supabaseUrl || !supabasePublishableKey) {
+  const storageUrl = supabaseUrl
+  const publishableKey = supabasePublishableKey
+  if (!storageUrl || !publishableKey) {
     throw new Error('Supabase 上传配置不可用，请刷新页面后重试。')
   }
 
@@ -108,12 +110,12 @@ export async function uploadStorageObject(
     let latestUploadedBytes = 0
 
     const upload = new TusUpload(file, {
-      endpoint: getTusUploadEndpoint(supabaseUrl),
+      endpoint: getTusUploadEndpoint(storageUrl),
       retryDelays: [...TUS_RETRY_DELAYS_MS],
       chunkSize: TUS_CHUNK_SIZE_BYTES,
       headers: {
         authorization: 'Bearer ' + session.access_token,
-        apikey: supabasePublishableKey,
+        apikey: publishableKey,
         ...(upsert ? { 'x-upsert': 'true' } : {}),
       },
       metadata: {
