@@ -44,6 +44,23 @@ export async function removeKnowledgeFolder(client: SupabaseClient, userId: stri
   if (error) throw error
 }
 
+export async function updateKnowledgeFolder(
+  client: SupabaseClient,
+  userId: string,
+  folderId: string,
+  name: string,
+): Promise<KnowledgeFolder> {
+  const { data, error } = await client
+    .from('knowledge_folders')
+    .update({ name: name.trim() })
+    .eq('id', folderId)
+    .eq('user_id', userId)
+    .select('id,user_id,name,created_at,updated_at')
+    .single()
+  if (error) throw error
+  return data as KnowledgeFolder
+}
+
 export async function createKnowledgeDocument(client: SupabaseClient, userId: string, folderId: string | null): Promise<KnowledgeDocument> {
   const { data, error } = await client
     .from('knowledge_documents')

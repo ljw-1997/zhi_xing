@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  Archive, ArchiveRestore, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  AlertCircle, Archive, ArchiveRestore, ArrowUp, BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
+  FileText, Folder, FolderPlus, LogOut, Pencil, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
-  listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeFolder,
+  listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import { removeKnowledgeAttachments } from '../services/attachments'
@@ -57,6 +57,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [showFolderDialog, setShowFolderDialog] = useState(false)
   const [showDataDialog, setShowDataDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
   const [localDraftAvailable, setLocalDraftAvailable] = useState<OfflineDraft | null>(null)
   const [recoveryPending, setRecoveryPending] = useState(false)
   const [localDraftSaving, setLocalDraftSaving] = useState(false)
@@ -68,7 +69,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [showBackToTop, setShowBackToTop] = useState(false)
   const savingRef = useRef(false)
   const savingPromiseRef = useRef<Promise<boolean> | null>(null)
-  const draftRef = useRef({ documentId: null as string | null, hasChanges: false })
+  const draftRef = useRef({ documentId: null as string | null, hasChanges: false, version: 0 })
 
   useEffect(() => {
     const updateVisibility = () => setShowBackToTop(window.scrollY > 560)
@@ -76,6 +77,25 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     window.addEventListener('scroll', updateVisibility, { passive: true })
     return () => window.removeEventListener('scroll', updateVisibility)
   }, [])
+
+  // All transient workspace feedback is surfaced as a top-right toast.
+  useEffect(() => {
+    if (!error) return
+    const timer = window.setTimeout(() => setError(''), 6500)
+    return () => window.clearTimeout(timer)
+  }, [error])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 3800)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  useEffect(() => {
+    if (!localDraftError) return
+    const timer = window.setTimeout(() => setLocalDraftError(''), 6500)
+    return () => window.clearTimeout(timer)
+  }, [localDraftError])
 
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
@@ -118,7 +138,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     JSON.stringify(contentJson) !== JSON.stringify(activeDocument.content_json) ||
     JSON.stringify(tags) !== JSON.stringify(activeDocument.tags ?? [])
   ))
-  draftRef.current = { documentId: selectedDocumentId, hasChanges }
+  draftRef.current = { documentId: selectedDocumentId, hasChanges, version: activeDocument?.version ?? 0 }
 
   const refresh = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -298,16 +318,26 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         event: '*', schema: 'public', table: 'knowledge_documents',
         filter: 'user_id=eq.' + userId,
       }, (payload) => {
-        const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as { id?: string } | undefined
-        if (row?.id && row.id === draftRef.current.documentId && savingRef.current) {
-          return
-        }
-        if (row?.id && row.id === draftRef.current.documentId && draftRef.current.hasChanges) {
+        const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as
+          { id?: string; version?: number } | undefined
+        const isActiveDocument = Boolean(row?.id && row.id === draftRef.current.documentId)
+
+        // Ignore our own in-flight writes and Realtime echoes already reflected
+        // in the active document version. Only a newer cloud version is a conflict.
+        if (isActiveDocument && savingRef.current) return
+        if (
+          isActiveDocument &&
+          payload.eventType !== 'DELETE' &&
+          typeof row?.version === 'number' &&
+          row.version <= draftRef.current.version
+        ) return
+
+        if (isActiveDocument && draftRef.current.hasChanges) {
           setConflict(true)
           setError('另一设备修改了当前笔记。你的本地草稿仍保留，停止自动保存以避免覆盖。')
           return
         }
-        if (row?.id && row.id === draftRef.current.documentId) {
+        if (isActiveDocument) {
           void refresh(true).then(() => setEditorReloadKey((current) => current + 1))
         } else {
           void refresh(true)
@@ -365,32 +395,52 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setError('')
     setNotice('')
     try {
-      const created = await createKnowledgeDocument(client, userId, filterMode === 'folder' ? activeFolderId : null)
+      const targetFolderId = filterMode === 'folder' ? activeFolderId : null
+      const created = await createKnowledgeDocument(client, userId, targetFolderId)
       setDocuments((current) => [created, ...current])
-      setFilterMode('all')
-      setActiveTag(null)
-      setSelectedDocumentId(created.id)
+      const targetFolder = folders.find((folder) => folder.id === targetFolderId)
+      setNotice(targetFolder
+        ? '已在「' + targetFolder.name + '」中新建笔记，当前文件夹视图保持不变。'
+        : '笔记已创建，当前视图保持不变。')
+      // Preserve filter, folder, scroll position and current editor selection.
+      // The new note is added to the current list without navigating away.
     } catch (createError) {
       setError('新建笔记失败：' + getErrorMessage(createError))
     }
   }
 
+  function openFolderDialog(folder?: KnowledgeFolder) {
+    setEditingFolderId(folder?.id ?? null)
+    setFolderName(folder?.name ?? '')
+    setError('')
+    setShowFolderDialog(true)
+  }
+
   async function createFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!folderName.trim()) return
+    const normalizedName = folderName.trim()
+    if (!normalizedName) return
     setFolderBusy(true)
     setError('')
     try {
-      const created = await createKnowledgeFolder(client, userId, folderName)
-      setFolders((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')))
+      if (editingFolderId) {
+        const updated = await updateKnowledgeFolder(client, userId, editingFolderId, normalizedName)
+        setFolders((current) => current.map((folder) => folder.id === updated.id ? updated : folder)
+          .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')))
+        setNotice('文件夹名称已更新')
+      } else {
+        const created = await createKnowledgeFolder(client, userId, normalizedName)
+        setFolders((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')))
+        setFilterMode('folder')
+        setActiveFolderId(created.id)
+        setActiveTag(null)
+        setNotice('文件夹已创建')
+      }
       setFolderName('')
+      setEditingFolderId(null)
       setShowFolderDialog(false)
-      setFilterMode('folder')
-      setActiveFolderId(created.id)
-      setActiveTag(null)
-      setNotice('文件夹已创建')
     } catch (folderError) {
-      setError('创建文件夹失败：' + getErrorMessage(folderError))
+      setError((editingFolderId ? '修改文件夹名称失败：' : '创建文件夹失败：') + getErrorMessage(folderError))
     } finally {
       setFolderBusy(false)
     }
@@ -554,23 +604,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (signOutError) setError('退出登录失败：' + signOutError.message)
   }
 
-  async function goHome() {
-    const saved = await persistDraft()
-    if (!saved) return
-    setFilterMode('all')
-    setActiveFolderId(null)
-    setActiveTag(null)
-    setSearchQuery('')
-    setError('')
-    setNotice('已返回全部笔记')
-  }
-
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
   return <div className="knowledge-shell">
     <aside className="knowledge-sidebar">
-      <a className="knowledge-brand" href="#home" onClick={(event) => { event.preventDefault(); void goHome() }} aria-label="返回知行首页" title="返回知行首页"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></a>
-      <button className="new-note-button" onClick={() => void createDocument()}><Plus size={17}/>新建笔记</button>
+      <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">
         <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null) }}>
@@ -585,17 +623,20 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </nav>
       {availableTags.length > 0 && <div className="tag-section">
         <div className="folder-section-heading"><span>标签</span><Tag size={14}/></div>
-        {availableTags.map((tag) => <button key={tag} className={filterMode === 'tag' && activeTag === tag ? 'sidebar-tag selected' : 'sidebar-tag'} onClick={() => { setFilterMode('tag'); setActiveFolderId(null); setActiveTag(tag) }}><span># {tag}</span><small>{documents.filter((item) => !item.is_archived && item.tags?.includes(tag)).length}</small></button>)}
+        <div className="tag-list">{availableTags.map((tag) => <button key={tag} className={filterMode === 'tag' && activeTag === tag ? 'sidebar-tag selected' : 'sidebar-tag'} onClick={() => { setFilterMode('tag'); setActiveFolderId(null); setActiveTag(tag) }}><span># {tag}</span><small>{documents.filter((item) => !item.is_archived && item.tags?.includes(tag)).length}</small></button>)}</div>
       </div>}
       <div className="folder-section">
-        <div className="folder-section-heading"><span>文件夹</span><button onClick={() => setShowFolderDialog(true)} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
+        <div className="folder-section-heading"><span>文件夹</span><button onClick={() => openFolderDialog()} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
         {folders.length === 0 ? <p className="folder-empty">还没有文件夹</p> :
           <div className="folder-list">{folders.map((folder) => <div className="folder-row" key={folder.id}>
             <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null) }}>
               <Folder size={16}/><span>{folder.name}</span>
               <small>{documents.filter((item) => item.folder_id === folder.id && !item.is_archived).length}</small>
             </button>
-            <button className="folder-delete" onClick={() => void deleteFolder(folder)} aria-label={'删除文件夹 ' + folder.name} title="删除文件夹"><Trash2 size={13}/></button>
+            <div className="folder-actions">
+              <button className="folder-rename" onClick={() => openFolderDialog(folder)} aria-label={'重命名文件夹 ' + folder.name} title="重命名文件夹"><Pencil size={13}/></button>
+              <button className="folder-delete" onClick={() => void deleteFolder(folder)} aria-label={'删除文件夹 ' + folder.name} title="删除文件夹"><Trash2 size={13}/></button>
+            </div>
           </div>)}</div>}
       </div>
       <div className="sidebar-bottom">
@@ -618,8 +659,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <button className="create-note-action" onClick={() => void createDocument()}><FilePlus2 size={17}/>新建笔记</button>
         </div>
 
-        {error && <div className="knowledge-alert error-alert" role="alert">{error}</div>}
-        {notice && !error && <div className="knowledge-alert success-alert"><Check size={15}/>{notice}</div>}
+        <div className="toast-stack" aria-live="polite" aria-atomic="false">
+          {error && <div className="workspace-toast error-toast" role="alert"><AlertCircle size={17}/><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="关闭提示"><X size={15}/></button></div>}
+          {notice && <div className="workspace-toast success-toast" role="status"><Check size={17}/><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="关闭提示"><X size={15}/></button></div>}
+          {localDraftError && <div className="workspace-toast error-toast" role="alert"><AlertCircle size={17}/><span>{localDraftError}</span><button type="button" onClick={() => setLocalDraftError('')} aria-label="关闭提示"><X size={15}/></button></div>}
+        </div>
         {localDraftAvailable && <div className="local-draft-banner" role="status" aria-live="polite">
           <div><b>发现本机未同步草稿</b><span>保存于 {new Date(localDraftAvailable.saved_at).toLocaleString('zh-CN')} · 基于云端版本 {localDraftAvailable.base_version}</span></div>
           <button onClick={restoreLocalDraft}>恢复草稿</button><button className="local-draft-discard" onClick={() => void discardLocalDraft()}>丢弃</button>
@@ -627,8 +671,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         {recoveryPending && <div className="local-draft-confirm" role="status" aria-live="polite">
           本机草稿已放入编辑器。检查无误后，请点击下方“确认保存恢复草稿”；此操作才会同步到云端。
         </div>}
-        {localDraftError && <div className="local-draft-error" role="status">{localDraftError}</div>}
-        {conflict && <div className="conflict-banner"><span>当前笔记存在云端新版本，本地草稿已保留。</span><button onClick={() => void loadCloudVersion()}>载入云端版本</button></div>}
 
         <div className="knowledge-workarea">
           <section className="notes-panel">
@@ -680,7 +722,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline}/>
                 <div className="editor-footer">
                   <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
-                  <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving || conflict}>{saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>
+                  {conflict
+                    ? <button className="save-note-button conflict-load-button" type="button" onClick={() => void loadCloudVersion()}><Cloud size={15}/>载入云端版本</button>
+                    : <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving}>{saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
                 </div>
               </div>
             </> : <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
@@ -702,11 +746,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
       <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
         <div className="dialog-heading"><div className="dialog-icon"><FolderPlus size={19}/></div><button onClick={() => setShowFolderDialog(false)} aria-label="关闭"><X size={18}/></button></div>
-        <h2 id="folder-dialog-title">创建文件夹</h2><p>用文件夹整理不同主题的笔记。</p>
+        <h2 id="folder-dialog-title">{editingFolderId ? '重命名文件夹' : '创建文件夹'}</h2><p>{editingFolderId ? '修改文件夹名称，不会影响其中的笔记。' : '用文件夹整理不同主题的笔记。'}</p>
         <form onSubmit={createFolder}>
           <label htmlFor="folder-name">文件夹名称</label>
           <input id="folder-name" autoFocus maxLength={60} value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="例如：工作、阅读、灵感" required/>
-          <div className="dialog-actions"><button type="button" className="dialog-cancel" onClick={() => setShowFolderDialog(false)}>取消</button><button type="submit" className="dialog-confirm" disabled={folderBusy || !folderName.trim()}>{folderBusy ? '正在创建…' : '创建文件夹'}</button></div>
+          <div className="dialog-actions"><button type="button" className="dialog-cancel" onClick={() => { setShowFolderDialog(false); setEditingFolderId(null); setFolderName('') }}>取消</button><button type="submit" className="dialog-confirm" disabled={folderBusy || !folderName.trim()}>{folderBusy ? '正在保存…' : editingFolderId ? '保存名称' : '创建文件夹'}</button></div>
         </form>
       </section>
     </div>}

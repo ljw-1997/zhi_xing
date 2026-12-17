@@ -829,3 +829,100 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 @media(prefers-reduced-motion:reduce){
   .tiptap-toolbar{scroll-behavior:auto;transition:none}
 }
+
+
+/* Stage 10: fixed-height sidebar with independently scrollable taxonomy lists. */
+@media(min-width:761px){
+  .knowledge-sidebar{
+    height:100dvh;
+    max-height:100dvh;
+    overflow:hidden;
+    overscroll-behavior:none;
+  }
+  .tag-section,.folder-section{min-height:0;flex:0 1 auto}
+  .tag-list{
+    display:grid;
+    gap:2px;
+    max-height:clamp(72px,17dvh,170px);
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-width:thin;
+    scrollbar-color:#d9e3d8 transparent;
+  }
+  .folder-list{
+    max-height:clamp(96px,22dvh,220px);
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-width:thin;
+    scrollbar-color:#d9e3d8 transparent;
+  }
+  .sidebar-bottom{flex:0 0 auto}
+}
+.knowledge-sidebar .knowledge-brand{cursor:default;user-select:none}
+.knowledge-sidebar .folder-actions{display:flex;align-items:center;gap:2px;flex:none;opacity:0;transition:opacity .15s ease}
+.knowledge-sidebar .folder-row:hover .folder-actions,
+.knowledge-sidebar .folder-actions:focus-within{opacity:1}
+.knowledge-sidebar .folder-rename,
+.knowledge-sidebar .folder-delete{width:24px;height:25px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#85968a}
+.knowledge-sidebar .folder-rename:hover{background:#eaf1e8;color:#46694c}
+.knowledge-sidebar .folder-delete:hover{background:#fbeeed;color:#b95f55}
+@media(max-width:760px){
+  .knowledge-sidebar{height:auto;max-height:none;overflow:visible}
+  .tag-list{
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    max-height:none;
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-inline:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+  }
+  .folder-list{max-height:none;overflow-x:auto;overflow-y:hidden}
+  .knowledge-sidebar .folder-actions{opacity:1}
+  .knowledge-sidebar .folder-rename,.knowledge-sidebar .folder-delete{width:23px;height:25px}
+}
+
+/* Stage 10: all transient feedback uses the same auto-dismiss toast stack. */
+.toast-stack{
+  position:fixed;
+  top:88px;
+  right:22px;
+  z-index:90;
+  display:grid;
+  gap:9px;
+  width:min(410px,calc(100vw - 32px));
+  pointer-events:none;
+}
+.workspace-toast{
+  display:grid;
+  grid-template-columns:18px minmax(0,1fr) 24px;
+  align-items:start;
+  gap:10px;
+  padding:12px 13px;
+  border:1px solid #e1e9df;
+  border-radius:11px;
+  background:#fffffff5;
+  box-shadow:0 12px 34px rgba(31,55,42,.16);
+  color:#52675a;
+  font-size:11px;
+  line-height:1.65;
+  animation:toast-enter .2s ease both;
+  pointer-events:auto;
+}
+.workspace-toast>svg{margin-top:1px;flex:none}
+.workspace-toast>span{min-width:0;overflow-wrap:anywhere}
+.workspace-toast>button{width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#8d9a90}
+.workspace-toast>button:hover{background:#f0f4ef;color:#4c6554}
+.error-toast{border-color:#efd9d5;background:#fffaf9;color:#9b514a}
+.error-toast>svg{color:#b86a60}
+.success-toast{border-color:#deeadb;background:#fbfef9;color:#5f7d63}
+.success-toast>svg{color:#719775}
+@keyframes toast-enter{from{opacity:0;transform:translate3d(12px,-5px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.conflict-load-button{background:#8d6840}
+.conflict-load-button:hover{background:#755332}
+@media(max-width:760px){.toast-stack{top:66px;right:12px;width:min(390px,calc(100vw - 24px))}}
+@media(prefers-reduced-motion:reduce){.workspace-toast{animation:none}}
