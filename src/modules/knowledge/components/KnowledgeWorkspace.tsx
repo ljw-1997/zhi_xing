@@ -158,7 +158,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(statusbarLayoutStorageKey)
-      const restored = stored ? normalizeStatusbarGroupShares(JSON.parse(stored)) : [...DEFAULT_STATUSBAR_GROUP_SHARES]
+      const restored = stored ? normalizeStatusbarGroupShares(JSON.parse(stored)) : [...DEFAULT_STATUSBAR_GROUP_SHARES] as StatusbarGroupShares
       statusbarSharesRef.current = restored
       setStatusbarShares(restored)
     } catch {
