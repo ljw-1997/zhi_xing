@@ -53,7 +53,7 @@ function Login({ client }: { client: SupabaseClient }) {
 function Workspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const modules = [
     [BookOpenText, '知识库', '富文本编辑、分类、标签与搜索', '下一阶段'],
-    [Cloud, '跨设备同步', 'PC 与手机浏览器共用云端数据', '基础已接入'],
+    [Cloud, '云端数据同步', '登录认证已接入，实时数据同步待开发', '第二阶段'],
     [HardDrive, '数据备份', '完整 ZIP 导出、校验与恢复', '规划中'],
     [Database, '存储管理', '数据库、附件用量与空间预警', '规划中'],
   ] as const
@@ -99,7 +99,7 @@ export default function App() {
       <main className="landing">
         <header className="topbar"><a className="brand" href="#home"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL WORKSPACE</small></span></a><span className="private"><i/>PRIVATE BY DESIGN</span></header>
         <section className="hero">
-          <div className="hero-copy"><p className="eyebrow">A SPACE TO THINK & DO</p><h1>让知识有序，<br/><em>让行动发生。</em></h1><p className="muted description">你的个人知识与信息管理空间。记录灵感、整理经验，让每一次思考都能成为下一步行动的起点。</p><div className="points"><span><CheckCircle2 size={16}/>跨设备云端同步</span><span><CheckCircle2 size={16}/>个人数据私有存储</span></div></div>
+          <div className="hero-copy"><p className="eyebrow">A SPACE TO THINK & DO</p><h1>让知识有序，<br/><em>让行动发生。</em></h1><p className="muted description">你的个人知识与信息管理空间。记录灵感、整理经验，让每一次思考都能成为下一步行动的起点。</p><div className="points"><span><CheckCircle2 size={16}/>PC 与手机浏览器访问</span><span><CheckCircle2 size={16}/>账号级数据权限隔离</span></div></div>
           <div className="hero-aside">{isSupabaseConfigured && supabase ? <Login client={supabase}/> : <section className="notice"><div className="auth-icon"><Cloud size={20}/></div><h2>还差一步：连接云端项目</h2><p>在本地 .env.local 或 GitHub Actions Variables 中设置：</p><pre>VITE_SUPABASE_URL=项目 URL<br/>VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_…</pre><p className="notice-foot">只使用 Publishable Key。不要将 Secret Key 或 Service Role Key 放入前端或公开仓库。</p></section>}</div>
         </section>
         <footer>知行 · PERSONAL KNOWLEDGE SPACE <span>持续沉淀，知行合一。</span></footer>
