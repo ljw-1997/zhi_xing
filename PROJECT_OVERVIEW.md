@@ -72,7 +72,7 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、字体颜色、多色高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。格式 mark 与文本对齐属性持久化在 ProseMirror JSONB 的 content_json 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。传统附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；正文内图片/附件由 EmbeddedMedia.tsx 的 Tiptap 自定义节点管理：图片采用 Tiptap Core 原生 ResizableNodeView 拖拽缩放，附件采用 Tiptap React NodeView；支持插入、图片尺寸持久化及附件下载。所有文件保存在用户 UUID / 笔记 UUID 的私有 Storage 路径下，正文媒体使用 embedded-media 子目录，单文件上限 20 MB，复用私有桶 MIME allow list 和 Storage RLS。正文 JSONB 仅保存对象路径与媒体元数据，不保存签名 URL；数据库不把 HTML 设为唯一数据源。
 
-工作台滚动规则（Stage 5 / 10 / 15 / 16）：PC 端侧栏固定为视口高度（100dvh）并设置 overflow:hidden；标签 .tag-list、文件夹 .folder-list 各自独立纵向滚动。笔记面板 .notes-panel 使用 sticky 定位并按视口动态计算高度，面板标题固定，只有 .notes-list 内容区独立纵向滚动。保存状态与「立即保存」入口位于正文/附件之后的底部 sticky 操作栏。顶部格式工具栏保持吸顶。手机端（<=760px）侧栏恢复自然布局，标签和文件夹列表分别横向滚动，笔记列表与正文随页面自然展开，不设置固定纵向高度、sticky 或纵向内滚动。真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
+工作台滚动规则（Stage 5 / 10 / 15 / 16 / 17）：PC 端侧栏固定为视口高度（100dvh）并设置 overflow:hidden；标签 .tag-list、文件夹 .folder-list 各自独立纵向滚动。整个 .notes-panel（包括标题栏和卡片区）使用 sticky 固定，并按可用视口高度动态计算；只有列表卡片区内部滚动。保存状态与「立即保存」入口位于正文/附件之后的底部 sticky 操作栏。顶部格式工具栏跟随当前笔记编辑器挂载。手机端（<=760px）侧栏恢复自然布局，标签和文件夹列表分别横向滚动，笔记列表与正文随页面自然展开，不设置固定纵向高度、sticky 或纵向内滚动。真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
 
 ## 5.1 长文阅读与写作布局
 
@@ -142,8 +142,11 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 严格 TypeScript；package-lock.json（lockfileVersion 3）已提交，GitHub Actions 使用 npm ci；提交前跑 npm run typecheck 和 npm run build。每次数据库迁移后核验表、索引、GRANT、RLS 和 Storage policies。业务查询需有加载、空和错误状态。移动端覆盖 360px；键盘操作使用 :focus-visible 焦点环；动效响应 prefers-reduced-motion。 页面滚动验收需覆盖 360px/390px 手机、平板与桌面视口高度；检查固定顶栏、PC 侧栏固定及标签/文件夹列表独立滚动、手机分类横向滚动、焦点可见性和弹窗层级。
 
 
-## 11. 笔记切换隔离与操作栏布局（Stage 16）
+## 11. 笔记切换隔离与操作栏布局（Stage 16–17）
 
 编辑器的 onUpdate 直接同步发布 JSON，避免旧编辑器卸载后仍有排队的微任务将旧正文写入当前共享草稿；Workspace 回调必须对照当前文档 ID。KnowledgeEditor 使用文档 ID 作为 React key 生命周期边界，不能移除。恢复本机草稿时需同时调用当前 editor 的 setContent 更新实际画面，不能只改 React 状态。
 
 桌面端笔记列表采用 sticky 面板，列表标题固定，列表项区域在面板内部独立滚动，整体高度随视口计算；手机端恢复自然布局与页面纵向滚动。保存状态、立即保存、恢复草稿与冲突载入操作统一放在编辑器正文及附件后的底部 sticky 栏。云端笔记数据保持不变；当前只读核查显示 14 篇中 12 篇为空白初始正文，另 2 篇正文内容不同，未发现已填写笔记完全重复。
+
+
+草稿状态已进一步强化为按 documentId 隔离的 EditableDocumentDraft（title/contentJson/tags），视图只接受与当前 activeDocument.id 相同的草稿；状态更新器再次校验选择 ID，拒绝旧编辑器迟到回调。KnowledgeToolbar 现位于对应 KnowledgeEditor 内，和 EditorContent 同属一份笔记的组件生命周期，不再由父组件根据异步 editorBinding 单独挂载。桌面端整个笔记列表面板（标题与列表）固定于视口，卡片区内部独立滚动；手机端自然页面滚动。
