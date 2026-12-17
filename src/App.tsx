@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import {
-  ArrowRight, ArrowUpRight, BookOpenText, CheckCircle2, Cloud,
-  Database, HardDrive, KeyRound, LockKeyhole, LogOut, Mail, ShieldCheck,
+  ArrowRight, CheckCircle2, Cloud, KeyRound, LockKeyhole, Mail,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { KnowledgeWorkspace } from './modules/knowledge/components/KnowledgeWorkspace'
 
 function Login({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
@@ -50,29 +50,6 @@ function Login({ client }: { client: SupabaseClient }) {
   </section>
 }
 
-function Workspace({ client, session }: { client: SupabaseClient; session: Session }) {
-  const modules = [
-    [BookOpenText, '知识库', '富文本编辑、分类、标签与搜索', '下一阶段'],
-    [Cloud, '云端数据同步', '登录认证已接入，实时数据同步待开发', '第二阶段'],
-    [HardDrive, '数据备份', '完整 ZIP 导出、校验与恢复', '规划中'],
-    [Database, '存储管理', '数据库、附件用量与空间预警', '规划中'],
-  ] as const
-  return <main className="workspace">
-    <header className="topbar">
-      <a className="brand" href="#home"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL WORKSPACE</small></span></a>
-      <div className="account"><span>{session.user.email}</span><button className="icon-button" onClick={() => client.auth.signOut()} aria-label="退出登录"><LogOut size={17}/></button></div>
-    </header>
-    <section className="welcome">
-      <div><p className="eyebrow">YOUR SPACE, YOUR KNOWLEDGE</p><h1>把知识，变成行动。</h1><p className="muted">一个属于自己的数字空间，从整理、沉淀到持续成长。</p></div>
-      <div className="orbit" aria-hidden="true"><span>知</span></div>
-    </section>
-    <div className="section-heading"><div><p className="eyebrow">YOUR TOOLKIT</p><h2>个人工作台</h2></div><span className="connected"><i/>云端账号已连接</span></div>
-    <section className="cards" aria-label="功能模块">{modules.map(([Icon, title, detail, state]) => <article className="module" key={title}><div className="module-icon"><Icon size={20}/></div><small>{state}</small><h3>{title}</h3><p>{detail}</p><div className="module-bottom">模块入口 <ArrowUpRight size={16}/></div></article>)}</section>
-    <section className="foundation"><b><ShieldCheck size={18}/>基础环境状态</b><div><span><CheckCircle2 size={15}/>身份认证已连接</span><span><CheckCircle2 size={15}/>HTTPS 浏览器访问</span><span><CheckCircle2 size={15}/>模块化工程已建立</span></div></section>
-    <footer>知行 · 个人知识空间 <span>持续沉淀，知行合一。</span></footer>
-  </main>
-}
-
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
@@ -95,7 +72,7 @@ export default function App() {
 
   return <div className="app">
     {loading ? <div className="loading"><span>知</span><p>正在准备你的空间…</p></div> :
-      session && supabase ? <Workspace client={supabase} session={session}/> :
+      session && supabase ? <KnowledgeWorkspace client={supabase} session={session}/> :
       <main className="landing">
         <header className="topbar"><a className="brand" href="#home"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL WORKSPACE</small></span></a><span className="private"><i/>PRIVATE BY DESIGN</span></header>
         <section className="hero">
