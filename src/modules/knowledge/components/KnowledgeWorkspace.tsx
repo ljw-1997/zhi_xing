@@ -59,6 +59,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [folderName, setFolderName] = useState('')
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
   const [localDraftAvailable, setLocalDraftAvailable] = useState<OfflineDraft | null>(null)
+  const [showLocalDraftToast, setShowLocalDraftToast] = useState(false)
   const [recoveryPending, setRecoveryPending] = useState(false)
   const [localDraftSaving, setLocalDraftSaving] = useState(false)
   const [localDraftError, setLocalDraftError] = useState('')
@@ -96,6 +97,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     const timer = window.setTimeout(() => setLocalDraftError(''), 6500)
     return () => window.clearTimeout(timer)
   }, [localDraftError])
+
+  useEffect(() => {
+    if (!localDraftAvailable) {
+      setShowLocalDraftToast(false)
+      return
+    }
+    setShowLocalDraftToast(true)
+    const timer = window.setTimeout(() => setShowLocalDraftToast(false), 12000)
+    return () => window.clearTimeout(timer)
+  }, [localDraftAvailable])
 
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
@@ -663,14 +674,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           {error && <div className="workspace-toast error-toast" role="alert"><AlertCircle size={17}/><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="关闭提示"><X size={15}/></button></div>}
           {notice && <div className="workspace-toast success-toast" role="status"><Check size={17}/><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="关闭提示"><X size={15}/></button></div>}
           {localDraftError && <div className="workspace-toast error-toast" role="alert"><AlertCircle size={17}/><span>{localDraftError}</span><button type="button" onClick={() => setLocalDraftError('')} aria-label="关闭提示"><X size={15}/></button></div>}
+          {localDraftAvailable && showLocalDraftToast && <div className="workspace-toast recovery-toast" role="status">
+            <AlertCircle size={17}/>
+            <div className="recovery-toast-body">
+              <span>发现本机未同步草稿 · {new Date(localDraftAvailable.saved_at).toLocaleString('zh-CN')} · 基于云端版本 {localDraftAvailable.base_version}</span>
+              <div className="toast-actions"><button type="button" onClick={restoreLocalDraft}>恢复草稿</button><button type="button" onClick={() => void discardLocalDraft()}>丢弃</button></div>
+            </div>
+            <button type="button" onClick={() => setShowLocalDraftToast(false)} aria-label="关闭提示"><X size={15}/></button>
+          </div>}
         </div>
-        {localDraftAvailable && <div className="local-draft-banner" role="status" aria-live="polite">
-          <div><b>发现本机未同步草稿</b><span>保存于 {new Date(localDraftAvailable.saved_at).toLocaleString('zh-CN')} · 基于云端版本 {localDraftAvailable.base_version}</span></div>
-          <button onClick={restoreLocalDraft}>恢复草稿</button><button className="local-draft-discard" onClick={() => void discardLocalDraft()}>丢弃</button>
-        </div>}
-        {recoveryPending && <div className="local-draft-confirm" role="status" aria-live="polite">
-          本机草稿已放入编辑器。检查无误后，请点击下方“确认保存恢复草稿”；此操作才会同步到云端。
-        </div>}
 
         <div className="knowledge-workarea">
           <section className="notes-panel">
@@ -722,6 +734,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline}/>
                 <div className="editor-footer">
                   <span className={conflict || recoveryPending ? 'save-state pending' : 'save-state'}>{saving ? '正在保存到云端…' : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线 · 本机草稿' : localDraftSaving ? '正在保存本机草稿…' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'}</span>
+                  {localDraftAvailable && !showLocalDraftToast && <button className="restore-draft-inline" type="button" onClick={restoreLocalDraft}>恢复本机草稿</button>}
                   {conflict
                     ? <button className="save-note-button conflict-load-button" type="button" onClick={() => void loadCloudVersion()}><Cloud size={15}/>载入云端版本</button>
                     : <button className="save-note-button" type="button" onClick={() => void persistDraft(true)} disabled={!hasChanges || saving}>{saving ? '保存中…' : recoveryPending ? <><Check size={15}/>确认保存恢复草稿</> : !isOnline ? '保存到本机' : <><Check size={15}/>立即保存</>}</button>}
