@@ -65,7 +65,7 @@ Authentication → Users 创建个人账号。创建账号后关闭公开注册�
 - 文章与文件夹通过 (user_id, folder_id) 复合外键关联，删除文件夹会把 folder_id 置空，不会删除文章。
 - knowledge_documents.content_json 是 JSONB，结构与 Tiptap/ProseMirror 文档兼容；版本触发器在内容或元数据改变时递增 version。
 
-当前前端提供文件夹和文章 CRUD、收藏、搜索、Tiptap 3.35.2 StarterKit 富文本、约 0.9 秒防抖自动保存、手动立即保存、离开页面提醒，以及按当前用户过滤的 Realtime Postgres Changes 订阅。保存必须保留 id + user_id + version 条件；冲突时保留本地草稿并暂停自动保存，禁止静默覆盖。
+当前前端提供文件夹和文章 CRUD、收藏、搜索、Tiptap 3.35.2 StarterKit 富文本、约 0.9 秒防抖自动保存、手动立即保存、离开页面提醒，以及按当前用户过滤的 Realtime Postgres Changes 订阅。数据与备份入口使用 JSZip 3.10.1，导出分页读取知识库表和私有桶；manifest 记录 SHA-256，导入会检查文件路径、大小、账号 UUID、记录引用和每个文件哈希。单附件 20MB、ZIP 300MB、解压总量 500MB 为浏览器端安全上限。保存必须保留 id + user_id + version 条件；冲突时保留本地草稿并暂停自动保存，禁止静默覆盖。
 
 Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此当前实时订阅主要覆盖新增/更新，远端删除在刷新或下次版本条件保存时发现。不要为此开放 anon 权限；需要即时删除通知时，评估带 private channel RLS 授权的 Broadcast。IndexedDB 离线草稿、标签/归档 UI 和端到端多设备验收仍未完成。
 
@@ -76,3 +76,15 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 ## 安全
 
 不提交用户文章、附件、ZIP 备份、Secret Key、Service Role Key 或数据库密码。隐藏前端按钮不是权限控制；授权必须由 RLS/Storage policies 落实。覆盖恢复或删除操作必须二次确认并先备份。完整 ZIP 恢复必须同时处理数据库记录和 Storage 文件。
+
+
+## Stage 3 数据安全功能
+
+- 数据与备份入口位于知识库顶栏。
+- ZIP 包含 `data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 和 `manifest.json`。
+- manifest 校验文件大小与 SHA-256；导入还校验 ZIP CRC、路径穿越、来源用户 UUID 和文件夹关联。当前仅允许恢复到原 Auth user UUID。
+- 合并导入通过数据库 RPC 重新生成 ID；覆盖恢复保留原 ID；RPC 为 SECURITY INVOKER 并沿用 RLS。
+- 覆盖恢复在数据库事务成功后清理旧附件并移动暂存文件。Postgres 和 Storage 不在同一个事务；若 Storage 清理/移动失败，必须保留暂存副本并遵循界面警告，不能手动清理可能唯一的恢复副本。
+- `restore_knowledge_snapshot(p_folders,p_documents,p_mode)` 与 `get_knowledge_usage()` 位于 Supabase migrations `20261217012434_stage3_backup_restore_usage` 与 `20261217012638_restore_mode_null_guard`；前者只允许 authenticated 调用，SECURITY INVOKER；后者返回项目数据库大小。
+- 用量 UI 按 Free 计划公开参考值 500MB Database / 1GB Storage 计算提示线；附件仅统计当前用户 `knowledge-attachments` 桶，数据库 RPC 为项目总库大小。最终额度和组织级计费须查 Supabase Dashboard → Usage。
+- 不要把 ZIP 备份提交进仓库；备份可能包含全部个人知识和附件。

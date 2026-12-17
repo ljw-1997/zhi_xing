@@ -1,0 +1,188 @@
+import { useEffect, useState, type ChangeEvent } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { AlertTriangle, Archive, CheckCircle2, Database, Download, FileArchive, HardDrive, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
+import {
+  createBackupZip, inspectBackup, loadKnowledgeUsage, resetPersonalData, restoreBackup,
+  type KnowledgeUsage, type PreparedBackup,
+} from '../services/backup'
+
+type Props = {
+  client: SupabaseClient
+  userId: string
+  onClose: () => void
+  onRestored: () => Promise<void>
+}
+
+function formatBytes(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '—'
+  if (value < 1024) return value + ' B'
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let amount = value / 1024
+  let index = 0
+  while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index += 1 }
+  return amount.toFixed(amount >= 100 ? 0 : 1) + ' ' + units[index]
+}
+function quotaState(bytes: number, quota: number): 'normal' | 'warning' | 'high' | 'critical' {
+  const ratio = bytes / quota
+  if (ratio >= .95) return 'critical'
+  if (ratio >= .85) return 'high'
+  if (ratio >= .70) return 'warning'
+  return 'normal'
+}
+
+export function DataManagementDialog({ client, userId, onClose, onRestored }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [usageLoading, setUsageLoading] = useState(true)
+  const [usage, setUsage] = useState<KnowledgeUsage | null>(null)
+  const [prepared, setPrepared] = useState<PreparedBackup | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [fileName, setFileName] = useState('')
+
+  async function refreshUsage() {
+    setUsageLoading(true)
+    try { setUsage(await loadKnowledgeUsage(client, userId)) }
+    catch (loadError) { setError('用量读取失败：' + (loadError instanceof Error ? loadError.message : '请检查网络后重试。')) }
+    finally { setUsageLoading(false) }
+  }
+  useEffect(() => { void refreshUsage() }, [])
+
+  async function createBackup() {
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const blob = await createBackupZip(client, userId)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = 'zhi-xing-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip'
+      document.body.appendChild(anchor); anchor.click(); anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setNotice('完整 ZIP 备份已生成并开始下载。请将文件保存在安全位置。')
+    } catch (backupError) {
+      setError('备份失败：' + (backupError instanceof Error ? backupError.message : '请检查网络和存储权限。'))
+    } finally { setBusy(false) }
+  }
+
+  async function chooseBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    setPrepared(null); setFileName(''); setError(''); setNotice('')
+    if (!file) return
+    setBusy(true)
+    try {
+      const next = await inspectBackup(file, userId)
+      setPrepared(next); setFileName(file.name)
+      setNotice('备份清单、记录结构和 SHA-256 校验均已通过。')
+    } catch (inspectError) {
+      setError('无法导入此备份：' + (inspectError instanceof Error ? inspectError.message : '文件校验失败。'))
+    } finally { setBusy(false); event.target.value = '' }
+  }
+
+  async function runRestore(mode: 'merge' | 'replace') {
+    if (!prepared || busy) return
+    if (mode === 'replace' && !window.confirm('覆盖恢复会删除当前知识库的全部笔记和文件夹，再写入备份中的内容。附件也会按备份替换。建议先下载一份当前备份。确定继续？')) return
+    if (mode === 'replace' && !window.confirm('最后确认：此操作不可撤销。确定覆盖当前个人知识库？')) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const result = await restoreBackup(client, userId, prepared, mode)
+      await onRestored()
+      setPrepared(null); setFileName('')
+      setNotice((mode === 'merge' ? '合并导入' : '覆盖恢复') + '完成：' +
+        result.folders + ' 个文件夹、' + result.documents + ' 篇笔记、' + result.attachments + ' 个附件。' +
+        (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : ''))
+      await refreshUsage()
+    } catch (restoreError) {
+      setError('恢复失败：' + (restoreError instanceof Error ? restoreError.message : '请检查网络后重试。'))
+    } finally { setBusy(false) }
+  }
+
+  async function resetData() {
+    if (busy) return
+    if (!window.confirm('这会永久删除当前账号的所有笔记、文件夹和私有附件，且不会删除登录账号。建议先下载完整 ZIP 备份。是否继续？')) return
+    if (!window.confirm('最后确认：所有知识库数据将被清空，无法通过撤销恢复。')) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const result = await resetPersonalData(client, userId)
+      await onRestored()
+      setNotice(result.warnings.length ? result.warnings.join(' ') : '个人知识库数据已清空，登录账号保持不变。')
+      setPrepared(null); setFileName('')
+      await refreshUsage()
+    } catch (resetError) {
+      setError('清空失败：' + (resetError instanceof Error ? resetError.message : '请检查网络和权限。'))
+    } finally { setBusy(false) }
+  }
+
+  const databaseQuota = 500 * 1024 * 1024
+  const storageQuota = 1024 * 1024 * 1024
+  const databaseValue = usage?.databaseBytes ?? usage?.databasePayloadBytes ?? 0
+  const databaseSource = usage?.databaseBytesSource === 'project' ? 'Supabase 项目数据库大小' : '个人知识库 JSON 载荷估算'
+  const hasProjectDatabaseUsage = usage?.databaseBytesSource === 'project'
+  const databaseState = usage && hasProjectDatabaseUsage ? quotaState(databaseValue, databaseQuota) : 'normal'
+  const storageState = usage ? quotaState(usage.attachmentBytes, storageQuota) : 'normal'
+
+  return <div className="dialog-backdrop data-manager-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose() }}>
+    <section className="data-manager-dialog" role="dialog" aria-modal="true" aria-labelledby="data-manager-title">
+      <header className="data-manager-header">
+        <div className="data-manager-symbol"><ShieldCheck size={20}/></div>
+        <div><h2 id="data-manager-title">数据与备份</h2><p>保护你的知识库，检查个人空间使用情况。</p></div>
+        <button className="data-manager-close" onClick={onClose} disabled={busy} aria-label="关闭"><X size={18}/></button>
+      </header>
+
+      {error && <div className="data-manager-message data-manager-error" role="alert"><AlertTriangle size={15}/>{error}</div>}
+      {notice && <div className="data-manager-message data-manager-notice"><CheckCircle2 size={15}/>{notice}</div>}
+
+      <div className="data-manager-section">
+        <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
+        <p>导出文件夹、笔记正文与元数据、个人资料，以及当前账号私有附件。ZIP 内含文件清单和 SHA-256 校验值。</p>
+        <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy}>
+          <Download size={16}/>{busy ? '正在处理…' : '下载完整 ZIP 备份'}
+        </button>
+      </div>
+
+      <div className="data-manager-section">
+        <div className="data-manager-section-title"><Upload size={16}/><b>恢复备份</b></div>
+        <p>先选择 ZIP。系统会校验格式、账号归属、文件路径、记录关系和每个文件的 SHA-256，再显示恢复预览。</p>
+        <label className="data-manager-file">
+          <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
+          <input type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => void chooseBackup(event)}/>
+        </label>
+        {prepared && <div className="backup-preview">
+          <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
+          <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.attachments.length} 个附件</span>
+          <div className="backup-preview-actions">
+            <button onClick={() => void runRestore('merge')} disabled={busy}>合并导入</button>
+            <button className="backup-replace" onClick={() => void runRestore('replace')} disabled={busy}>覆盖恢复</button>
+          </div>
+        </div>}
+      </div>
+
+      <div className="data-manager-section">
+        <div className="data-manager-section-title"><HardDrive size={16}/><b>空间用量</b><button className="usage-refresh" onClick={() => void refreshUsage()} disabled={usageLoading || busy} aria-label="刷新用量"><RefreshCw size={13}/></button></div>
+        {usageLoading ? <div className="usage-loading">正在统计个人空间…</div> : usage ? <>
+          <div className="usage-row">
+            <div><span><Database size={14}/>数据库</span><small>{databaseSource}</small></div>
+            <b>{hasProjectDatabaseUsage ? formatBytes(databaseValue) + ' / 500 MB' : formatBytes(databaseValue) + '（估算）'}</b>
+          </div>
+          {hasProjectDatabaseUsage
+            ? <div className="usage-track"><i className={'usage-fill ' + databaseState} style={{ width: Math.min(100, databaseValue / databaseQuota * 100) + '%' }}/></div>
+            : <p className="usage-estimate">当前为个人 JSON 数据载荷估算，不作为数据库配额百分比。</p>}
+          <div className="usage-row">
+            <div><span><Archive size={14}/>私有附件</span><small>{usage.attachmentCount} 个文件 · 当前账号的附件对象</small></div>
+            <b>{formatBytes(usage.attachmentBytes)} / 1 GB 参考</b>
+          </div>
+          <div className="usage-track"><i className={'usage-fill ' + storageState} style={{ width: Math.min(100, usage.attachmentBytes / storageQuota * 100) + '%' }}/></div>
+          <p className="usage-footnote">知识库包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记。数据库显示项目实际大小；若无法读取则降级为个人数据载荷估算。附件统计只覆盖本账号的 knowledge-attachments 桶。以上按 Supabase Free 计划额度作提示参考；70% / 85% / 95% 为提醒阈值，Usage 页面才是实际额度与计费依据。</p>
+        </> : <div className="usage-loading">暂时无法读取用量，请稍后刷新。</div>}
+      </div>
+
+      <div className="data-manager-danger">
+        <div><b>重置个人数据</b><span>仅清空笔记、文件夹和当前账号附件；不会删除登录账号。</span></div>
+        <button onClick={() => void resetData()} disabled={busy}>清空数据</button>
+      </div>
+      {busy && <div className="data-manager-busy">正在处理数据，请勿关闭此窗口或刷新页面…</div>}
+      <footer className="data-manager-footer">
+        <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">打开 Supabase Usage 页面</a>
+        <button onClick={onClose} disabled={busy}>完成</button>
+      </footer>
+    </section>
+  </div>
+}

@@ -1,0 +1,395 @@
+import JSZip from 'jszip'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+const BUCKET = 'knowledge-attachments'
+const PAGE_SIZE = 500
+const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024
+const MAX_EXPANDED_BYTES = 500 * 1024 * 1024
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
+const MAX_RECORDS = 20000
+
+type FolderRow = { id: string; user_id: string; name: string; created_at: string; updated_at: string }
+type DocumentRow = {
+  id: string
+  user_id: string
+  folder_id: string | null
+  title: string
+  content_json: { type: 'doc'; content?: unknown[]; [key: string]: unknown }
+  summary: string | null
+  tags: string[]
+  is_favorite: boolean
+  is_archived: boolean
+  version: number
+  created_at: string
+  updated_at: string
+}
+type ProfileRow = { id: string; display_name: string | null; created_at: string; updated_at: string }
+type ManifestFile = { path: string; size_bytes: number; sha256: string; content_type?: string }
+type BackupManifest = {
+  format: 'zhi-xing-backup'
+  format_version: 1
+  exported_at: string
+  source_user_id: string
+  counts: { folders: number; documents: number; attachments: number }
+  files: ManifestFile[]
+}
+type StoredObject = { path: string; size: number; contentType: string }
+
+export type PreparedBackup = {
+  manifest: BackupManifest
+  folders: FolderRow[]
+  documents: DocumentRow[]
+  profile: ProfileRow | null
+  attachments: Array<{ relativePath: string; blob: Blob; contentType: string }>
+}
+export type KnowledgeUsage = {
+  folderCount: number
+  documentCount: number
+  attachmentCount: number
+  attachmentBytes: number
+  databaseBytes: number | null
+  databasePayloadBytes: number
+  databaseBytesSource: 'project' | 'payload-estimate'
+}
+
+function safeRelativePath(path: string): boolean {
+  if (!path || path.length > 512 || path.startsWith('/') || path.includes('\\') || /[\u0000-\u001f]/.test(path)) return false
+  return path.split('/').every((part) => part.length > 0 && part !== '.' && part !== '..')
+}
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+async function sha256(blob: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  return bytesToHex(new Uint8Array(digest))
+}
+function jsonBlob(value: unknown): Blob {
+  return new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' })
+}
+
+async function collectRows(
+  client: SupabaseClient,
+  table: 'knowledge_folders' | 'knowledge_documents',
+  userId: string,
+): Promise<Array<Record<string, unknown>>> {
+  const rows: Array<Record<string, unknown>> = []
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await client.from(table).select('*')
+      .eq('user_id', userId).order('id', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1)
+    if (error) throw error
+    const page = (data ?? []) as Array<Record<string, unknown>>
+    rows.push(...page)
+    if (page.length < PAGE_SIZE) break
+    if (rows.length > MAX_RECORDS) throw new Error('记录数量超过单次备份安全上限，请分批整理后再备份。')
+  }
+  return rows
+}
+
+async function listUserStorageObjects(client: SupabaseClient, userId: string): Promise<StoredObject[]> {
+  const storage = client.storage.from(BUCKET)
+  const result: StoredObject[] = []
+  const visited = new Set<string>()
+  async function walk(directory: string): Promise<void> {
+    if (visited.has(directory)) return
+    visited.add(directory)
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await storage.list(directory, {
+        limit: 1000, offset, sortBy: { column: 'name', order: 'asc' },
+      })
+      if (error) throw error
+      const entries = data ?? []
+      for (const entry of entries) {
+        const path = directory + '/' + entry.name
+        if (entry.id == null && entry.metadata == null) {
+          await walk(path)
+          continue
+        }
+        const relative = path.slice(userId.length + 1)
+        if (!path.startsWith(userId + '/') || !safeRelativePath(relative)) continue
+        const metadata = (entry.metadata ?? {}) as Record<string, unknown>
+        result.push({
+          path,
+          size: Math.max(0, Number(metadata.size ?? 0) || 0),
+          contentType: String(metadata.mimetype ?? metadata.contentType ?? 'application/octet-stream'),
+        })
+      }
+      if (entries.length < 1000) break
+    }
+  }
+  await walk(userId)
+  return result
+}
+
+export async function createBackupZip(client: SupabaseClient, userId: string): Promise<Blob> {
+  const [folders, documents, storageObjects, profileResult] = await Promise.all([
+    collectRows(client, 'knowledge_folders', userId),
+    collectRows(client, 'knowledge_documents', userId),
+    listUserStorageObjects(client, userId),
+    client.from('profiles').select('id,display_name,created_at,updated_at').eq('id', userId).maybeSingle(),
+  ])
+  if (profileResult.error) throw profileResult.error
+  if (storageObjects.length > 5000) throw new Error('附件数量超过单次备份安全上限。')
+
+  const zip = new JSZip()
+  const fileRecords: ManifestFile[] = []
+  const databaseFiles = [
+    { path: 'data/folders.json', blob: jsonBlob(folders) },
+    { path: 'data/documents.json', blob: jsonBlob(documents) },
+    { path: 'data/profile.json', blob: jsonBlob(profileResult.data ?? null) },
+  ]
+  for (const file of databaseFiles) {
+    zip.file(file.path, file.blob)
+    fileRecords.push({ path: file.path, size_bytes: file.blob.size, sha256: await sha256(file.blob), content_type: 'application/json' })
+  }
+
+  let expandedBytes = databaseFiles.reduce((sum, file) => sum + file.blob.size, 0)
+  for (const object of storageObjects) {
+    if (object.size > MAX_ATTACHMENT_BYTES) throw new Error('附件超过 20 MB 限制，无法加入完整备份：' + object.path)
+    const { data, error } = await client.storage.from(BUCKET).download(object.path)
+    if (error) throw error
+    if (!data) throw new Error('无法下载附件：' + object.path)
+    expandedBytes += data.size
+    if (expandedBytes > MAX_EXPANDED_BYTES) throw new Error('备份解压后超过 500 MB 安全上限。')
+    const relative = object.path.slice(userId.length + 1)
+    if (!safeRelativePath(relative)) throw new Error('附件路径无效，已中止备份。')
+    const archivePath = 'attachments/' + relative
+    zip.file(archivePath, data)
+    fileRecords.push({ path: archivePath, size_bytes: data.size, sha256: await sha256(data), content_type: object.contentType })
+  }
+
+  const manifest: BackupManifest = {
+    format: 'zhi-xing-backup',
+    format_version: 1,
+    exported_at: new Date().toISOString(),
+    source_user_id: userId,
+    counts: { folders: folders.length, documents: documents.length, attachments: storageObjects.length },
+    files: fileRecords,
+  }
+  zip.file('manifest.json', JSON.stringify(manifest, null, 2))
+  const archive = await zip.generateAsync({
+    type: 'blob', mimeType: 'application/zip', compression: 'DEFLATE', compressionOptions: { level: 6 },
+  })
+  if (archive.size > MAX_ARCHIVE_BYTES) throw new Error('ZIP 文件超过 300 MB 下载安全上限。')
+  return archive
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+}
+
+export async function inspectBackup(file: File, userId: string): Promise<PreparedBackup> {
+  if (file.size > MAX_ARCHIVE_BYTES) throw new Error('ZIP 文件超过 300 MB 安全上限。')
+  let zip: JSZip
+  try {
+    zip = await JSZip.loadAsync(file, { checkCRC32: true })
+  } catch {
+    throw new Error('无法读取 ZIP 文件，文件可能已损坏。')
+  }
+  const manifestEntry = zip.file('manifest.json')
+  if (!manifestEntry) throw new Error('备份缺少 manifest.json。')
+  let manifest: BackupManifest
+  try {
+    manifest = JSON.parse(await manifestEntry.async('string')) as BackupManifest
+  } catch {
+    throw new Error('备份清单格式无效。')
+  }
+  if (manifest.format !== 'zhi-xing-backup' || manifest.format_version !== 1) throw new Error('不支持此备份格式或版本。')
+  if (manifest.source_user_id !== userId) throw new Error('此备份属于另一个账号。当前版本只允许恢复到原账号。')
+  if (!Array.isArray(manifest.files) || manifest.files.length > 10003) throw new Error('备份文件清单无效。')
+  if (!manifest.counts || !Number.isInteger(manifest.counts.folders) || manifest.counts.folders < 0 ||
+      !Number.isInteger(manifest.counts.documents) || manifest.counts.documents < 0 ||
+      !Number.isInteger(manifest.counts.attachments) || manifest.counts.attachments < 0) {
+    throw new Error('备份记录数量无效。')
+  }
+
+  const expectedPaths = new Set(['manifest.json'])
+  const loaded = new Map<string, Blob>()
+  let expandedBytes = 0
+  for (const record of manifest.files) {
+    if (!record || typeof record.path !== 'string' || !safeRelativePath(record.path) ||
+        typeof record.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(record.sha256) ||
+        !Number.isInteger(record.size_bytes) || record.size_bytes < 0) throw new Error('备份清单中包含无效文件条目。')
+    if (expectedPaths.has(record.path)) throw new Error('备份文件路径重复。')
+    expectedPaths.add(record.path)
+    if (record.path.startsWith('attachments/')) {
+      if (!safeRelativePath(record.path.slice('attachments/'.length)) || record.size_bytes > MAX_ATTACHMENT_BYTES) {
+        throw new Error('备份中的附件路径或大小无效。')
+      }
+    } else if (!['data/folders.json', 'data/documents.json', 'data/profile.json'].includes(record.path)) {
+      throw new Error('备份包含不支持的文件路径：' + record.path)
+    }
+    expandedBytes += record.size_bytes
+    if (expandedBytes > MAX_EXPANDED_BYTES) throw new Error('备份解压体积超过 500 MB 安全上限。')
+    const entry = zip.file(record.path)
+    if (!entry) throw new Error('备份文件缺失：' + record.path)
+    const blob = await entry.async('blob')
+    if (blob.size !== record.size_bytes || await sha256(blob) !== record.sha256.toLowerCase()) {
+      throw new Error('文件校验失败：' + record.path + '。备份可能损坏或被修改。')
+    }
+    loaded.set(record.path, blob)
+  }
+
+  const actualPaths = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name).sort()
+  const expectedSorted = [...expectedPaths].sort()
+  if (actualPaths.length !== expectedSorted.length || actualPaths.some((path, index) => path !== expectedSorted[index])) {
+    throw new Error('ZIP 中包含清单未声明的文件，已拒绝导入。')
+  }
+  for (const path of ['data/folders.json', 'data/documents.json', 'data/profile.json']) {
+    if (!loaded.has(path)) throw new Error('备份缺少必要数据：' + path)
+  }
+  const parseJson = async <T,>(path: string): Promise<T> => {
+    try { return JSON.parse(await loaded.get(path)!.text()) as T } catch { throw new Error('数据文件格式无效：' + path) }
+  }
+  const folders = await parseJson<FolderRow[]>('data/folders.json')
+  const documents = await parseJson<DocumentRow[]>('data/documents.json')
+  const profile = await parseJson<ProfileRow | null>('data/profile.json')
+  if (!Array.isArray(folders) || !Array.isArray(documents) ||
+      folders.length !== manifest.counts.folders || documents.length !== manifest.counts.documents) {
+    throw new Error('备份记录数量与清单不一致。')
+  }
+  if (folders.length + documents.length > MAX_RECORDS) throw new Error('备份记录数量超过安全上限。')
+  if (profile !== null && (!profile || profile.id !== userId)) throw new Error('个人资料所属账号不匹配。')
+
+  const folderIds = new Set<string>()
+  for (const folder of folders) {
+    if (!isUuid(folder.id) || folder.user_id !== userId || typeof folder.name !== 'string' ||
+        !folder.name.trim() || folder.name.length > 60 || folderIds.has(folder.id)) {
+      throw new Error('备份中存在无效或重复的文件夹记录。')
+    }
+    folderIds.add(folder.id)
+  }
+  const documentIds = new Set<string>()
+  for (const document of documents) {
+    if (!isUuid(document.id) || document.user_id !== userId || typeof document.title !== 'string' ||
+        !document.title.trim() || document.title.length > 180 || !document.content_json ||
+        document.content_json.type !== 'doc' || !Array.isArray(document.tags) ||
+        typeof document.is_favorite !== 'boolean' || typeof document.is_archived !== 'boolean' ||
+        documentIds.has(document.id) ||
+        (document.folder_id !== null && !folderIds.has(document.folder_id))) {
+      throw new Error('备份中存在无效笔记或文件夹关联。')
+    }
+    documentIds.add(document.id)
+  }
+
+  const attachments: PreparedBackup['attachments'] = []
+  for (const record of manifest.files.filter((item) => item.path.startsWith('attachments/'))) {
+    attachments.push({
+      relativePath: record.path.slice('attachments/'.length),
+      blob: loaded.get(record.path)!,
+      contentType: record.content_type || 'application/octet-stream',
+    })
+  }
+  if (attachments.length !== manifest.counts.attachments) throw new Error('附件数量与清单不一致。')
+  return { manifest, folders, documents, profile, attachments }
+}
+
+async function removeStoragePaths(client: SupabaseClient, paths: string[]): Promise<string | null> {
+  const storage = client.storage.from(BUCKET)
+  for (let index = 0; index < paths.length; index += 100) {
+    const { error } = await storage.remove(paths.slice(index, index + 100))
+    if (error) return error.message
+  }
+  return null
+}
+async function cleanStaged(client: SupabaseClient, paths: string[]): Promise<void> {
+  if (paths.length) await removeStoragePaths(client, paths)
+}
+
+export async function restoreBackup(
+  client: SupabaseClient,
+  userId: string,
+  backup: PreparedBackup,
+  mode: 'merge' | 'replace',
+): Promise<{ folders: number; documents: number; attachments: number; warnings: string[] }> {
+  const token = crypto.randomUUID()
+  const stagePrefix = userId + '/.zhi-xing-stage-' + token
+  const staged: Array<{ source: string; destination: string }> = []
+  try {
+    for (const attachment of backup.attachments) {
+      const source = stagePrefix + '/' + attachment.relativePath
+      const { error } = await client.storage.from(BUCKET).upload(source, attachment.blob, {
+        upsert: false, contentType: attachment.contentType,
+      })
+      if (error) throw error
+      staged.push({
+        source,
+        destination: mode === 'merge'
+          ? userId + '/imported-' + token + '/' + attachment.relativePath
+          : userId + '/' + attachment.relativePath,
+      })
+    }
+  } catch (error) {
+    await cleanStaged(client, staged.map((item) => item.source))
+    throw error
+  }
+
+  const { error: restoreError } = await client.rpc('restore_knowledge_snapshot', {
+    p_folders: backup.folders, p_documents: backup.documents, p_mode: mode,
+  })
+  if (restoreError) {
+    await cleanStaged(client, staged.map((item) => item.source))
+    throw restoreError
+  }
+
+  const warnings: string[] = []
+  if (mode === 'replace') {
+    try {
+      const currentObjects = await listUserStorageObjects(client, userId)
+      const oldPaths = currentObjects.filter((item) => !item.path.startsWith(stagePrefix + '/')).map((item) => item.path)
+      const removeError = await removeStoragePaths(client, oldPaths)
+      if (removeError) warnings.push('笔记和文件夹已恢复，但旧附件清理失败；暂存附件仍保留，请重新检查。')
+    } catch {
+      warnings.push('笔记和文件夹已恢复，但无法完成旧附件清理；暂存附件仍保留。')
+    }
+  }
+  if (warnings.length === 0) {
+    for (const item of staged) {
+      const { error } = await client.storage.from(BUCKET).move(item.source, item.destination)
+      if (error) {
+        warnings.push('部分附件未能移动到恢复目录。请保留当前提示并重新备份核对。')
+        break
+      }
+    }
+  }
+  if (mode === 'replace' && backup.profile) {
+    const { error } = await client.from('profiles').upsert({ id: userId, display_name: backup.profile.display_name })
+    if (error) warnings.push('知识库内容已恢复，但个人资料未能恢复：' + error.message)
+  }
+  return { folders: backup.folders.length, documents: backup.documents.length, attachments: backup.attachments.length, warnings }
+}
+
+export async function resetPersonalData(client: SupabaseClient, userId: string): Promise<{ warnings: string[] }> {
+  const { error } = await client.rpc('restore_knowledge_snapshot', { p_folders: [], p_documents: [], p_mode: 'replace' })
+  if (error) throw error
+  const warnings: string[] = []
+  try {
+    const objects = await listUserStorageObjects(client, userId)
+    const removeError = await removeStoragePaths(client, objects.map((item) => item.path))
+    if (removeError) warnings.push('知识库已清空，但部分附件删除失败：' + removeError)
+  } catch (removeError) {
+    warnings.push('知识库已清空，但无法完成附件清理：' + (removeError instanceof Error ? removeError.message : '未知错误'))
+  }
+  return { warnings }
+}
+
+export async function loadKnowledgeUsage(client: SupabaseClient, userId: string): Promise<KnowledgeUsage> {
+  const [folders, documents, storageObjects, usageResult] = await Promise.all([
+    collectRows(client, 'knowledge_folders', userId),
+    collectRows(client, 'knowledge_documents', userId),
+    listUserStorageObjects(client, userId),
+    client.rpc('get_knowledge_usage'),
+  ])
+  const databasePayloadBytes = new TextEncoder().encode(JSON.stringify({ folders, documents })).byteLength
+  const reportedBytes = Number((usageResult.data as { database_bytes?: number | string } | null)?.database_bytes)
+  const available = !usageResult.error && Number.isFinite(reportedBytes) && reportedBytes > 0
+  return {
+    folderCount: folders.length,
+    documentCount: documents.length,
+    attachmentCount: storageObjects.length,
+    attachmentBytes: storageObjects.reduce((sum, item) => sum + item.size, 0),
+    databaseBytes: available ? reportedBytes : null,
+    databasePayloadBytes,
+    databaseBytesSource: available ? 'project' : 'payload-estimate',
+  }
+}

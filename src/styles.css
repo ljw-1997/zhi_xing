@@ -218,3 +218,77 @@
   outline: 3px solid #8eb39a;
   outline-offset: 3px;
 }
+
+
+/* Stage 3: backup, restore and usage panel. */
+.data-manager-trigger{height:34px;display:flex;align-items:center;gap:7px;flex:none;padding:0 10px;border:1px solid #e1e9df;border-radius:9px;background:#fff;color:#56715e;font-size:10px;font-weight:650;transition:.18s}
+.data-manager-trigger:hover{border-color:#c6d8c4;background:#f5f9f3;color:#365a43}
+.data-manager-trigger:focus-visible,.data-manager-close:focus-visible,.usage-refresh:focus-visible{outline:3px solid #8eb39a;outline-offset:2px}
+.data-manager-backdrop{z-index:40;overflow-y:auto;align-items:start;padding:18px}
+.data-manager-dialog{width:min(680px,100%);max-height:calc(100vh - 36px);overflow-y:auto;padding:24px;border:1px solid #fff;border-radius:18px;background:#fbfcfa;box-shadow:0 25px 90px #14261b35;animation:rise .2s ease both}
+.data-manager-header{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid #e9eee7}
+.data-manager-symbol{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:#e9f1e7;color:#4f7558}
+.data-manager-header>div:nth-child(2){min-width:0;flex:1}
+.data-manager-header h2{margin:0;color:#31483a;font-size:19px;letter-spacing:-.035em}
+.data-manager-header p{margin:5px 0 0;color:#8b9990;font-size:10px}
+.data-manager-close{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#8b9990}
+.data-manager-close:hover{background:#eef3ec;color:#42614a}
+.data-manager-message{display:flex;align-items:flex-start;gap:8px;margin-top:14px;padding:10px 12px;border-radius:9px;font-size:10px;line-height:1.65}
+.data-manager-message svg{flex:none;margin-top:1px}
+.data-manager-error{border:1px solid #f0d8d4;background:#fff6f4;color:#a84f48}
+.data-manager-notice{border:1px solid #e2ece1;background:#f5faf3;color:#64816a}
+.data-manager-section{padding:18px 0;border-bottom:1px solid #edf1ec}
+.data-manager-section-title{display:flex;align-items:center;gap:8px;color:#56715e;font-size:12px}
+.data-manager-section-title>b{color:#455d4c}
+.data-manager-section>p{margin:8px 0 12px;color:#89978e;font-size:10px;line-height:1.75}
+.data-manager-primary{height:38px;display:flex;align-items:center;gap:8px;padding:0 13px;border:1px solid #244b3d;border-radius:9px;background:#244b3d;color:white;font-size:10px;font-weight:650}
+.data-manager-primary:hover:not(:disabled){background:#18392e}
+.data-manager-primary:disabled,.backup-preview-actions button:disabled{opacity:.55;cursor:wait}
+.data-manager-file{position:relative;min-height:40px;display:flex;align-items:center;gap:9px;padding:0 12px;border:1px dashed #cbd9c9;border-radius:9px;background:#f8faf7;color:#64806a;font-size:10px;cursor:pointer}
+.data-manager-file span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.data-manager-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.backup-preview{display:grid;gap:6px;margin-top:11px;padding:12px;border:1px solid #e2eae0;border-radius:10px;background:#f7faf5}
+.backup-preview>b{color:#54745b;font-size:10px}
+.backup-preview>span{color:#8d9b90;font-size:10px}
+.backup-preview-actions{display:flex;gap:8px;margin-top:5px}
+.backup-preview-actions button{height:33px;padding:0 11px;border:1px solid #cbdcc9;border-radius:8px;background:#edf4ea;color:#48694e;font-size:10px;font-weight:650}
+.backup-preview-actions button:hover{background:#e1eddd}
+.backup-preview-actions .backup-replace{border-color:#e9d5c5;background:#fff6ed;color:#986443}
+.backup-preview-actions .backup-replace:hover{background:#ffeddf}
+.usage-refresh{width:25px;height:25px;display:grid;place-items:center;margin-left:auto;border:0;border-radius:7px;background:transparent;color:#87968a}
+.usage-refresh:hover{background:#eef3ec;color:#4d7057}
+.usage-loading{padding:16px 0;color:#99a69c;font-size:10px}
+.usage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.usage-row>div{min-width:0;display:grid;gap:4px}
+.usage-row>div>span{display:flex;align-items:center;gap:7px;color:#607568;font-size:10px;font-weight:650}
+.usage-row small{color:#a1aca3;font-size:9px}
+.usage-row>b{flex:none;color:#5a705f;font-size:10px;font-variant-numeric:tabular-nums}
+.usage-track{height:7px;margin-top:7px;overflow:hidden;border-radius:8px;background:#edf1eb}
+.usage-fill{height:100%;display:block;border-radius:8px;background:#82a784;transition:width .25s ease}
+.usage-fill.warning{background:#d4ae68}.usage-fill.high{background:#c98b55}.usage-fill.critical{background:#c36d61}
+.usage-footnote{margin:13px 0 0;color:#9aa59c;font-size:9px;line-height:1.75}
+.data-manager-danger{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:12px;border:1px solid #f0dfdc;border-radius:10px;background:#fff9f7}
+.data-manager-danger>div{min-width:0;display:grid;gap:4px}
+.data-manager-danger b{color:#98645c;font-size:10px}
+.data-manager-danger span{color:#aa908a;font-size:9px;line-height:1.5}
+.data-manager-danger>button{height:31px;flex:none;padding:0 10px;border:1px solid #e4c8c3;border-radius:7px;background:#fff;color:#a35c53;font-size:9px;font-weight:650}
+.data-manager-danger>button:hover{background:#fff0ed}
+.data-manager-busy{margin-top:12px;color:#a07c49;font-size:10px}
+.data-manager-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:17px}
+.data-manager-footer>a{color:#6d8a70;font-size:10px;text-decoration:underline;text-underline-offset:3px}
+.data-manager-footer>button{height:34px;padding:0 15px;border:0;border-radius:8px;background:#2e5144;color:white;font-size:10px;font-weight:650}
+.data-manager-footer>button:disabled{opacity:.5;cursor:wait}
+@media(max-width:760px){
+  .knowledge-topbar{gap:8px}
+  .data-manager-trigger{width:33px;justify-content:center;padding:0}
+  .data-manager-trigger span{display:none}
+  .data-manager-dialog{padding:19px 16px;border-radius:14px}
+  .data-manager-backdrop{padding:8px}
+  .data-manager-header h2{font-size:17px}
+  .usage-row{align-items:flex-start}
+  .usage-row>b{font-size:9px}
+}
+
+@media(max-width:420px){.knowledge-topbar{gap:5px;padding:0 11px}.breadcrumbs{gap:5px;font-size:9px}.knowledge-search{width:34vw}}
+
+.usage-estimate{margin:7px 0 0;color:#a18c69;font-size:9px;line-height:1.6}

@@ -80,11 +80,15 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 
 ## 7. 备份与恢复
 
-完整 ZIP 必须包含 manifest（格式版本、时间、文件清单、大小和 SHA-256）、数据库 JSON、Storage 附件二进制。恢复前校验格式、路径、版本、校验值和大小，并显示预览；区分合并和覆盖。数据库记录与附件必须一起恢复。缺少附件二进制不算完整备份。
+已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入检查 CRC、SHA-256、路径穿越、文件清单、账号归属、行结构、文件夹引用和 20MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
+
+提供恢复预览、合并导入和覆盖恢复。合并导入为笔记/文件夹重新分配 ID，并对同名文件夹添加“导入”后缀；覆盖恢复保留原 ID。Storage 附件先上传到当前用户目录下的暂存路径，数据库恢复成功后再移动；覆盖恢复在数据库原子替换成功后清理旧附件。PostgreSQL migrations `20261217012434_stage3_backup_restore_usage` 与 `20261217012638_restore_mode_null_guard` 提供 RPC；`restore_knowledge_snapshot` 为 SECURITY INVOKER，沿用 authenticated GRANT 与现有 RLS，单次数据库替换在一个事务中执行。附件 Storage API 与数据库无法组成跨服务事务，因此如果附件清理/移动失败，界面会给出警告并保留暂存对象，避免删除唯一副本。
+
+提供双重确认的个人数据重置，仅删除当前用户知识库表记录和 `knowledge-attachments` 桶对象，不删除 Auth 登录账号或 profile。
 
 ## 8. 容量监控
 
-Storage 按分页对象元数据统计文件数和字节总量，并与平台 Usage 核对。Database 使用 Supabase Usage/数据库统计，不能把前端估算当作精确值。建议 70% / 85% / 95% 阈值提醒。
+已实现：Storage 按用户目录递归分页统计附件文件数和对象元数据字节；PostgreSQL `get_knowledge_usage()` 使用 SECURITY INVOKER 返回 `pg_database_size(current_database())`，由已登录用户调用。若数据库函数暂时不可用，界面降级显示当前个人知识库 JSON 载荷估算，并明确标注不是物理数据库占用。界面按 Supabase Free 公开额度 500MB Database / 1GB Storage 计算 70% / 85% / 95% 提示阈值；附件统计只覆盖本用户的 `knowledge-attachments` 桶，不能代替整个组织/项目的 Supabase Usage 计费口径。实际使用量和配额以 Dashboard Usage 为准。
 
 ## 9. 免费套餐边界
 

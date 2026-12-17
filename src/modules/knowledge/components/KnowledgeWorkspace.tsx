@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import {
   BookOpenText, Check, ChevronDown, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Plus, Search, Star, Trash2, X,
+  FileText, Folder, FolderPlus, LogOut, Plus, Search, ShieldCheck, Star, Trash2, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -10,6 +10,7 @@ import {
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import { KnowledgeEditor } from './KnowledgeEditor'
+import { DataManagementDialog } from './DataManagementDialog'
 import {
   documentToPlainText, plainTextToDocument,
   type KnowledgeDocument, type KnowledgeFolder, type TiptapDocument,
@@ -43,6 +44,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [showFolderDialog, setShowFolderDialog] = useState(false)
+  const [showDataDialog, setShowDataDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
   const [folderBusy, setFolderBusy] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
@@ -393,6 +395,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       <header className="knowledge-topbar">
         <div className="breadcrumbs"><span>知识库</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
         <label className="knowledge-search"><Search size={16}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
+        <button className="data-manager-trigger" onClick={() => setShowDataDialog(true)} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/><span>数据与备份</span></button>
         <button className="mobile-signout" onClick={() => void signOut()} aria-label="退出登录"><LogOut size={17}/></button>
       </header>
 
@@ -452,6 +455,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
       </div>
     </main>
+
+    {showDataDialog && <DataManagementDialog client={client} userId={userId} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); setEditorReloadKey((current) => current + 1); setConflict(false); setError(""); }}/>} 
 
     {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
       <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
