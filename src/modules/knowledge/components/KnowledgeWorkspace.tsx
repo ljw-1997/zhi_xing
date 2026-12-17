@@ -1218,8 +1218,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
       <div className="knowledge-content">
         <div className="knowledge-heading">
-          <div><p className="eyebrow">YOUR KNOWLEDGE LIBRARY</p><h1>{pageTitle}</h1><p>记录想法，整理经验，让重要的内容随时可寻。</p></div>
-          <button className="create-note-action" onClick={() => void createDocument()}><FilePlus2 size={17}/>新建笔记</button>
+          <div className="knowledge-heading-title"><h1>{pageTitle}</h1></div>
+          <button className="create-note-action" onClick={() => void createDocument()}><FilePlus2 size={16}/>新建笔记</button>
         </div>
 
         <div className="toast-stack" aria-live="polite" aria-atomic="false">

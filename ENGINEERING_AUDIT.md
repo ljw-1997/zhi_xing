@@ -260,3 +260,11 @@ alter default privileges for role postgres
 - 标题采用更醒目的字号和字重，其他状态栏信息适度提高字号、字重和颜色对比度；在 900px / 620px 容器断点下分别适配。
 - 删除版本号展示；时间与同步状态之间增加分隔符，元信息整体靠右，减少同步状态之后的视觉留白。
 - 纯前端展示和布局约束修改；不涉及 Supabase、schema、RLS、Storage 或用户笔记数据。真实浏览器交互验收仍需执行。
+
+
+## Stage 43 — 页面标题区域紧凑化
+
+- 页面标题区收敛为一行，保留当前筛选/文件夹名称与新建笔记入口，移除英文 eyebrow 与说明段落。
+- 桌面端高度约 48px，移动端约 44px，极窄屏约 42px；长标题单行省略，按钮保持固定宽度。
+- 仅修改 KnowledgeWorkspace 标题 JSX 与 workspace-layout CSS；顶部导航、笔记列表标题栏、编辑器状态栏和格式工具栏均不在本阶段改动范围。
+- 无 Supabase、数据库 schema、RLS、Storage 或笔记数据变更。

@@ -450,3 +450,8 @@ Three visible separators are now interactive resize handles. Dragging changes on
 ## Current handoff — Stage 42
 
 When the tag strip is expanded, its grid track grows to provide a wider, independently horizontally scrollable chip region; the +N/collapse control and add-tag input remain visible outside the scrollport. Status-bar typography now has a stronger hierarchy: the note title is larger, while folder, chip, update-time and sync labels are slightly clearer. The version label has been removed. Updated time and sync state are separated by a subtle vertical rule, and metadata is right-aligned so there is no trailing blank area after the sync state. No backend or database changes.
+
+
+## Current handoff — Stage 43
+
+The page heading above the notes list/editor is now a single horizontal row: current page title at left and the existing create-note action at right. The English eyebrow and explanatory sentence have been removed. The row is approximately 48px on desktop, 44px on mobile, and 42px on very narrow screens. Long page titles ellipsize rather than pushing the create button away. Top navigation and the internal notes/editor toolbars were not changed. Frontend-only; no backend changes.
