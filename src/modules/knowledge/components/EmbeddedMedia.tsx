@@ -176,8 +176,6 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       figure.append(deleteButton)
 
       const applySize = (target: typeof currentNode) => {
-        const resizeWidth = Number(target.attrs.resizeWidth)
-        const resizeHeight = Number(target.attrs.resizeHeight)
         const storedWidth = Number(target.attrs.width)
         const storedHeight = Number(target.attrs.height)
         if (storedWidth > 100 && storedHeight > 0) {
