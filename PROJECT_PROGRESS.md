@@ -109,11 +109,15 @@
 
 ## 第七阶段：编辑工具栏重复显示修复
 
-- [x] 确认 KnowledgeWorkspace 只挂载一个 KnowledgeEditor，KnowledgeEditor 仅渲染一个 role=toolbar 的 Tiptap 格式工具栏。
-- [x] 移除格式工具栏 position:sticky、backdrop-filter 和阴影合成效果，规避部分浏览器滚动合成时的重复/残影绘制。
-- [x] 恢复 editor-panel 的 overflow:hidden 卡片边界；不再依赖 sticky 工具栏和 overflow:visible。
-- [x] GitHub Actions Run #63（commit 3c640f9）：TypeScript、Vite build、Pages artifact 和 GitHub Pages Deploy 全部成功。
-- [ ] 人工浏览器复验：硬刷新后上下滚动、切换笔记、恢复笔记后确认工具栏单实例且不会残留。
+- [x] 已从当前已登录页面的可读 DOM 文本发现三组完整格式按钮 + 三个正文 contenteditable，不是单纯 CSS 残影；初步只数 JSX 挂载点不足以发现此生命周期问题。
+- [x] 将编辑器从 `@tiptap/react` 的 `useEditor + EditorContent` 自动挂载流程改为 `@tiptap/core` 的显式 `Editor` 实例，直接挂载到唯一 React ref host。
+- [x] 每个编辑器实例在 effect 初始化前先清空 host；effect cleanup 时 destroy 实例并再次 `replaceChildren()`，防止 StrictMode effect replay、卸载/重挂载或旧 ProseMirror DOM 残留形成多个正文编辑区。
+- [x] 由父组件 `key={documentId + editorReloadKey}` 作为唯一生命周期边界；不再使用 Tiptap React `useEditor` 的依赖数组触发编辑器实例替换。
+- [x] 每篇笔记只渲染一个 `role="toolbar"`，一个 mount host；工具栏状态通过 Editor transaction/selection 事件更新，React 状态更新排入 microtask。
+- [x] 保留普通文档流工具栏、正文阅读排版、自动保存回调、笔记切换和恢复后的重新挂载。
+- [ ] 最新提交 CI：TypeScript、Vite build、Pages artifact 和 GitHub Pages Deploy 正在执行；完成后以该次 Actions 为准。
+- [ ] 人工浏览器复验：硬刷新后页面只出现一组工具栏和一个正文区；切换笔记、恢复数据、连续编辑后仍保持单实例。
+
 
 ## 第八阶段：附件与长页面导航便利性
 
