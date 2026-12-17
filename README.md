@@ -34,7 +34,7 @@
 
 需要 Node.js 22。
 
-1. 执行 npm install。
+1. 执行 npm ci。
 2. 复制 .env.example 为 .env.local，填写 Supabase URL 和 Publishable Key。
 3. 执行 npm run dev。
 

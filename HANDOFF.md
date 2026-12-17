@@ -12,7 +12,7 @@
 
 ## 本地启动
 
-1. npm install
+1. npm ci
 2. 复制 .env.example 为 .env.local。
 3. 设置 VITE_SUPABASE_URL 和 VITE_SUPABASE_PUBLISHABLE_KEY。
 4. npm run dev
