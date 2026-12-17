@@ -45,14 +45,15 @@ export function KnowledgeEditor({ content, onChange }: KnowledgeEditorProps) {
         },
       },
       onUpdate: ({ editor: currentEditor }) => {
-        onChangeRef.current(currentEditor.getJSON() as TiptapDocument)
-        setToolbarRevision((revision) => revision + 1)
+        const nextContent = currentEditor.getJSON() as TiptapDocument
+        queueMicrotask(() => onChangeRef.current(nextContent))
+        queueMicrotask(() => setToolbarRevision((revision) => revision + 1))
       },
       onSelectionUpdate: () => {
-        setToolbarRevision((revision) => revision + 1)
+        queueMicrotask(() => setToolbarRevision((revision) => revision + 1))
       },
       onTransaction: () => {
-        setToolbarRevision((revision) => revision + 1)
+        queueMicrotask(() => setToolbarRevision((revision) => revision + 1))
       },
     })
 
