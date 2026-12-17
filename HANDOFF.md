@@ -163,3 +163,5 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - Toast：error 6.5 秒、notice 3.8 秒、localDraftError 6.5 秒自动清理。所有 transient global feedback 位于 .toast-stack 固定右上角并允许手动关闭。IndexedDB 恢复 Toast 12 秒收起，但 localDraftAvailable 数据状态仍保留，Toast 收起后 footer 出现「恢复本机草稿」按钮。recoveryPending 状态在 footer 展示并保留「确认保存恢复草稿」操作。
 - 左侧栏：PC .knowledge-sidebar 使用视口高度并 overflow:hidden；只让 .tag-list / .folder-list 各自 overflow-y:auto。不允许侧栏整体滚动或被标签/文件夹数量无限拉长。<=760px 侧栏回归自然流式布局，标签和文件夹仍为横向滚动；重命名/删除图标在触屏端始终可见。
 - 「删除全部笔记」未执行：该操作涉及不可逆地删除当前账户的所有笔记及其 Storage 附件。只有收到项目所有者对清空范围的明确确认后才可操作；普通 UI 修改不得调用批量删除。
+- 附件和备份子组件：`AttachmentsPanel`、`DataManagementDialog` 通过 `onNotify(message, 'success' | 'error')` 将结果消息交给 Workspace 的 Toast；禁止在这些组件内部重新增加 `error` / `notice` 结果条幅。上传进度、忙碌状态和用量加载状态仍可在对应操作区域内显示。
+- Realtime echo guard：`persistDraft()` 收到成功更新后，必须在 `setDocuments()` 前同步推进 `draftRef.current.version`，避免 React 下一次 render 前迟到的本机 Realtime echo 被识别成云端冲突。
