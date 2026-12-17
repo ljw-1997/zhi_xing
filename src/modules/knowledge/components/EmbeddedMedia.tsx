@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
-import { Node, mergeAttributes } from '@tiptap/core'
+import { FileText, Trash2 } from 'lucide-react'
+import { Node, ResizableNodeView, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeViewProps } from '@tiptap/react'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -53,39 +53,6 @@ function useMediaUrl(client: SupabaseClient | null, userId: string, documentId: 
   return { url, failed }
 }
 
-function EmbeddedImageView({ node, updateAttributes, deleteNode, selected, client, userId, documentId }: MediaViewProps) {
-  const path = String(node.attrs.path ?? '')
-  const name = String(node.attrs.name ?? '图片')
-  const alt = String(node.attrs.alt ?? name)
-  const width = Math.max(20, Math.min(100, Number(node.attrs.width) || 100))
-  const { url, failed } = useMediaUrl(client, userId, documentId, path)
-
-  return <NodeViewWrapper as="figure" className={selected ? 'embedded-image-node selected' : 'embedded-image-node'} contentEditable={false}>
-    <div className="embedded-image-frame">
-      {url
-        ? <img src={url} alt={alt} style={{ width: width + '%' }} draggable={false}/>
-        : <div className="embedded-media-unavailable"><ImageIcon size={22}/><span>{failed ? '图片暂时无法读取' : '正在加载图片…'}</span></div>}
-    </div>
-    <div className="embedded-media-controls">
-      <label className="embedded-image-size">
-        <span>宽度</span>
-        <input type="range" min="20" max="100" step="5" value={width}
-          onChange={(event) => updateAttributes({ width: Number(event.currentTarget.value) })}
-          aria-label="图片宽度"/>
-        <output>{width}%</output>
-      </label>
-      {[50, 75, 100].map((value) => <button key={value} type="button"
-        className={width === value ? 'embedded-size-preset active' : 'embedded-size-preset'}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => updateAttributes({ width: value })}>{value}%</button>)}
-      <button type="button" className="embedded-media-delete" title="删除图片"
-        aria-label="删除图片" onMouseDown={(event) => event.preventDefault()}
-        onClick={deleteNode}><Trash2 size={14}/></button>
-    </div>
-    <figcaption>{name}</figcaption>
-  </NodeViewWrapper>
-}
-
 function EmbeddedAttachmentView({ node, deleteNode, selected, client, userId, documentId }: MediaViewProps) {
   const path = String(node.attrs.path ?? '')
   const name = String(node.attrs.name ?? '附件')
@@ -114,6 +81,11 @@ function readDataPath(element: HTMLElement) {
   return element.getAttribute('data-storage-path') ?? ''
 }
 
+/**
+ * Uses Tiptap core's ResizableNodeView (the same native resize primitive used
+ * by the official Image extension). Storage paths remain in JSON; signed URLs
+ * are resolved at runtime and never persisted in the document.
+ */
 export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
   name: 'embeddedImage',
   group: 'block',
@@ -132,6 +104,8 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       mimeType: { default: 'image/png', parseHTML: (element: HTMLElement) => element.getAttribute('data-mime-type') ?? 'image/png', renderHTML: (attrs) => ({ 'data-mime-type': attrs.mimeType }) },
       alt: { default: '', parseHTML: (element: HTMLElement) => element.querySelector('img')?.getAttribute('alt') ?? '', renderHTML: () => ({}) },
       width: { default: 100, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-width') ?? 100), renderHTML: (attrs) => ({ 'data-width': attrs.width }) },
+      resizeWidth: { default: null, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-resize-width')) || null, renderHTML: (attrs) => attrs.resizeWidth ? { 'data-resize-width': attrs.resizeWidth } : {} },
+      resizeHeight: { default: null, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-resize-height')) || null, renderHTML: (attrs) => attrs.resizeHeight ? { 'data-resize-height': attrs.resizeHeight } : {} },
     }
   },
 
@@ -140,16 +114,147 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    const width = Math.max(20, Math.min(100, Number(node.attrs.width) || 100))
-    return ['figure', mergeAttributes(HTMLAttributes, { 'data-embedded-image': 'true' }), [
-      'img', { src: '', alt: String(node.attrs.alt ?? node.attrs.name ?? ''), style: 'width:' + width + '%' },
+    const resizeWidth = Number(node.attrs.resizeWidth)
+    const width = resizeWidth > 0
+      ? resizeWidth + 'px'
+      : Math.max(20, Math.min(100, Number(node.attrs.width) || 100)) + '%'
+    const height = Number(node.attrs.resizeHeight)
+    return ['figure', mergeAttributes(HTMLAttributes, {
+      'data-embedded-image': 'true',
+      style: 'width:' + width + (height > 0 ? ';height:' + height + 'px' : ''),
+    }), [
+      'img', {
+        src: '',
+        alt: String(node.attrs.alt ?? node.attrs.name ?? ''),
+        style: 'width:100%;height:100%;object-fit:contain',
+      },
     ]]
   },
 
   addNodeView() {
     const { client, userId, documentId } = this.options
-    return ReactNodeViewRenderer((props: NodeViewProps) =>
-      <EmbeddedImageView {...props} client={client} userId={userId} documentId={documentId}/>)
+    const editor = this.editor
+
+    return ({ node, view, getPos }) => {
+      let currentNode = node
+      let destroyed = false
+      let refreshTimer = 0
+
+      const figure = document.createElement('figure')
+      figure.className = 'embedded-image-native'
+      figure.contentEditable = 'false'
+      figure.draggable = false
+
+      const image = document.createElement('img')
+      image.alt = String(node.attrs.alt ?? node.attrs.name ?? '')
+      image.draggable = false
+      image.loading = 'lazy'
+      image.decoding = 'async'
+      image.style.width = '100%'
+      image.style.height = '100%'
+      image.style.objectFit = 'contain'
+      figure.append(image)
+
+      const caption = document.createElement('figcaption')
+      caption.className = 'embedded-image-native-caption'
+      caption.textContent = String(node.attrs.name ?? '图片')
+      figure.append(caption)
+
+      const deleteButton = document.createElement('button')
+      deleteButton.type = 'button'
+      deleteButton.className = 'embedded-image-native-delete'
+      deleteButton.title = '删除图片'
+      deleteButton.setAttribute('aria-label', '删除图片')
+      deleteButton.innerHTML = '<span aria-hidden="true">×</span>'
+      deleteButton.addEventListener('mousedown', (event) => event.preventDefault())
+      deleteButton.addEventListener('click', (event) => {
+        event.preventDefault()
+        const position = getPos()
+        if (position === undefined) return
+        const current = view.state.doc.nodeAt(position)
+        if (!current || current.type !== node.type) return
+        view.dispatch(view.state.tr.delete(position, position + current.nodeSize))
+        view.focus()
+      })
+      figure.append(deleteButton)
+
+      const applySize = (target: typeof currentNode) => {
+        const resizeWidth = Number(target.attrs.resizeWidth)
+        const resizeHeight = Number(target.attrs.resizeHeight)
+        if (resizeWidth > 0 && resizeHeight > 0) {
+          figure.style.width = resizeWidth + 'px'
+          figure.style.height = resizeHeight + 'px'
+        } else {
+          const legacyWidth = Math.max(20, Math.min(100, Number(target.attrs.width) || 100))
+          figure.style.width = legacyWidth + '%'
+          figure.style.height = 'auto'
+        }
+        image.alt = String(target.attrs.alt ?? target.attrs.name ?? '')
+        caption.textContent = String(target.attrs.name ?? '图片')
+      }
+      applySize(node)
+
+      const resizeView = new ResizableNodeView({
+        element: figure,
+        node,
+        getPos,
+        onResize: (width, height) => {
+          figure.style.width = width + 'px'
+          figure.style.height = height + 'px'
+        },
+        onCommit: (width, height) => {
+          const position = getPos()
+          if (position === undefined) return
+          const current = view.state.doc.nodeAt(position)
+          if (!current || current.type !== node.type) return
+          view.dispatch(view.state.tr.setNodeMarkup(position, undefined, {
+            ...current.attrs,
+            resizeWidth: Math.round(width),
+            resizeHeight: Math.round(height),
+          }))
+        },
+        onUpdate: (updatedNode) => {
+          if (updatedNode.type !== node.type) return false
+          currentNode = updatedNode
+          applySize(updatedNode)
+          return true
+        },
+        options: {
+          directions: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+          min: { width: 80, height: 60 },
+          max: { width: 1600, height: 1200 },
+          preserveAspectRatio: true,
+          className: {
+            container: 'embedded-image-resize-container',
+            wrapper: 'embedded-image-resize-wrapper',
+            handle: 'embedded-image-resize-handle',
+            resizing: 'is-resizing',
+          },
+        },
+      })
+
+      async function refreshImageUrl() {
+        try {
+          if (!client) throw new Error('Storage client is unavailable')
+          const signedUrl = await createEmbeddedMediaSignedUrl(client, userId, documentId, String(currentNode.attrs.path ?? ''))
+          if (!destroyed) image.src = signedUrl
+        } catch {
+          if (!destroyed) figure.dataset.mediaUnavailable = 'true'
+        } finally {
+          if (!destroyed) refreshTimer = window.setTimeout(() => void refreshImageUrl(), 45 * 60 * 1000)
+        }
+      }
+      void refreshImageUrl()
+
+      const originalDestroy = resizeView.destroy.bind(resizeView)
+      resizeView.destroy = () => {
+        destroyed = true
+        if (refreshTimer) window.clearTimeout(refreshTimer)
+        originalDestroy()
+      }
+
+      return resizeView
+    }
   },
 })
 
