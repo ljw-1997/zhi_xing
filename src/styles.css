@@ -1225,3 +1225,53 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
     padding:9px 10px;
   }
 }
+
+
+/* Stage 17: full-height sticky note panel and editor-owned toolbar lifecycle. */
+@media(min-width:761px){
+  .notes-panel{
+    position:sticky;
+    top:16px;
+    align-self:start;
+    height:clamp(240px,calc(100dvh - 32px),900px);
+    max-height:calc(100dvh - 32px);
+    min-height:0;
+    overflow:hidden;
+    z-index:2;
+  }
+  .notes-panel>.panel-heading{flex:0 0 54px}
+  .notes-panel>.notes-list{
+    flex:1 1 auto;
+    min-height:0;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-gutter:stable;
+    scrollbar-width:thin;
+    scrollbar-color:#d5e0d4 transparent;
+  }
+  .notes-panel>.notes-empty,
+  .notes-panel>.panel-placeholder{
+    flex:1 1 auto;
+    min-height:0;
+  }
+  .notes-panel>.notes-list>.note-item{flex:none}
+}
+@media(max-width:760px){
+  .notes-panel{
+    position:static;
+    height:auto;
+    max-height:none;
+    min-height:0;
+  }
+}
+.tiptap-editor>.tiptap-toolbar{
+  position:sticky;
+  top:82px;
+  z-index:14;
+  flex:none;
+  margin:12px 0 0;
+}
+@media(max-width:760px){
+  .tiptap-editor>.tiptap-toolbar{top:65px}
+}
