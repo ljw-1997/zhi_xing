@@ -440,3 +440,8 @@ The balanced one-row status bar now uses consistent subtle 1px vertical separato
 ## Current handoff — Stage 40
 
 The editor status bar remains a single row and now has four groups: title + folder; tags; updated time + version + sync state; action buttons. Exactly three subtle dividers separate the groups. No separator appears between title and folder or inside the time/status or action groups. The tag group sizes naturally; the action group stays at the right. Container queries compact the row for narrow editor columns, with horizontal scrolling at very small widths.
+
+
+## Current handoff — Stage 41
+
+Three visible separators are now interactive resize handles. Dragging changes only the adjacent groups; pointer/touch and keyboard arrow adjustments are supported, and double-click or Home restores defaults. Four group weights persist in localStorage under a key scoped to the signed-in Supabase user ID, so the same account on the same browser restores its last layout. Layout preferences are local to that browser/device and are not synced cross-device. Added pure helper tests for normalization, resizing and minimum widths. The note-title input now has a defined minimum width and receives independent flex space next to the folder control. Frontend-only; no database changes.

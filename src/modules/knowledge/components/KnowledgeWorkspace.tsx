@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
@@ -12,6 +12,10 @@ import {
 } from '../services/knowledge'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
+import {
+  DEFAULT_STATUSBAR_GROUP_SHARES, normalizeStatusbarGroupShares, resizeStatusbarGroupPair,
+  type StatusbarGroupShares,
+} from '../services/statusbarLayout'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
@@ -86,6 +90,26 @@ function stableSerialize(value: unknown): string {
 
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
+  const statusbarLayoutStorageKey = 'zhi_xing:statusbar-layout:v1:' + userId
+  const [statusbarShares, setStatusbarShares] = useState<StatusbarGroupShares>(() => {
+    try {
+      const stored = typeof window === 'undefined' ? null : window.localStorage.getItem(statusbarLayoutStorageKey)
+      return stored ? normalizeStatusbarGroupShares(JSON.parse(stored)) : [...DEFAULT_STATUSBAR_GROUP_SHARES]
+    } catch {
+      return [...DEFAULT_STATUSBAR_GROUP_SHARES]
+    }
+  })
+  const statusbarSharesRef = useRef<StatusbarGroupShares>(statusbarShares)
+  const statusbarRef = useRef<HTMLDivElement>(null)
+  const statusbarGroupRefs = useRef<Array<HTMLDivElement | null>>([])
+  const statusbarDragRef = useRef<{
+    dividerIndex: 0 | 1 | 2
+    pointerId: number
+    startX: number
+    startShares: StatusbarGroupShares
+    groupWidths: [number, number]
+    minWidths: [number, number]
+  } | null>(null)
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
@@ -130,6 +154,114 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const draftRef = useRef({ documentId: null as string | null, hasChanges: false, version: 0 })
   const uncommittedMediaPathsRef = useRef(new Set<string>())
   const pendingMediaRemovalPathsRef = useRef(new Set<string>())
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(statusbarLayoutStorageKey)
+      const restored = stored ? normalizeStatusbarGroupShares(JSON.parse(stored)) : [...DEFAULT_STATUSBAR_GROUP_SHARES]
+      statusbarSharesRef.current = restored
+      setStatusbarShares(restored)
+    } catch {
+      statusbarSharesRef.current = [...DEFAULT_STATUSBAR_GROUP_SHARES]
+      setStatusbarShares([...DEFAULT_STATUSBAR_GROUP_SHARES])
+    }
+  }, [statusbarLayoutStorageKey])
+
+  const applyStatusbarShares = useCallback((next: StatusbarGroupShares) => {
+    statusbarSharesRef.current = next
+    setStatusbarShares(next)
+  }, [])
+
+  const persistStatusbarShares = useCallback((next: StatusbarGroupShares) => {
+    try {
+      window.localStorage.setItem(statusbarLayoutStorageKey, JSON.stringify(next))
+    } catch {
+      // Keep the current layout for this session when browser storage is unavailable.
+    }
+  }, [statusbarLayoutStorageKey])
+
+  const resetStatusbarLayout = useCallback(() => {
+    const defaults = [...DEFAULT_STATUSBAR_GROUP_SHARES] as StatusbarGroupShares
+    applyStatusbarShares(defaults)
+    persistStatusbarShares(defaults)
+  }, [applyStatusbarShares, persistStatusbarShares])
+
+  const getStatusbarMinimumWidths = useCallback((): [number, number, number, number] => {
+    const editorWidth = noteEditorRef.current?.getBoundingClientRect().width ?? 1000
+    if (editorWidth <= 620) return [116, 78, 128, 104]
+    if (editorWidth <= 900) return [158, 104, 158, 122]
+    return [222, 132, 200, 148]
+  }, [])
+
+  const startStatusbarResize = useCallback((dividerIndex: 0 | 1 | 2, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
+    const leading = statusbarGroupRefs.current[dividerIndex]
+    const trailing = statusbarGroupRefs.current[dividerIndex + 1]
+    if (!leading || !trailing) return
+    const leadingWidth = leading.getBoundingClientRect().width
+    const trailingWidth = trailing.getBoundingClientRect().width
+    const minWidths = getStatusbarMinimumWidths()
+    statusbarDragRef.current = {
+      dividerIndex,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startShares: [...statusbarSharesRef.current],
+      groupWidths: [leadingWidth, trailingWidth],
+      minWidths: [minWidths[dividerIndex], minWidths[dividerIndex + 1]],
+    }
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }, [getStatusbarMinimumWidths])
+
+  const moveStatusbarResize = useCallback((dividerIndex: 0 | 1 | 2, event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = statusbarDragRef.current
+    if (!drag || drag.dividerIndex !== dividerIndex || drag.pointerId !== event.pointerId) return
+    const next = resizeStatusbarGroupPair(
+      drag.startShares,
+      dividerIndex,
+      drag.groupWidths[0],
+      drag.groupWidths[1],
+      event.clientX - drag.startX,
+      drag.minWidths[0],
+      drag.minWidths[1],
+    )
+    applyStatusbarShares(next)
+  }, [applyStatusbarShares])
+
+  const finishStatusbarResize = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = statusbarDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    statusbarDragRef.current = null
+    persistStatusbarShares(statusbarSharesRef.current)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }, [persistStatusbarShares])
+
+  const handleStatusbarResizeKeyDown = useCallback((dividerIndex: 0 | 1 | 2, event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Home') {
+      event.preventDefault()
+      resetStatusbarLayout()
+      return
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    const leading = statusbarGroupRefs.current[dividerIndex]
+    const trailing = statusbarGroupRefs.current[dividerIndex + 1]
+    if (!leading || !trailing) return
+    event.preventDefault()
+    const minWidths = getStatusbarMinimumWidths()
+    const next = resizeStatusbarGroupPair(
+      statusbarSharesRef.current,
+      dividerIndex,
+      leading.getBoundingClientRect().width,
+      trailing.getBoundingClientRect().width,
+      (event.key === 'ArrowRight' ? 1 : -1) * (event.shiftKey ? 24 : 8),
+      minWidths[dividerIndex],
+      minWidths[dividerIndex + 1],
+    )
+    applyStatusbarShares(next)
+    persistStatusbarShares(next)
+  }, [applyStatusbarShares, getStatusbarMinimumWidths, persistStatusbarShares, resetStatusbarLayout])
 
   // All transient workspace feedback is surfaced as a top-right toast.
   useEffect(() => {
@@ -1129,11 +1261,22 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <section className="editor-panel">
             {activeDocument ? <>
               <div className="note-editor" ref={noteEditorRef}>
-                <div className="note-statusbar" role="group" aria-label="笔记状态栏">
-                  <div className="statusbar-context">
+                <div
+                  className="note-statusbar"
+                  ref={statusbarRef}
+                  role="group"
+                  aria-label="笔记状态栏"
+                  style={{
+                    '--statusbar-context-fr': `${statusbarShares[0]}fr`,
+                    '--statusbar-tags-fr': `${statusbarShares[1]}fr`,
+                    '--statusbar-meta-fr': `${statusbarShares[2]}fr`,
+                    '--statusbar-actions-fr': `${statusbarShares[3]}fr`,
+                  } as CSSProperties}
+                >
+                  <div className="statusbar-context" ref={(node) => { statusbarGroupRefs.current[0] = node }}>
                     <div className="statusbar-primary">
                       {notesCollapsed && <button type="button" className="statusbar-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
-                      <input className="note-title-input statusbar-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" maxLength={180}/>
+                      <input className="note-title-input statusbar-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
                     </div>
                     <label className="statusbar-folder" title="笔记分类">
                       <Folder size={13} className="statusbar-folder-icon"/>
@@ -1144,8 +1287,28 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       <ChevronDown size={12} className="statusbar-folder-chevron" aria-hidden="true"/>
                     </label>
                   </div>
-                  <span className="statusbar-divider statusbar-group-divider" aria-hidden="true"/>
-                  <div className={showAllStatusTags ? 'statusbar-tags expanded' : 'statusbar-tags'} aria-label="笔记标签">
+                  <button
+                    type="button"
+                    className="statusbar-resize-handle"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="标题与标签区域宽度"
+                    aria-valuemin={1}
+                    aria-valuemax={99}
+                    aria-valuenow={Math.round(statusbarShares[0])}
+                    title="拖动调整相邻区域宽度；双击恢复默认布局；方向键微调"
+                    onPointerDown={(event) => startStatusbarResize(0, event)}
+                    onPointerMove={(event) => moveStatusbarResize(0, event)}
+                    onPointerUp={finishStatusbarResize}
+                    onPointerCancel={finishStatusbarResize}
+                    onDoubleClick={resetStatusbarLayout}
+                    onKeyDown={(event) => handleStatusbarResizeKeyDown(0, event)}
+                  />
+                  <div
+                    className={showAllStatusTags ? 'statusbar-tags expanded' : 'statusbar-tags'}
+                    aria-label="笔记标签"
+                    ref={(node) => { statusbarGroupRefs.current[1] = node }}
+                  >
                     <Tag size={13} aria-hidden="true"/>
                     <div className="statusbar-tag-list" aria-label="标签列表">
                       {tags.slice(0, showAllStatusTags ? tags.length : 1).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
@@ -1153,8 +1316,24 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     {tags.length > 1 && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={showAllStatusTags} aria-label={showAllStatusTags ? '收起其余标签' : '查看其余 ' + (tags.length - 1) + ' 个标签'} title={showAllStatusTags ? '收起标签' : '还有 ' + (tags.length - 1) + ' 个标签'}>{showAllStatusTags ? '收起' : '+' + (tags.length - 1)}</button>}
                     <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                   </div>
-                  <span className="statusbar-divider statusbar-group-divider" aria-hidden="true"/>
-                  <div className="statusbar-meta">
+                  <button
+                    type="button"
+                    className="statusbar-resize-handle"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="标签与元信息区域宽度"
+                    aria-valuemin={1}
+                    aria-valuemax={99}
+                    aria-valuenow={Math.round(statusbarShares[1])}
+                    title="拖动调整相邻区域宽度；双击恢复默认布局；方向键微调"
+                    onPointerDown={(event) => startStatusbarResize(1, event)}
+                    onPointerMove={(event) => moveStatusbarResize(1, event)}
+                    onPointerUp={finishStatusbarResize}
+                    onPointerCancel={finishStatusbarResize}
+                    onDoubleClick={resetStatusbarLayout}
+                    onKeyDown={(event) => handleStatusbarResizeKeyDown(1, event)}
+                  />
+                  <div className="statusbar-meta" ref={(node) => { statusbarGroupRefs.current[2] = node }}>
                     <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
                     <span className="statusbar-version" title="笔记版本">v{activeDocument.version}</span>
                     <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
@@ -1163,8 +1342,24 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       {mediaUploading && mediaUploadProgress && <progress className="statusbar-upload-progress" max={100} value={mediaUploadProgress.progress.percent} aria-label="媒体上传进度"/>}
                     </span>
                   </div>
-                  <span className="statusbar-divider statusbar-group-divider" aria-hidden="true"/>
-                  <div className="statusbar-actions" aria-label="笔记操作">
+                  <button
+                    type="button"
+                    className="statusbar-resize-handle"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="元信息与操作区域宽度"
+                    aria-valuemin={1}
+                    aria-valuemax={99}
+                    aria-valuenow={Math.round(statusbarShares[2])}
+                    title="拖动调整相邻区域宽度；双击恢复默认布局；方向键微调"
+                    onPointerDown={(event) => startStatusbarResize(2, event)}
+                    onPointerMove={(event) => moveStatusbarResize(2, event)}
+                    onPointerUp={finishStatusbarResize}
+                    onPointerCancel={finishStatusbarResize}
+                    onDoubleClick={resetStatusbarLayout}
+                    onKeyDown={(event) => handleStatusbarResizeKeyDown(2, event)}
+                  />
+                  <div className="statusbar-actions" aria-label="笔记操作" ref={(node) => { statusbarGroupRefs.current[3] = node }}>
                     {localDraftAvailable && !showLocalDraftToast && <button className="statusbar-text-action" type="button" onClick={restoreLocalDraft} title="恢复本机草稿">恢复草稿</button>}
                     <button className="editor-icon-button statusbar-icon-button" type="button" onClick={() => void toggleEditorFullscreen()} aria-label={isEditorFullscreen ? '退出编辑区全屏' : '编辑区全屏'} title={isEditorFullscreen ? '退出编辑区全屏（Esc）' : '编辑区全屏'}>{isEditorFullscreen ? <Minimize2 size={14}/> : <Maximize2 size={14}/>}</button>
                     <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={14} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
