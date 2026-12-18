@@ -54,6 +54,11 @@ function formatStatusbarDateTime(value: string) {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+function getDocumentPreviewText(document: KnowledgeDocument): string {
+  const content = documentToPlainText(document.content_json).replace(/\\s+/g, ' ').trim()
+  return content || '这篇笔记暂时没有文字内容'
+}
+
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
@@ -1421,6 +1426,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       else void selectDocument(document.id)
                     }} aria-pressed={noteSelectionMode ? noteSelected : undefined}>
                       <b className="note-item-title">{document.title || '未命名笔记'}</b>
+                      <p className="note-item-preview">{getDocumentPreviewText(document)}</p>
                       <div className="note-item-meta">
                         <span className="note-item-folder" title={folderName}>{folderName}</span>
                         <time dateTime={document.updated_at}>{formatDate(document.updated_at)}</time>
