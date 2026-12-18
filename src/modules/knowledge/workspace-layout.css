@@ -2958,3 +2958,38 @@
   outline: 2px solid #83a588;
   outline-offset: 1px;
 }
+
+/* Stage 47: make the format toolbar a flat continuation of the note metadata band. */
+.note-editor > .tiptap-toolbar {
+  width: calc(100% + 60px);
+  margin-left: -30px;
+  margin-right: -30px;
+  padding-inline: 30px;
+  border: 0;
+  border-bottom: 1px solid #e5ece2;
+  border-radius: 0;
+  background: #f5f8f2;
+  box-shadow: none;
+}
+.note-editor:fullscreen > .tiptap-toolbar,
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-toolbar {
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+}
+@media (max-width: 760px) {
+  .note-editor > .tiptap-toolbar {
+    width: calc(100% + 24px);
+    margin-left: -12px;
+    margin-right: -12px;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .note-editor > .tiptap-toolbar {
+    width: calc(100% + 18px);
+    margin-left: -9px;
+    margin-right: -9px;
+    padding-inline: 9px;
+  }
+}
