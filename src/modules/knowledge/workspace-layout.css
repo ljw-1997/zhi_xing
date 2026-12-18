@@ -2782,81 +2782,74 @@
 }
 
 
-/* Stage 43: compact the page heading into one horizontal row. */
-.knowledge-content > .knowledge-heading {
+
+/* Stage 44: remove the page heading band and move note creation into the list header. */
+.knowledge-content {
+  padding-top: 12px;
+}
+.knowledge-content > .knowledge-workarea {
+  margin-top: 0;
+}
+.notes-panel > .panel-heading {
+  gap: 8px;
+}
+.panel-heading-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 12px;
-  min-height: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  margin: 0 0 8px;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  gap: 7px;
 }
-.knowledge-heading > .knowledge-heading-title {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: none;
-}
-.knowledge-heading-title > h1 {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: #253b31;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -.035em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.knowledge-heading > .create-note-action {
+.panel-create-note-button {
+  height: 29px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  height: 34px;
-  gap: 7px;
-  margin: 0;
-  padding: 0 12px;
-  border-radius: 9px;
-  font-size: 10px;
+  gap: 5px;
+  padding: 0 9px;
+  border: 1px solid #dce8db;
+  border-radius: 7px;
+  background: #f4f8f2;
+  color: #54775a;
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.panel-create-note-button:hover {
+  border-color: #cbdcc8;
+  background: #eaf3e7;
+  color: #3f6948;
+}
+.panel-create-note-button:focus-visible {
+  outline: 2px solid #83a588;
+  outline-offset: 2px;
 }
 @media (max-width: 760px) {
-  .knowledge-content > .knowledge-heading {
-    min-height: 44px;
-    height: 44px;
-    flex-basis: 44px;
-    margin-bottom: 7px;
-    gap: 8px;
+  .knowledge-content {
+    padding-top: 8px;
   }
-  .knowledge-heading-title > h1 {
-    font-size: 20px;
+  .panel-heading-actions {
+    gap: 6px;
   }
-  .knowledge-heading > .create-note-action {
-    height: 32px;
-    gap: 5px;
-    padding-inline: 9px;
+  .panel-create-note-button {
+    height: 27px;
+    padding-inline: 8px;
     font-size: 9px;
   }
 }
 @media (max-width: 420px) {
-  .knowledge-content > .knowledge-heading {
-    min-height: 42px;
-    height: 42px;
-    flex-basis: 42px;
-    margin-bottom: 6px;
-    gap: 6px;
+  .knowledge-content {
+    padding-top: 7px;
   }
-  .knowledge-heading-title > h1 {
-    font-size: 19px;
+  .panel-heading-actions {
+    gap: 5px;
   }
-  .knowledge-heading > .create-note-action {
-    height: 30px;
+  .panel-create-note-button {
+    height: 26px;
     gap: 4px;
     padding-inline: 7px;
     font-size: 8px;

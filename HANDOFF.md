@@ -455,3 +455,8 @@ When the tag strip is expanded, its grid track grows to provide a wider, indepen
 ## Current handoff — Stage 43
 
 The page heading above the notes list/editor is now a single horizontal row: current page title at left and the existing create-note action at right. The English eyebrow and explanatory sentence have been removed. The row is approximately 48px on desktop, 44px on mobile, and 42px on very narrow screens. Long page titles ellipsize rather than pushing the create button away. Top navigation and the internal notes/editor toolbars were not changed. Frontend-only; no backend changes.
+
+
+## Current handoff — Stage 44
+
+The page heading band above the two-column notes/editor work area has been removed entirely. The current filter/folder name remains in the top navigation breadcrumb. The new-note action now sits in the notes panel header beside the visible note count and collapse control; it remains available even when the list is empty. The content's top padding is reduced so the notes list and editor move upward and gain vertical room. Top navigation and editor-internal controls are unchanged. Frontend-only; no backend changes.

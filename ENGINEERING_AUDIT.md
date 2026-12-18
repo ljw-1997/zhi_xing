@@ -268,3 +268,11 @@ alter default privileges for role postgres
 - 桌面端高度约 48px，移动端约 44px，极窄屏约 42px；长标题单行省略，按钮保持固定宽度。
 - 仅修改 KnowledgeWorkspace 标题 JSX 与 workspace-layout CSS；顶部导航、笔记列表标题栏、编辑器状态栏和格式工具栏均不在本阶段改动范围。
 - 无 Supabase、数据库 schema、RLS、Storage 或笔记数据变更。
+
+
+## Stage 44 — 页面标题区移除与新建入口迁移
+
+- 删除 knowledge-heading 页面横幅节点及其专用 Stage 43 样式，工作区不再保留独立页面标题行。
+- “新建笔记”入口迁移到 notes-panel 的 panel-heading，与笔记数量、折叠按钮并列；保留 title 和 aria-label。
+- 筛选标题仍由 knowledge-topbar 面包屑提供；内容区顶部 padding 收紧，工作区向上扩展。
+- 仅改前端组件与 CSS；未改 Supabase、数据库 schema/RLS、Storage 或用户笔记数据。

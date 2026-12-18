@@ -1217,11 +1217,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </header>
 
       <div className="knowledge-content">
-        <div className="knowledge-heading">
-          <div className="knowledge-heading-title"><h1>{pageTitle}</h1></div>
-          <button className="create-note-action" onClick={() => void createDocument()}><FilePlus2 size={16}/>新建笔记</button>
-        </div>
-
         <div className="toast-stack" aria-live="polite" aria-atomic="false">
           {error && <div className="workspace-toast error-toast" role="alert"><AlertCircle size={17}/><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="关闭提示"><X size={15}/></button></div>}
           {notice && <div className="workspace-toast success-toast" role="status"><Check size={17}/><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="关闭提示"><X size={15}/></button></div>}
@@ -1240,9 +1235,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <section className="notes-panel">
             <div className="panel-heading">
               <div><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
-              <button type="button" className="notes-collapse-button" onClick={() => setNotesCollapsed(true)} aria-label="折叠笔记列表" title="折叠笔记列表">
-                <ChevronLeft size={16}/>
-              </button>
+              <div className="panel-heading-actions">
+                <button type="button" className="panel-create-note-button" onClick={() => void createDocument()} title="新建笔记" aria-label="新建笔记">
+                  <FilePlus2 size={14}/><span>新建</span>
+                </button>
+                <button type="button" className="notes-collapse-button" onClick={() => setNotesCollapsed(true)} aria-label="折叠笔记列表" title="折叠笔记列表">
+                  <ChevronLeft size={16}/>
+                </button>
+              </div>
             </div>
             {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
               visibleDocuments.length === 0 ?
