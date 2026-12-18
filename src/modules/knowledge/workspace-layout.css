@@ -3107,3 +3107,47 @@
     width: 100%;
   }
 }
+
+/* Stage 50: widen and center the writing canvas, and tighten the left workspace gutter. */
+@media (min-width: 761px) {
+  /* Bring the note list closer to navigation and use the reclaimed width for writing. */
+  .knowledge-content {
+    padding-left: 14px;
+    padding-right: 22px;
+  }
+
+  .knowledge-workarea {
+    column-gap: 12px;
+  }
+
+  /* The actual Tiptap canvas had its own 760px cap, independent of the wider panel. */
+  .note-editor > .tiptap-content-host > .tiptap-content {
+    width: min(100%, 1040px);
+    max-width: 1040px;
+    margin-left: auto;
+    margin-right: auto;
+    box-sizing: border-box;
+  }
+}
+
+/* Fullscreen keeps the editor viewport-wide, but centers a comfortably wide writing measure. */
+.note-editor:fullscreen > .tiptap-content-host > .tiptap-content,
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content,
+.knowledge-workarea.notes-collapsed .note-editor:fullscreen > .tiptap-content-host > .tiptap-content {
+  width: min(100%, 1200px) !important;
+  max-width: 1200px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+  .note-editor > .tiptap-content-host > .tiptap-content,
+  .note-editor:fullscreen > .tiptap-content-host > .tiptap-content,
+  .knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content {
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
