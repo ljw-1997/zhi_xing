@@ -92,9 +92,7 @@
     overflow: hidden;
   }
 
-  .editor-toolbar {
-    flex: 0 0 54px;
-  }
+  
 
   .note-editor {
     min-height: 0;
@@ -124,9 +122,7 @@
     display: none;
   }
 
-  .tiptap-editor > .tiptap-toolbar {
-    top: 0;
-  }
+  
 }
 
 .notes-collapse-button,
@@ -178,9 +174,7 @@
   gap: 10px;
 }
 
-.editor-toolbar-leading > .editor-breadcrumb {
-  min-width: 0;
-}
+
 
 .editor-toolbar-leading > .editor-breadcrumb span {
   overflow: hidden;
@@ -299,11 +293,7 @@
     overflow: hidden;
   }
 
-  .editor-toolbar {
-    height: 48px;
-    flex: 0 0 48px;
-    padding: 0 12px;
-  }
+  
 
   .note-editor {
     min-height: 0;
@@ -348,9 +338,7 @@
     padding: 9px 10px 7px;
   }
 
-  .knowledge-heading h1 {
-    font-size: 21px;
-  }
+  
 
   .knowledge-heading p:not(.eyebrow) {
     max-width: 200px;
@@ -365,9 +353,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .editor-toolbar {
-    padding: 0 9px;
-  }
+  
 
   .note-editor {
     padding: 13px 12px 10px;
@@ -502,18 +488,7 @@
 }
 
 
-/* Stage 24: consolidate note taxonomy and tags into one quiet property panel. */
-.note-properties {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  min-width: 0;
-  margin: 12px 0 0;
-  padding: 10px 12px 9px;
-  border: 1px solid #e7ede5;
-  border-radius: 11px;
-  background: #fafcf9;
-}
+
 .note-properties-meta {
   display: flex;
   align-items: center;
@@ -525,45 +500,21 @@
   color: #89988d;
   font-size: 11px;
 }
-.note-properties-meta > label,
-.note-properties-meta > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
+
 .note-properties-meta svg {
   flex: 0 0 auto;
   color: #9aaa9c;
 }
-.note-property-folder select {
-  max-width: 190px;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #667c6b;
-  font-size: 11px;
-  cursor: pointer;
-}
+
 .note-property-updated {
   color: #667c6b;
 }
-.note-property-updated time {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
+
 .note-property-version {
   color: #9aa79c;
   font-variant-numeric: tabular-nums;
 }
-.note-properties .tag-editor {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  margin: 0;
-}
+
 .note-properties .tag-editor > label {
   display: inline-flex;
   align-items: center;
@@ -573,54 +524,31 @@
   color: #829386;
   font-size: 10px;
 }
-.note-properties .tag-editor-body {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 30px;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
+
 .note-properties .tag-editor-body:focus-within {
   border-color: transparent;
   box-shadow: none;
 }
-.note-properties .tag-editor-body > input {
-  min-width: 96px;
-  height: 27px;
-  padding: 0 3px;
-  font-size: 10px;
-}
+
 .note-properties .tag-chip {
   padding: 4px 7px;
   border-radius: 6px;
   font-size: 10px;
 }
 @media (max-width: 760px) {
-  .note-properties {
-    gap: 8px;
-    margin-top: 10px;
-    padding: 9px 10px 8px;
-  }
+  
   .note-properties-meta {
     gap: 7px 12px;
     padding-bottom: 7px;
     font-size: 10px;
   }
-  .note-property-folder select {
-    max-width: min(42vw, 170px);
-    font-size: 10px;
-  }
+  
   .note-properties .tag-editor {
     gap: 8px;
   }
 }
 @media (max-width: 360px) {
-  .note-properties-meta {
-    column-gap: 9px;
-  }
+  
   .note-property-updated time {
     font-size: 9px;
   }
@@ -660,27 +588,12 @@
 .note-statusbar > * {
   flex: 0 0 auto;
 }
-.note-statusbar .statusbar-title-input {
-  width: clamp(145px, 18vw, 215px);
-  min-width: 125px;
-  max-width: 215px;
-  padding: 0 2px;
-  color: #314a39;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: -.025em;
-  text-overflow: ellipsis;
-}
+
 .note-statusbar .statusbar-title-input:focus {
   border-radius: 4px;
   box-shadow: inset 0 -1px 0 #9bb99a;
 }
-.statusbar-divider {
-  width: 1px;
-  height: 18px;
-  flex: 0 0 1px !important;
-  background: #e5ebe3;
-}
+
 .statusbar-folder {
   display: inline-flex;
   align-items: center;
@@ -847,11 +760,7 @@
     padding: 3px 6px;
     border-radius: 9px;
   }
-  .note-statusbar .statusbar-title-input {
-    width: 145px;
-    min-width: 120px;
-    font-size: 12px;
-  }
+  
   .statusbar-folder select {
     max-width: 105px;
     font-size: 9px;
@@ -864,7 +773,6 @@
   .statusbar-updated {
     font-size: 8px;
   }
-  .statusbar-version,
   .statusbar-sync {
     font-size: 8px;
   }
@@ -907,12 +815,7 @@
   max-width: 310px;
   gap: 7px;
 }
-.note-statusbar .statusbar-title-input {
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  flex: 1 1 auto;
-}
+
 .statusbar-taxonomy {
   display: flex;
   align-items: center;
@@ -921,12 +824,7 @@
   max-width: 390px;
   gap: 9px;
 }
-.statusbar-taxonomy-divider {
-  width: 1px;
-  height: 16px;
-  flex: 0 0 1px;
-  background: #e9eee7;
-}
+
 .statusbar-tags {
   width: auto;
   min-width: 78px;
@@ -999,11 +897,7 @@
   }
 }
 @media (max-width: 1100px) {
-  .statusbar-primary {
-    flex-basis: 175px;
-    min-width: 130px;
-    max-width: 230px;
-  }
+  
   .statusbar-taxonomy {
     gap: 7px;
     max-width: 300px;
@@ -1029,10 +923,7 @@
     min-width: 135px;
     max-width: 155px;
   }
-  .statusbar-taxonomy {
-    flex: 0 0 auto;
-    max-width: 260px;
-  }
+  
   .statusbar-tags {
     max-width: 145px;
   }
@@ -1050,11 +941,7 @@
   }
 }
 @media (max-width: 420px) {
-  .statusbar-primary {
-    flex-basis: 140px;
-    min-width: 120px;
-    max-width: 140px;
-  }
+  
   .statusbar-taxonomy {
     gap: 6px;
   }
@@ -1128,10 +1015,7 @@
   gap: 12px;
   flex-shrink: 1;
 }
-.statusbar-taxonomy-divider {
-  flex: 0 0 1px;
-  margin-inline: 1px;
-}
+
 .statusbar-tags {
   gap: 7px;
   min-width: 92px;
@@ -1169,9 +1053,7 @@
     min-width: 56px;
     font-size: 9px;
   }
-  .statusbar-taxonomy {
-    gap: 9px;
-  }
+  
   .statusbar-tags {
     min-width: 86px;
   }
@@ -1188,9 +1070,7 @@
   .statusbar-folder .statusbar-folder-select {
     max-width: 92px;
   }
-  .statusbar-taxonomy {
-    gap: 7px;
-  }
+  
 }
 
 
@@ -1287,11 +1167,7 @@
   overflow: visible;
 }
 @container note-editor (max-width: 900px) {
-  .statusbar-primary {
-    flex: 0 1 150px;
-    min-width: 92px;
-    max-width: 150px;
-  }
+  
   .statusbar-taxonomy {
     flex: 0 1 auto;
     max-width: none;
@@ -1312,8 +1188,7 @@
     gap: 4px;
     padding-left: 2px;
   }
-  .statusbar-updated time,
-  .statusbar-version {
+  .statusbar-updated time {
     display: none;
   }
   .statusbar-sync {
@@ -1325,11 +1200,7 @@
   }
 }
 @container note-editor (max-width: 620px) {
-  .statusbar-primary {
-    flex-basis: 112px;
-    min-width: 82px;
-    max-width: 112px;
-  }
+  
   .statusbar-taxonomy {
     gap: 4px;
   }
@@ -1477,11 +1348,7 @@
   white-space: nowrap;
 }
 @container note-editor (max-width: 900px) {
-  .note-statusbar .statusbar-primary {
-    flex: 0 1 130px;
-    min-width: 82px;
-    max-width: 130px;
-  }
+  
   .note-statusbar .statusbar-tags {
     flex: 1 1 140px;
     gap: 4px;
@@ -1499,11 +1366,7 @@
   }
 }
 @container note-editor (max-width: 620px) {
-  .note-statusbar .statusbar-primary {
-    flex-basis: 100px;
-    min-width: 72px;
-    max-width: 100px;
-  }
+  
   .note-statusbar .statusbar-tags {
     flex-basis: 124px;
     gap: 3px;
@@ -1547,12 +1410,7 @@
     max-width: 118px;
     gap: 4px;
   }
-  .note-statusbar .statusbar-taxonomy {
-    flex: 0 1 245px;
-    min-width: 0;
-    max-width: none;
-    gap: 4px;
-  }
+  
   .note-statusbar .statusbar-folder {
     gap: 3px;
     padding-right: 0;
@@ -1588,8 +1446,7 @@
     gap: 2px;
     font-size: 8px;
   }
-  .note-statusbar .statusbar-updated time,
-  .note-statusbar .statusbar-version {
+  .note-statusbar .statusbar-updated time {
     display: inline !important;
   }
   .note-statusbar .statusbar-sync {
@@ -1616,11 +1473,7 @@
 }
 
 @container note-editor (max-width: 620px) {
-  .note-statusbar .statusbar-primary {
-    flex-basis: 90px;
-    min-width: 58px;
-    max-width: 90px;
-  }
+  
   .note-statusbar .statusbar-taxonomy {
     flex-basis: 178px;
     gap: 3px;
@@ -1681,12 +1534,7 @@
   gap: 8px;
   overflow: hidden;
 }
-.note-statusbar .statusbar-context .statusbar-primary {
-  flex: 1 1 190px;
-  min-width: 0;
-  max-width: none;
-  gap: 5px;
-}
+
 .note-statusbar .statusbar-context .statusbar-title-input {
   min-width: 0;
 }
@@ -1743,9 +1591,7 @@
   flex: 0 0 auto;
   max-width: 76px;
 }
-.note-statusbar .statusbar-actions > .statusbar-divider {
-  margin-inline: 2px;
-}
+
 
 @container note-editor (max-width: 900px) {
   .note-editor > .note-statusbar {
@@ -1759,11 +1605,7 @@
     max-width: 38%;
     gap: 5px;
   }
-  .note-statusbar .statusbar-context .statusbar-primary {
-    flex: 1 1 100px;
-    min-width: 52px;
-    gap: 3px;
-  }
+  
   .note-statusbar .statusbar-folder {
     gap: 2px;
   }
@@ -1832,10 +1674,7 @@
     max-width: none;
     gap: 3px;
   }
-  .note-statusbar .statusbar-context .statusbar-primary {
-    flex: 1 1 60px;
-    min-width: 48px;
-  }
+  
   .note-statusbar .statusbar-context .statusbar-folder-select {
     min-width: 28px;
     max-width: 48px;
@@ -1927,9 +1766,7 @@
   max-width: none;
   gap: 5px;
 }
-.note-statusbar .statusbar-context .statusbar-title-input {
-  min-width: 0;
-}
+
 .note-statusbar .statusbar-context .statusbar-folder {
   flex: 0 1 auto;
   max-width: 120px;
@@ -2007,11 +1844,7 @@
     max-width: 36%;
     gap: 4px;
   }
-  .note-statusbar .statusbar-context .statusbar-primary {
-    flex: 1 1 90px;
-    min-width: 48px;
-    gap: 3px;
-  }
+  
   .note-statusbar .statusbar-context .statusbar-folder {
     gap: 2px;
   }
@@ -2051,8 +1884,7 @@
     gap: 2px;
     font-size: 8px;
   }
-  .note-statusbar .statusbar-updated time,
-  .note-statusbar .statusbar-version {
+  .note-statusbar .statusbar-updated time {
     display: inline !important;
   }
   .note-statusbar .statusbar-meta .statusbar-sync {
@@ -2084,20 +1916,14 @@
     max-width: none;
     gap: 3px;
   }
-  .note-statusbar .statusbar-context .statusbar-primary {
-    flex: 1 1 55px;
-    min-width: 42px;
-  }
+  
   .note-statusbar .statusbar-context .statusbar-folder-select {
     min-width: 27px;
     max-width: 44px;
     padding-right: 8px;
     font-size: 7px;
   }
-  .note-statusbar .statusbar-divider.statusbar-group-divider {
-    height: 13px;
-    margin-inline: 0;
-  }
+  
   .note-statusbar .statusbar-tags {
     flex: 0 1 91px;
     max-width: 91px;
@@ -2140,9 +1966,7 @@
     width: 11px;
     height: 11px;
   }
-  .note-statusbar .statusbar-version {
-    display: none !important;
-  }
+  
   .note-statusbar .statusbar-meta .statusbar-sync {
     max-width: 35px;
     font-size: 7px;
@@ -2188,12 +2012,7 @@
   max-width: none;
   gap: 8px;
 }
-.note-statusbar .statusbar-context .statusbar-primary {
-  flex: 1 1 auto;
-  min-width: 124px;
-  max-width: none;
-  overflow: hidden;
-}
+
 .note-statusbar .statusbar-context .statusbar-title-input {
   display: block;
   box-sizing: border-box;
@@ -2300,10 +2119,7 @@
   .note-statusbar .statusbar-context .statusbar-primary {
     min-width: 84px;
   }
-  .note-statusbar .statusbar-context .statusbar-title-input {
-    min-width: 76px;
-    font-size: 11px;
-  }
+  
   .note-statusbar .statusbar-context .statusbar-folder {
     flex-basis: 72px;
     min-width: 64px;
@@ -2359,9 +2175,7 @@
   .note-statusbar .statusbar-resize-handle:focus-visible::after {
     height: 18px;
   }
-  .note-statusbar .statusbar-context .statusbar-primary {
-    min-width: 62px;
-  }
+  
   .note-statusbar .statusbar-context .statusbar-title-input {
     min-width: 58px;
     font-size: 9px;
@@ -2393,9 +2207,7 @@
     gap: 1px;
     font-size: 7px;
   }
-  .note-statusbar .statusbar-version {
-    display: none !important;
-  }
+  
   .note-statusbar .statusbar-meta .statusbar-sync {
     max-width: 36px;
     font-size: 7px;
