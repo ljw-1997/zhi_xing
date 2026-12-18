@@ -3981,7 +3981,6 @@
 .note-header-tags {
   display: flex;
   align-items: center;
-  width: auto;
   flex: 1 1 auto;
   min-width: 0;
   max-width: none;
