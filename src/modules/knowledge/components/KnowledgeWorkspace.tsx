@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type UIEvent as ReactUIEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, Info, LogOut, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -123,6 +123,18 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
+  const handleNoteEditorScroll = useCallback((event: ReactUIEvent<HTMLDivElement>) => {
+    const nextScrollTop = event.currentTarget.scrollTop
+    if (!window.matchMedia('(max-width: 760px)').matches) {
+      mobileLastScrollTopRef.current = nextScrollTop
+      setMobileTopbarHidden(false)
+      return
+    }
+    const scrollDelta = nextScrollTop - mobileLastScrollTopRef.current
+    if (nextScrollTop <= 10 || scrollDelta < -5) setMobileTopbarHidden(false)
+    else if (scrollDelta > 6) setMobileTopbarHidden(true)
+    mobileLastScrollTopRef.current = nextScrollTop
+  }, [])
   const documentsRef = useRef<KnowledgeDocument[]>([])
   const pinningDocumentIdsRef = useRef(new Set<string>())
   const selectionRequestRef = useRef(0)
@@ -132,6 +144,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [notesCollapsed, setNotesCollapsed] = useState(false)
   const [mobileNotesDrawerOpen, setMobileNotesDrawerOpen] = useState(false)
+  const [mobileNoteInfoOpen, setMobileNoteInfoOpen] = useState(false)
+  const [mobileTopbarHidden, setMobileTopbarHidden] = useState(false)
+  const mobileLastScrollTopRef = useRef(0)
+  useEffect(() => {
+    setMobileNoteInfoOpen(false)
+    setMobileTopbarHidden(false)
+    mobileLastScrollTopRef.current = 0
+  }, [selectedDocumentId])
   const [noteSelectionMode, setNoteSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
@@ -1325,7 +1345,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </div>
     </aside>
 
-    <main className="knowledge-main">
+    <main className={mobileTopbarHidden ? "knowledge-main mobile-topbar-hidden" : "knowledge-main"}>
       <header className="knowledge-topbar">
         <div className="breadcrumbs"><span>知识库</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
         <label className="knowledge-search"><Search size={16}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
@@ -1375,6 +1395,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 </button>
               </div>
             </div>
+            <label className="knowledge-search mobile-notes-search"><Search size={15}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
             {noteSelectionMode && <div className="notes-bulk-toolbar" role="group" aria-label="批量笔记操作">
               <button type="button" className="notes-bulk-select-all" onClick={toggleVisibleNoteSelection} disabled={visibleDocuments.length === 0}>
                 {allVisibleNotesSelected ? '取消全选' : '全选当前列表'}
@@ -1436,14 +1457,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
           <section className="editor-panel">
             {activeDocument ? <>
-              <div className="note-editor" ref={noteEditorRef}>
+              <div className={mobileNoteInfoOpen ? "note-editor mobile-note-info-visible" : "note-editor"} ref={noteEditorRef} onScroll={handleNoteEditorScroll}>
                 <div className="note-title-row" role="group" aria-label="笔记标题">
                 {notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
                 <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
                 <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表"><FileText size={14}/><span>列表</span></button>
+                <button type="button" className="mobile-note-info-button" onClick={() => setMobileNoteInfoOpen((open) => !open)} aria-controls="mobile-note-properties" aria-expanded={mobileNoteInfoOpen} aria-label={mobileNoteInfoOpen ? "收起笔记属性" : "展开笔记属性"} title={mobileNoteInfoOpen ? "收起属性" : "笔记属性"}><Info size={15}/></button>
               </div>
               <div
-                  className={showAllStatusTags ? 'note-statusbar tags-expanded' : 'note-statusbar'}
+                  id="mobile-note-properties"
+                  className={['note-statusbar', showAllStatusTags && 'tags-expanded', mobileNoteInfoOpen && 'mobile-note-info-open'].filter(Boolean).join(' ')}
                   ref={statusbarRef}
                   role="group"
                   aria-label="笔记信息与操作"

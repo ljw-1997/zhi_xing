@@ -3506,3 +3506,186 @@
     animation: none;
   }
 }
+
+
+/* Mobile focus mode: keep the editor dominant and progressively reveal secondary controls. */
+.mobile-notes-search,
+.mobile-note-info-button {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .knowledge-topbar {
+    height: 42px;
+    min-height: 42px;
+    flex: 0 0 42px;
+    gap: 8px;
+    justify-content: flex-end;
+    padding: 0 10px;
+    overflow: hidden;
+    transition: height .2s ease, min-height .2s ease, flex-basis .2s ease, opacity .16s ease, padding .2s ease, border-color .2s ease;
+  }
+
+  .knowledge-topbar > .breadcrumbs,
+  .knowledge-topbar > .knowledge-search {
+    display: none;
+  }
+
+  .knowledge-topbar > .data-manager-trigger {
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .knowledge-topbar > .data-manager-trigger > span {
+    display: none;
+  }
+
+  .knowledge-topbar > .mobile-signout {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    place-items: center;
+  }
+
+  .knowledge-main.mobile-topbar-hidden > .knowledge-topbar {
+    height: 0;
+    min-height: 0;
+    flex: 0 0 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .knowledge-content {
+    min-height: 0;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .knowledge-footnote {
+    display: none;
+  }
+
+  .notes-panel > .panel-heading {
+    height: 48px;
+    flex: 0 0 48px;
+  }
+
+  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .mobile-notes-search {
+    display: flex;
+    width: calc(100% - 20px);
+    height: 34px;
+    min-height: 34px;
+    flex: 0 0 34px;
+    margin: 8px 10px;
+    padding: 0 9px;
+    border-radius: 8px;
+  }
+
+  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .mobile-notes-search input {
+    font-size: 11px;
+  }
+
+  .note-editor {
+    --note-title-row-height: 42px;
+    --note-statusbar-height: 0px;
+    scroll-padding-top: calc(var(--note-title-row-height) + var(--note-statusbar-height) + 40px);
+  }
+
+  .note-editor.mobile-note-info-visible {
+    --note-statusbar-height: 36px;
+    scroll-padding-top: calc(var(--note-title-row-height) + var(--note-statusbar-height) + 40px);
+  }
+
+  .note-editor > .note-title-row {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+
+  .note-title-row .note-heading-input {
+    font-size: 18px;
+  }
+
+  .note-title-row > .mobile-notes-open-button {
+    min-width: 46px;
+    width: 46px;
+    height: 28px;
+    padding: 0 6px;
+    font-size: 9px;
+  }
+
+  .mobile-note-info-button {
+    display: inline-grid;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    flex: 0 0 30px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #e0e9de;
+    border-radius: 8px;
+    background: #fff;
+    color: #708674;
+    cursor: pointer;
+  }
+
+  .mobile-note-info-button[aria-expanded="true"] {
+    border-color: #cbdcc8;
+    background: #edf5ea;
+    color: #456d4c;
+  }
+
+  .note-editor > .note-statusbar:not(.mobile-note-info-open) {
+    display: none;
+  }
+
+  .note-editor > .note-statusbar.mobile-note-info-open {
+    display: grid;
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+
+  .note-editor > .tiptap-toolbar {
+    top: calc(var(--note-title-row-height) + var(--note-statusbar-height));
+    height: 38px;
+    min-height: 38px;
+    flex-basis: 38px;
+    margin-bottom: 8px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+}
+
+@media (max-width: 420px) {
+  .knowledge-content {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .note-editor > .note-title-row {
+    padding-inline: 8px;
+  }
+
+  .note-title-row .note-heading-input {
+    font-size: 17px;
+  }
+
+  .mobile-note-info-button {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    flex-basis: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-topbar {
+    transition: none;
+  }
+}
