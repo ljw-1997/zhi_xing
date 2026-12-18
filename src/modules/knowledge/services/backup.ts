@@ -2,6 +2,7 @@ import JSZip from 'jszip'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize } from './backupValidation'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
+import { getStoredAttachmentDisplayName, resolveAttachmentContentType } from './attachmentValidation'
 import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
 
 const BUCKET = 'knowledge-attachments'
@@ -154,8 +155,9 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
     const relative = object.path.slice(userId.length + 1)
     if (!isSafeRelativePath(relative)) throw new Error('附件路径无效，已中止备份。')
     const archivePath = 'attachments/' + relative
+    const contentType = resolveBackupAttachmentMime(relative, object.contentType)
     zip.file(archivePath, data)
-    fileRecords.push({ path: archivePath, size_bytes: data.size, sha256: await sha256(data), content_type: object.contentType })
+    fileRecords.push({ path: archivePath, size_bytes: data.size, sha256: await sha256(data), content_type: contentType })
   }
 
   const manifest: BackupManifest = {
@@ -176,6 +178,29 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
 
 function isUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+}
+
+/**
+ * Legacy Storage objects may have no MIME metadata (recorded as octet-stream).
+ * The filename is encoded into the Storage leaf name, so recover it before
+ * resolving a canonical MIME accepted by the private bucket.
+ */
+function resolveBackupAttachmentMime(relativePath: string, declaredMime: unknown): string {
+  const leafName = relativePath.split('/').pop() ?? ''
+  const displayName = getStoredAttachmentDisplayName(leafName)
+  const suppliedMime = typeof declaredMime === 'string'
+    ? declaredMime.trim().toLowerCase().split(';', 1)[0]
+    : ''
+
+  if (suppliedMime && suppliedMime !== 'application/octet-stream' && !BACKUP_ALLOWED_MIME_TYPES.has(suppliedMime)) {
+    throw new Error('备份附件声明了不支持的类型：' + displayName + '（' + suppliedMime + '）。')
+  }
+
+  try {
+    return resolveAttachmentContentType(displayName, suppliedMime)
+  } catch {
+    throw new Error('无法根据附件文件名识别受支持的类型：' + displayName + '。请先下载附件并检查文件扩展名。')
+  }
 }
 
 export async function inspectBackup(file: File, userId: string): Promise<PreparedBackup> {
@@ -218,6 +243,7 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
 
   const expectedPaths = new Set(['manifest.json'])
   const loaded = new Map<string, Blob>()
+  const attachmentMimeTypes = new Map<string, string>()
   let expandedBytes = 0
   for (const record of manifest.files) {
     if (!record || typeof record.path !== 'string' || !isSafeRelativePath(record.path) ||
@@ -226,11 +252,11 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     if (expectedPaths.has(record.path)) throw new Error('备份文件路径重复。')
     expectedPaths.add(record.path)
     if (record.path.startsWith('attachments/')) {
-      if (!isSafeRelativePath(record.path.slice('attachments/'.length)) || record.size_bytes <= 0 ||
-          record.size_bytes > MAX_ATTACHMENT_BYTES || typeof record.content_type !== 'string' ||
-          !BACKUP_ALLOWED_MIME_TYPES.has(record.content_type)) {
-        throw new Error('备份中的附件路径、大小或文件类型无效。')
+      const relativePath = record.path.slice('attachments/'.length)
+      if (!isSafeRelativePath(relativePath) || record.size_bytes <= 0 || record.size_bytes > MAX_ATTACHMENT_BYTES) {
+        throw new Error('备份中的附件路径或大小无效。')
       }
+      attachmentMimeTypes.set(record.path, resolveBackupAttachmentMime(relativePath, record.content_type))
     } else if (!['data/folders.json', 'data/documents.json', 'data/profile.json'].includes(record.path)) {
       throw new Error('备份包含不支持的文件路径：' + record.path)
     }
@@ -299,7 +325,7 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     attachments.push({
       relativePath: record.path.slice('attachments/'.length),
       blob: loaded.get(record.path)!,
-      contentType: record.content_type || 'application/octet-stream',
+      contentType: attachmentMimeTypes.get(record.path)!,
     })
   }
   if (attachments.length !== manifest.counts.attachments) throw new Error('附件数量与清单不一致。')

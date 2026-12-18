@@ -49,6 +49,16 @@ test('Storage object names are ASCII-safe and preserve Unicode display names', (
   assert.equal(getStoredAttachmentDisplayName('1797478974318-123e4567-e89b-42d3-a456-426614174000-old-file.pdf'), 'old-file.pdf')
 })
 
+test('legacy Storage MIME metadata falls back to the encoded original filename', () => {
+  const encodedPdf = '1797478974318-123e4567-e89b-42d3-a456-426614174000-' + encodeStorageFileName('旧扫描件.pdf')
+  const encodedSheet = '1797478974318-123e4567-e89b-42d3-a456-426614174000-' + encodeStorageFileName('年度计划.xlsx')
+  const legacyPdf = getStoredAttachmentDisplayName(encodedPdf)
+  const legacySheet = getStoredAttachmentDisplayName(encodedSheet)
+  assert.equal(resolveAttachmentContentType(legacyPdf, 'application/octet-stream'), 'application/pdf')
+  assert.equal(resolveAttachmentContentType(legacySheet, 'application/octet-stream'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  assert.throws(() => resolveAttachmentContentType('未知格式.bin', 'application/octet-stream'), /不支持/)
+})
+
 test('attachment upload and restore limit matches Supabase Free maximum (50 MiB)', () => {
   assert.equal(MAX_ATTACHMENT_BYTES, 50 * 1024 * 1024)
   assert.equal(MAX_ATTACHMENT_SIZE_LABEL, '50 MB')
