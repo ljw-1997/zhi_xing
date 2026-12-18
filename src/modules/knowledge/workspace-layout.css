@@ -2352,6 +2352,149 @@
 }
 
 
+/* Stage 51: content-first status groups and two complete default tag chips. */
+.note-editor>.note-statusbar {
+  grid-template-columns:
+    minmax(104px, var(--statusbar-context-fr, 15fr))
+    8px
+    minmax(max-content, var(--statusbar-tags-fr, 29fr))
+    8px
+    minmax(max-content, var(--statusbar-meta-fr, 27fr))
+    8px
+    minmax(max-content, var(--statusbar-actions-fr, 29fr));
+}
+.note-editor>.note-statusbar.tags-expanded {
+  grid-template-columns:
+    minmax(104px, var(--statusbar-context-fr, 15fr))
+    8px
+    minmax(280px, var(--statusbar-tags-fr, 29fr))
+    8px
+    minmax(max-content, var(--statusbar-meta-fr, 27fr))
+    8px
+    minmax(max-content, var(--statusbar-actions-fr, 29fr));
+}
+.note-statusbar .statusbar-resize-handle {
+  width: 8px;
+  min-width: 8px;
+}
+.note-statusbar .statusbar-context {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.note-statusbar .statusbar-tags {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: max-content;
+  max-width: none;
+  flex: 1 1 auto;
+  gap: 4px;
+  overflow: visible;
+}
+.note-statusbar .statusbar-tags:not(.expanded) .statusbar-tag-list {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
+  max-width: none;
+  gap: 4px;
+  overflow: visible;
+  white-space: nowrap;
+}
+.note-statusbar .statusbar-tag-list .tag-chip {
+  flex: 0 0 auto;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.note-statusbar .statusbar-tags.expanded {
+  min-width: 280px;
+  gap: 4px;
+}
+.note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
+  flex: 0 0 180px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 180px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.note-statusbar .statusbar-tags.expanded .statusbar-tag-list .tag-chip {
+  max-width: none;
+}
+.note-statusbar .statusbar-tags-more {
+  flex: 0 0 auto;
+}
+.note-statusbar .statusbar-tags>input {
+  flex: 0 0 42px;
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
+}
+.note-statusbar .statusbar-meta {
+  width: 100%;
+  min-width: max-content;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.note-statusbar .statusbar-actions {
+  width: 100%;
+  min-width: max-content;
+  justify-content: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+}
+@container note-editor (max-width: 900px) {
+  .note-editor>.note-statusbar {
+    grid-template-columns:
+      minmax(88px, var(--statusbar-context-fr, 15fr))
+      8px
+      minmax(max-content, var(--statusbar-tags-fr, 29fr))
+      8px
+      minmax(max-content, var(--statusbar-meta-fr, 27fr))
+      8px
+      minmax(max-content, var(--statusbar-actions-fr, 29fr));
+  }
+  .note-editor>.note-statusbar.tags-expanded {
+    grid-template-columns:
+      minmax(88px, var(--statusbar-context-fr, 15fr))
+      8px
+      minmax(280px, var(--statusbar-tags-fr, 29fr))
+      8px
+      minmax(max-content, var(--statusbar-meta-fr, 27fr))
+      8px
+      minmax(max-content, var(--statusbar-actions-fr, 29fr));
+  }
+}
+@container note-editor (max-width: 620px) {
+  .note-editor>.note-statusbar {
+    grid-template-columns:
+      minmax(76px, var(--statusbar-context-fr, 15fr))
+      8px
+      minmax(max-content, var(--statusbar-tags-fr, 29fr))
+      8px
+      minmax(max-content, var(--statusbar-meta-fr, 27fr))
+      8px
+      minmax(max-content, var(--statusbar-actions-fr, 29fr));
+  }
+  .note-editor>.note-statusbar.tags-expanded {
+    grid-template-columns:
+      minmax(76px, var(--statusbar-context-fr, 15fr))
+      8px
+      minmax(280px, var(--statusbar-tags-fr, 29fr))
+      8px
+      minmax(max-content, var(--statusbar-meta-fr, 27fr))
+      8px
+      minmax(max-content, var(--statusbar-actions-fr, 29fr));
+  }
+}
+
 /* Floating format menus render above the horizontally scrolling toolbar. */
 .tool-spacing-menu {
   display: grid;

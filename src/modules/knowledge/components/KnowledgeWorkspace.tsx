@@ -13,7 +13,7 @@ import {
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import {
-  DEFAULT_STATUSBAR_GROUP_SHARES, normalizeStatusbarGroupShares, resizeStatusbarGroupPair,
+  DEFAULT_STATUSBAR_GROUP_SHARES, getStatusbarTagDisplay, normalizeStatusbarGroupShares, resizeStatusbarGroupPair,
   type StatusbarGroupShares,
 } from '../services/statusbarLayout'
 import { KnowledgeEditor } from './KnowledgeEditor'
@@ -167,6 +167,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [searchQuery, setSearchQuery] = useState('')
   const [tagInput, setTagInput] = useState('')
   const [showAllStatusTags, setShowAllStatusTags] = useState(false)
+  useEffect(() => {
+    setShowAllStatusTags(false)
+  }, [selectedDocumentId])
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
   const [pinningDocumentIds, setPinningDocumentIds] = useState<string[]>([])
@@ -228,9 +231,19 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const getStatusbarMinimumWidths = useCallback((): [number, number, number, number] => {
     const editorWidth = noteEditorRef.current?.getBoundingClientRect().width ?? 1000
-    if (editorWidth <= 620) return [76, showAllStatusTags ? 190 : 92, 108, 110]
-    if (editorWidth <= 900) return [88, showAllStatusTags ? 245 : 118, 132, 122]
-    return [104, showAllStatusTags ? 300 : 145, 155, 138]
+    const minimumWidths: [number, number, number, number] = editorWidth <= 620
+      ? [76, showAllStatusTags ? 280 : 92, 108, 110]
+      : editorWidth <= 900
+        ? [88, showAllStatusTags ? 280 : 118, 132, 122]
+        : [104, showAllStatusTags ? 300 : 145, 155, 138]
+    const tagsGroup = statusbarGroupRefs.current[1]
+    if (!tagsGroup) return minimumWidths
+    const groupGap = Number.parseFloat(window.getComputedStyle(tagsGroup).columnGap) || 0
+    const children = Array.from(tagsGroup.children)
+    const naturalContentWidth = children.reduce((width, child) => width + child.getBoundingClientRect().width, 0) +
+      Math.max(0, children.length - 1) * groupGap
+    minimumWidths[1] = Math.max(minimumWidths[1], Math.ceil(naturalContentWidth))
+    return minimumWidths
   }, [showAllStatusTags])
 
   const startStatusbarResize = useCallback((dividerIndex: 0 | 1 | 2, event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -352,6 +365,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const title = activeDraft?.title ?? activeDocument?.title ?? ''
   const contentJson = activeDraft?.contentJson ?? activeDocument?.content_json ?? plainTextToDocument('')
   const tags = activeDraft?.tags ?? activeDocument?.tags ?? []
+  const statusbarTagDisplay = getStatusbarTagDisplay(tags.length, showAllStatusTags)
+  const statusbarTagsExpanded = showAllStatusTags && statusbarTagDisplay.canExpand
   const conflict = Boolean(activeDocument && conflictsByDocumentId[activeDocument.id])
   const recoveryPending = Boolean(activeDocument && recoveryPendingByDocumentId[activeDocument.id])
 
@@ -1516,7 +1531,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               </div>
               <div
                   id="mobile-note-properties"
-                  className={['note-statusbar', showAllStatusTags && 'tags-expanded', mobileNoteInfoOpen && 'mobile-note-info-open'].filter(Boolean).join(' ')}
+                  className={['note-statusbar', statusbarTagsExpanded && 'tags-expanded', mobileNoteInfoOpen && 'mobile-note-info-open'].filter(Boolean).join(' ')}
                   ref={statusbarRef}
                   role="group"
                   aria-label="笔记信息与操作"
@@ -1555,15 +1570,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     onKeyDown={(event) => handleStatusbarResizeKeyDown(0, event)}
                   />
                   <div
-                    className={showAllStatusTags ? 'statusbar-tags expanded' : 'statusbar-tags'}
+                    className={statusbarTagsExpanded ? 'statusbar-tags expanded' : 'statusbar-tags'}
                     aria-label="笔记标签"
                     ref={(node) => { statusbarGroupRefs.current[1] = node }}
                   >
                     <Tag size={13} aria-hidden="true"/>
                     <div className="statusbar-tag-list" aria-label="标签列表">
-                      {tags.slice(0, showAllStatusTags ? tags.length : 1).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                      {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
                     </div>
-                    {tags.length > 1 && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={showAllStatusTags} aria-label={showAllStatusTags ? '收起其余标签' : '查看其余 ' + (tags.length - 1) + ' 个标签'} title={showAllStatusTags ? '收起标签' : '还有 ' + (tags.length - 1) + ' 个标签'}>{showAllStatusTags ? '收起' : '+' + (tags.length - 1)}</button>}
+                    {statusbarTagDisplay.canExpand && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={statusbarTagsExpanded} aria-label={statusbarTagsExpanded ? '收起其余标签' : '查看其余 ' + statusbarTagDisplay.remainingCount + ' 个标签'} title={statusbarTagsExpanded ? '收起标签' : '还有 ' + statusbarTagDisplay.remainingCount + ' 个标签'}>{statusbarTagsExpanded ? '收起' : '+' + statusbarTagDisplay.remainingCount}</button>}
                     <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                   </div>
                   <button

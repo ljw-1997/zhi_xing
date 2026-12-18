@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   DEFAULT_STATUSBAR_GROUP_SHARES,
+  getStatusbarTagDisplay,
   normalizeStatusbarGroupShares,
   resizeStatusbarGroupPair,
 } from '../src/modules/knowledge/services/statusbarLayout.ts'
@@ -39,4 +40,41 @@ test('dragging respects the minimum width of the adjacent groups', () => {
 
 test('new status bar defaults reserve a compact folder group and balanced remaining groups', () => {
   assert.deepEqual(DEFAULT_STATUSBAR_GROUP_SHARES, [15, 29, 27, 29])
+})
+
+
+test('collapsed status bar displays up to two complete tags and counts only the remainder', () => {
+  assert.deepEqual(getStatusbarTagDisplay(0, false), {
+    visibleCount: 0,
+    remainingCount: 0,
+    canExpand: false,
+  })
+  assert.deepEqual(getStatusbarTagDisplay(1, false), {
+    visibleCount: 1,
+    remainingCount: 0,
+    canExpand: false,
+  })
+  assert.deepEqual(getStatusbarTagDisplay(2, false), {
+    visibleCount: 2,
+    remainingCount: 0,
+    canExpand: false,
+  })
+  assert.deepEqual(getStatusbarTagDisplay(5, false), {
+    visibleCount: 2,
+    remainingCount: 3,
+    canExpand: true,
+  })
+})
+
+test('expanded status bar displays all tags while retaining the collapsed remainder count', () => {
+  assert.deepEqual(getStatusbarTagDisplay(5, true), {
+    visibleCount: 5,
+    remainingCount: 3,
+    canExpand: true,
+  })
+})
+
+test('status bar tag display safely normalizes invalid counts', () => {
+  assert.equal(getStatusbarTagDisplay(-4, false).visibleCount, 0)
+  assert.equal(getStatusbarTagDisplay(Number.NaN, false).remainingCount, 0)
 })

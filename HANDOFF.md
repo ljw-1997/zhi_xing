@@ -34,6 +34,7 @@
 - 展开状态下正文容器宽度不依赖 `.notes-collapsed`；笔记列表展开/折叠进入大屏编辑时，使用同一正文宽度规则。手机端取消桌面弹窗外边距与圆角。
 - 状态栏与工具栏的 CSS 由 `src/modules/knowledge/workspace-layout.css` 和 `src/styles.css` 共同决定；按 `src/main.tsx` 导入顺序加载。调整 sticky 或横向工具栏前必须检查级联覆盖。
 - 两份 CSS 已于 2026-12-18 按当前 JSX/DOM 引用再次清理：全局样式移除 90 个旧选择器分支，工作台样式移除 47 个旧选择器分支。仍保留动态状态、Tiptap/ProseMirror 类、响应式断点、sticky 与当前布局覆盖；禁止仅因规则重复就机械合并。
+- 最新编辑器状态栏 Stage 51：方案 A，固定顺序四组 + 三个相邻可拖动分隔条；折叠态完整显示前两项标签，+N 只表示剩余标签数；展开态所有标签在标签列表内横向滚动。标签组按实际子元素宽度设置拖拽下限，窄屏改为状态栏横向滚动，不截断前两项。拖拽、键盘调整、双击/Home 重置及用户本地布局偏好均保留；仅前端变更，未修改 Supabase 或用户数据。人工浏览器回归待完成。
 
 ### 目录与模块边界
 
@@ -505,3 +506,8 @@ The data-management dialog is now content-sized instead of being forced to a tal
 ## Current handoff — Stage 50 — Full repository review and residual cleanup
 
 The rollback application baseline is commit `2093536f5cfcb308f33150d5bdf107e3bab3d492`. Follow-up cleanup only removed stale CSS selectors in `src/styles.css` and `src/modules/knowledge/workspace-layout.css`; the React/TypeScript implementation, test suite, package versions, Supabase migrations, database schema, RLS, Storage policies, backup format, and user data were not changed. Every tracked source module and test remains reachable from the app or test entry points. All 13 migrations and all declared dependencies remain; `@tiptap/pm` is retained because it is a Tiptap peer dependency. A fresh source scan found no TODO/FIXME/XXX/debugger/console.log. Browser-based responsive and interaction regression is still pending and must not be inferred from CI success.
+
+
+## Current handoff — Stage 51 — Compact, resizable note status bar
+
+The status bar keeps its four fixed-order groups and three adjacent resize handles. In the collapsed tag state, the first two chips are rendered without width truncation; the +N counter equals the number of remaining tags. Expanded mode shows all tags in an independently horizontally scrollable chip list. The tag group's drag minimum is measured from its actual child widths, so a divider cannot squeeze the first two visible tags. Narrow layouts retain a single row and scroll the status bar horizontally when the combined intrinsic widths exceed the editor. Resize pointer and keyboard behavior, default reset, and per-user local persistence remain. Frontend-only; no database, Supabase, backup, or user data changes. Real-browser visual/interaction acceptance remains pending.
