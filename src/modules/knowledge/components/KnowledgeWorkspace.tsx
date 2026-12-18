@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, Info, LogOut, Maximize2, Minimize2, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, Info, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -12,10 +12,7 @@ import {
 } from '../services/knowledge'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
-import {
-  DEFAULT_STATUSBAR_GROUP_SHARES, getStatusbarTagDisplay, normalizeStatusbarGroupShares, resizeStatusbarGroupPair,
-  type StatusbarGroupShares,
-} from '../services/statusbarLayout'
+import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
@@ -103,26 +100,6 @@ function stableSerialize(value: unknown): string {
 
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
-  const statusbarLayoutStorageKey = 'zhi_xing:statusbar-layout:v2:' + userId
-  const [statusbarShares, setStatusbarShares] = useState<StatusbarGroupShares>(() => {
-    try {
-      const stored = typeof window === 'undefined' ? null : window.localStorage.getItem(statusbarLayoutStorageKey)
-      return stored ? normalizeStatusbarGroupShares(JSON.parse(stored)) : [...DEFAULT_STATUSBAR_GROUP_SHARES]
-    } catch {
-      return [...DEFAULT_STATUSBAR_GROUP_SHARES]
-    }
-  })
-  const statusbarSharesRef = useRef<StatusbarGroupShares>(statusbarShares)
-  const statusbarRef = useRef<HTMLDivElement>(null)
-  const statusbarGroupRefs = useRef<Array<HTMLDivElement | null>>([])
-  const statusbarDragRef = useRef<{
-    dividerIndex: 0 | 1 | 2
-    pointerId: number
-    startX: number
-    startShares: StatusbarGroupShares
-    groupWidths: [number, number]
-    minWidths: [number, number]
-  } | null>(null)
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
@@ -197,125 +174,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const uncommittedMediaPathsRef = useRef(new Set<string>())
   const pendingMediaRemovalPathsRef = useRef(new Set<string>())
 
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(statusbarLayoutStorageKey)
-      const restored = stored ? normalizeStatusbarGroupShares(JSON.parse(stored)) : [...DEFAULT_STATUSBAR_GROUP_SHARES] as StatusbarGroupShares
-      statusbarSharesRef.current = restored
-      setStatusbarShares(restored)
-    } catch {
-      const defaults = [...DEFAULT_STATUSBAR_GROUP_SHARES] as StatusbarGroupShares
-      statusbarSharesRef.current = defaults
-      setStatusbarShares(defaults)
-    }
-  }, [statusbarLayoutStorageKey])
-
-  const applyStatusbarShares = useCallback((next: StatusbarGroupShares) => {
-    statusbarSharesRef.current = next
-    setStatusbarShares(next)
-  }, [])
-
-  const persistStatusbarShares = useCallback((next: StatusbarGroupShares) => {
-    try {
-      window.localStorage.setItem(statusbarLayoutStorageKey, JSON.stringify(next))
-    } catch {
-      // Keep the current layout for this session when browser storage is unavailable.
-    }
-  }, [statusbarLayoutStorageKey])
-
-  const resetStatusbarLayout = useCallback(() => {
-    const defaults = [...DEFAULT_STATUSBAR_GROUP_SHARES] as StatusbarGroupShares
-    applyStatusbarShares(defaults)
-    persistStatusbarShares(defaults)
-  }, [applyStatusbarShares, persistStatusbarShares])
-
-  const getStatusbarMinimumWidths = useCallback((): [number, number, number, number] => {
-    const editorWidth = noteEditorRef.current?.getBoundingClientRect().width ?? 1000
-    const minimumWidths: [number, number, number, number] = editorWidth <= 620
-      ? [76, showAllStatusTags ? 280 : 92, 108, 110]
-      : editorWidth <= 900
-        ? [88, showAllStatusTags ? 280 : 118, 132, 122]
-        : [104, showAllStatusTags ? 300 : 145, 155, 138]
-    const tagsGroup = statusbarGroupRefs.current[1]
-    if (!tagsGroup) return minimumWidths
-    const groupGap = Number.parseFloat(window.getComputedStyle(tagsGroup).columnGap) || 0
-    const children = Array.from(tagsGroup.children)
-    const naturalContentWidth = children.reduce((width, child) => width + child.getBoundingClientRect().width, 0) +
-      Math.max(0, children.length - 1) * groupGap
-    minimumWidths[1] = Math.max(minimumWidths[1], Math.ceil(naturalContentWidth))
-    return minimumWidths
-  }, [showAllStatusTags])
-
-  const startStatusbarResize = useCallback((dividerIndex: 0 | 1 | 2, event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return
-    const leading = statusbarGroupRefs.current[dividerIndex]
-    const trailing = statusbarGroupRefs.current[dividerIndex + 1]
-    if (!leading || !trailing) return
-    const leadingWidth = leading.getBoundingClientRect().width
-    const trailingWidth = trailing.getBoundingClientRect().width
-    const minWidths = getStatusbarMinimumWidths()
-    statusbarDragRef.current = {
-      dividerIndex,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startShares: [...statusbarSharesRef.current],
-      groupWidths: [leadingWidth, trailingWidth],
-      minWidths: [minWidths[dividerIndex], minWidths[dividerIndex + 1]],
-    }
-    event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }, [getStatusbarMinimumWidths])
-
-  const moveStatusbarResize = useCallback((dividerIndex: 0 | 1 | 2, event: ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = statusbarDragRef.current
-    if (!drag || drag.dividerIndex !== dividerIndex || drag.pointerId !== event.pointerId) return
-    const next = resizeStatusbarGroupPair(
-      drag.startShares,
-      dividerIndex,
-      drag.groupWidths[0],
-      drag.groupWidths[1],
-      event.clientX - drag.startX,
-      drag.minWidths[0],
-      drag.minWidths[1],
-    )
-    applyStatusbarShares(next)
-  }, [applyStatusbarShares])
-
-  const finishStatusbarResize = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = statusbarDragRef.current
-    if (!drag || drag.pointerId !== event.pointerId) return
-    statusbarDragRef.current = null
-    persistStatusbarShares(statusbarSharesRef.current)
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
-  }, [persistStatusbarShares])
-
-  const handleStatusbarResizeKeyDown = useCallback((dividerIndex: 0 | 1 | 2, event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'Home') {
-      event.preventDefault()
-      resetStatusbarLayout()
-      return
-    }
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    const leading = statusbarGroupRefs.current[dividerIndex]
-    const trailing = statusbarGroupRefs.current[dividerIndex + 1]
-    if (!leading || !trailing) return
-    event.preventDefault()
-    const minWidths = getStatusbarMinimumWidths()
-    const next = resizeStatusbarGroupPair(
-      statusbarSharesRef.current,
-      dividerIndex,
-      leading.getBoundingClientRect().width,
-      trailing.getBoundingClientRect().width,
-      (event.key === 'ArrowRight' ? 1 : -1) * (event.shiftKey ? 24 : 8),
-      minWidths[dividerIndex],
-      minWidths[dividerIndex + 1],
-    )
-    applyStatusbarShares(next)
-    persistStatusbarShares(next)
-  }, [applyStatusbarShares, getStatusbarMinimumWidths, persistStatusbarShares, resetStatusbarLayout])
-
   // All transient workspace feedback is surfaced as a top-right toast.
   useEffect(() => {
     if (!error) return
@@ -365,7 +223,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const title = activeDraft?.title ?? activeDocument?.title ?? ''
   const contentJson = activeDraft?.contentJson ?? activeDocument?.content_json ?? plainTextToDocument('')
   const tags = activeDraft?.tags ?? activeDocument?.tags ?? []
-  const statusbarTagDisplay = getStatusbarTagDisplay(tags.length, showAllStatusTags)
+  const statusbarTagDisplay = getNoteTagDisplay(tags.length, showAllStatusTags)
   const statusbarTagsExpanded = showAllStatusTags && statusbarTagDisplay.canExpand
   const conflict = Boolean(activeDocument && conflictsByDocumentId[activeDocument.id])
   const recoveryPending = Boolean(activeDocument && recoveryPendingByDocumentId[activeDocument.id])
@@ -1514,91 +1372,56 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 aria-modal={expandedEditorOpen ? true : undefined}
                 aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
               >
-                <div className="note-title-row" role="group" aria-label="笔记标题">
-                {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
-                <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
-                {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
-                {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
-                <button
-                  ref={expandEditorButtonRef}
-                  type="button"
-                  className="editor-expand-button"
-                  onClick={() => setExpandedEditorOpen((open) => !open)}
-                  aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'}
-                  title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}
-                >{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
-                <button type="button" className="mobile-note-info-button" onClick={() => setMobileNoteInfoOpen((open) => !open)} aria-controls="mobile-note-properties" aria-expanded={mobileNoteInfoOpen} aria-label={mobileNoteInfoOpen ? "收起笔记属性" : "展开笔记属性"} title={mobileNoteInfoOpen ? "收起属性" : "笔记属性"}><Info size={15}/></button>
-              </div>
-              <div
-                  id="mobile-note-properties"
-                  className={['note-statusbar', statusbarTagsExpanded && 'tags-expanded', mobileNoteInfoOpen && 'mobile-note-info-open'].filter(Boolean).join(' ')}
-                  ref={statusbarRef}
-                  role="group"
-                  aria-label="笔记信息与操作"
-                  style={{
-                    '--statusbar-context-fr': `${statusbarShares[0]}fr`,
-                    '--statusbar-tags-fr': `${statusbarShares[1]}fr`,
-                    '--statusbar-meta-fr': `${statusbarShares[2]}fr`,
-                    '--statusbar-actions-fr': `${statusbarShares[3]}fr`,
-                  } as CSSProperties}
-                >
-                  <div className="statusbar-context" ref={(node) => { statusbarGroupRefs.current[0] = node }}>
-                    <label className="statusbar-folder" title="笔记分类">
-                      <Folder size={13} className="statusbar-folder-icon"/>
-                      <select className="statusbar-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
+                <div className="note-title-row" role="group" aria-label="笔记标题与属性">
+                  {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                  <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
+                  <div className="note-title-properties" aria-label="分类与标签">
+                    <span className="note-title-slash" aria-hidden="true">/</span>
+                    <label className="statusbar-folder note-header-folder" title="笔记分类">
+                      <Folder size={13} aria-hidden="true"/>
+                      <select className="note-header-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
                         <option value="">未分类</option>
                         {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
                       </select>
-                      <ChevronDown size={12} className="statusbar-folder-chevron" aria-hidden="true"/>
+                      <ChevronDown size={12} aria-hidden="true"/>
                     </label>
-                  </div>
-                  <button
-                    type="button"
-                    className="statusbar-resize-handle"
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label="分类与标签区域宽度"
-                    aria-valuemin={1}
-                    aria-valuemax={99}
-                    aria-valuenow={Math.round(statusbarShares[0])}
-                    title="拖动调整相邻区域宽度；双击恢复默认布局；方向键微调"
-                    onPointerDown={(event) => startStatusbarResize(0, event)}
-                    onPointerMove={(event) => moveStatusbarResize(0, event)}
-                    onPointerUp={finishStatusbarResize}
-                    onPointerCancel={finishStatusbarResize}
-                    onDoubleClick={resetStatusbarLayout}
-                    onKeyDown={(event) => handleStatusbarResizeKeyDown(0, event)}
-                  />
-                  <div
-                    className={statusbarTagsExpanded ? 'statusbar-tags expanded' : 'statusbar-tags'}
-                    aria-label="笔记标签"
-                    ref={(node) => { statusbarGroupRefs.current[1] = node }}
-                  >
-                    <Tag size={13} aria-hidden="true"/>
-                    <div className="statusbar-tag-list" aria-label="标签列表">
-                      {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                    <div className={statusbarTagsExpanded ? 'note-header-tags statusbar-tags expanded' : 'note-header-tags statusbar-tags'} aria-label="笔记标签">
+                      <Tag size={13} aria-hidden="true"/>
+                      <div className="note-header-tag-list" aria-label="标签列表">
+                        {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                      </div>
+                      {statusbarTagDisplay.canExpand && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={statusbarTagsExpanded} aria-label={statusbarTagsExpanded ? '收起其余标签' : '查看其余 ' + statusbarTagDisplay.remainingCount + ' 个标签'} title={statusbarTagsExpanded ? '收起标签' : '还有 ' + statusbarTagDisplay.remainingCount + ' 个标签'}>{statusbarTagsExpanded ? '收起' : '+' + statusbarTagDisplay.remainingCount}</button>}
+                      <input className="note-header-tag-input" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                     </div>
-                    {statusbarTagDisplay.canExpand && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={statusbarTagsExpanded} aria-label={statusbarTagsExpanded ? '收起其余标签' : '查看其余 ' + statusbarTagDisplay.remainingCount + ' 个标签'} title={statusbarTagsExpanded ? '收起标签' : '还有 ' + statusbarTagDisplay.remainingCount + ' 个标签'}>{statusbarTagsExpanded ? '收起' : '+' + statusbarTagDisplay.remainingCount}</button>}
-                    <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                   </div>
-                  <button
-                    type="button"
-                    className="statusbar-resize-handle"
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label="标签与元信息区域宽度"
-                    aria-valuemin={1}
-                    aria-valuemax={99}
-                    aria-valuenow={Math.round(statusbarShares[1])}
-                    title="拖动调整相邻区域宽度；双击恢复默认布局；方向键微调"
-                    onPointerDown={(event) => startStatusbarResize(1, event)}
-                    onPointerMove={(event) => moveStatusbarResize(1, event)}
-                    onPointerUp={finishStatusbarResize}
-                    onPointerCancel={finishStatusbarResize}
-                    onDoubleClick={resetStatusbarLayout}
-                    onKeyDown={(event) => handleStatusbarResizeKeyDown(1, event)}
-                  />
-                  <div className="statusbar-meta" ref={(node) => { statusbarGroupRefs.current[2] = node }}>
+                  <div className="note-header-actions" aria-label="笔记操作">
+                    <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} type="button" onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={15} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
+                    <details className="note-more-actions">
+                      <summary className="note-more-actions-trigger" aria-label="更多操作" title="更多操作"><MoreHorizontal size={17}/></summary>
+                      <div className="note-more-actions-menu" role="menu" aria-label="更多笔记操作">
+                        {localDraftAvailable && !showLocalDraftToast && <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); restoreLocalDraft() }}>恢复本机草稿</button>}
+                        <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void toggleArchive() }}>{activeDocument.is_archived ? '恢复笔记' : '归档笔记'}</button>
+                        <button type="button" role="menuitem" className="danger" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteDocument() }}>删除笔记</button>
+                      </div>
+                    </details>
+                    {conflict
+                      ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={15}/></button>
+                      : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
+                  </div>
+                  <div className="note-title-utility-actions">
+                    {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? '展开顶部与分类导航' : '收起顶部与分类导航'} title={mobileNavigationCollapsed ? '展开导航' : '收起导航'}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
+                    {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表" title="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
+                    <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
+                    <button type="button" className="mobile-note-info-button" onClick={() => setMobileNoteInfoOpen((open) => !open)} aria-controls="mobile-note-properties" aria-expanded={mobileNoteInfoOpen} aria-label={mobileNoteInfoOpen ? '收起笔记元信息' : '显示笔记元信息'} title={mobileNoteInfoOpen ? '收起元信息' : '笔记元信息'}><Info size={15}/></button>
+                  </div>
+                </div>
+                <div
+                  id="mobile-note-properties"
+                  className={['note-statusbar', mobileNoteInfoOpen && 'mobile-note-info-open'].filter(Boolean).join(' ')}
+                  role="group"
+                  aria-label="笔记更新时间与同步状态"
+                >
+                  <div className="statusbar-meta">
                     <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
                     <span className="statusbar-meta-divider" aria-hidden="true"/>
                     <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
@@ -1606,32 +1429,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       {saving ? '保存中' : mediaUploading ? (mediaUploadProgress?.progress.stage === 'retrying' ? '重试 ' : '上传 ') + (mediaUploadProgress?.progress.percent ?? 0) + '%' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
                       {mediaUploading && mediaUploadProgress && <progress className="statusbar-upload-progress" max={100} value={mediaUploadProgress.progress.percent} aria-label="媒体上传进度"/>}
                     </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="statusbar-resize-handle"
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label="元信息与操作区域宽度"
-                    aria-valuemin={1}
-                    aria-valuemax={99}
-                    aria-valuenow={Math.round(statusbarShares[2])}
-                    title="拖动调整相邻区域宽度；双击恢复默认布局；方向键微调"
-                    onPointerDown={(event) => startStatusbarResize(2, event)}
-                    onPointerMove={(event) => moveStatusbarResize(2, event)}
-                    onPointerUp={finishStatusbarResize}
-                    onPointerCancel={finishStatusbarResize}
-                    onDoubleClick={resetStatusbarLayout}
-                    onKeyDown={(event) => handleStatusbarResizeKeyDown(2, event)}
-                  />
-                  <div className="statusbar-actions" aria-label="笔记操作" ref={(node) => { statusbarGroupRefs.current[3] = node }}>
-                    {localDraftAvailable && !showLocalDraftToast && <button className="statusbar-text-action" type="button" onClick={restoreLocalDraft} title="恢复本机草稿">恢复草稿</button>}
-                    <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={14} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
-                    <button className="editor-icon-button statusbar-icon-button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}>{activeDocument.is_archived ? <ArchiveRestore size={14}/> : <Archive size={14}/>}</button>
-                    <button className="editor-icon-button danger-icon statusbar-icon-button" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={14}/></button>
-                    {conflict
-                      ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={14}/></button>
-                      : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={14}/></button>}
                   </div>
                 </div>
                 <KnowledgeEditor
