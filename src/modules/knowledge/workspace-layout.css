@@ -1888,46 +1888,6 @@
   margin-left: 0;
   gap: 3px;
 }
-.note-statusbar .statusbar-resize-handle {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-  width: 12px;
-  min-width: 12px;
-  height: 100%;
-  min-height: 28px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: #9aa99b;
-  cursor: col-resize;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.note-statusbar .statusbar-resize-handle::after {
-  content: "";
-  display: block;
-  width: 1px;
-  height: 16px;
-  border-radius: 2px;
-  background: #dfe7de;
-  transition: width .12s ease, height .12s ease, background .12s ease;
-}
-.note-statusbar .statusbar-resize-handle:hover::after,
-.note-statusbar .statusbar-resize-handle:focus-visible::after {
-  width: 2px;
-  height: 22px;
-  background: #89a58c;
-}
-.note-statusbar .statusbar-resize-handle:focus-visible {
-  outline: 2px solid rgba(111, 151, 115, .35);
-  outline-offset: -1px;
-}
 .note-statusbar .statusbar-actions .statusbar-icon-button {
   flex-shrink: 0;
 }
@@ -1987,17 +1947,6 @@
       minmax(128px, var(--statusbar-meta-fr, 24fr))
       10px
       minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  }
-  .note-statusbar .statusbar-resize-handle {
-    width: 10px;
-    min-width: 10px;
-  }
-  .note-statusbar .statusbar-resize-handle::after {
-    height: 13px;
-  }
-  .note-statusbar .statusbar-resize-handle:hover::after,
-  .note-statusbar .statusbar-resize-handle:focus-visible::after {
-    height: 18px;
   }
   
   
@@ -2315,8 +2264,6 @@
 .note-statusbar .statusbar-meta{display:flex;align-items:center;justify-content:flex-end;width:100%;min-width:max-content;gap:8px;margin:0;padding:0}
 .note-statusbar .statusbar-actions{display:inline-flex;align-items:center;justify-content:flex-end;width:100%;min-width:max-content;gap:4px;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
 .note-statusbar .statusbar-actions::before{display:none}
-.note-statusbar .statusbar-resize-handle{width:12px;min-width:12px;padding:0}
-.note-statusbar .statusbar-resize-handle::after{height:15px;background:#d9e5d6}
 .note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(104px,var(--statusbar-context-fr,15fr)) 12px minmax(300px,var(--statusbar-tags-fr,29fr)) 12px minmax(155px,var(--statusbar-meta-fr,27fr)) 12px minmax(max-content,var(--statusbar-actions-fr,29fr))}
 .note-editor>.tiptap-toolbar{position:sticky;top:calc(var(--note-title-row-height) + var(--note-statusbar-height));z-index:22;display:flex;flex-flow:row nowrap;align-items:center;gap:3px;box-sizing:border-box;width:100%;height:46px;min-height:46px;flex:0 0 46px;margin:0 0 12px;padding:6px 9px;overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;border:1px solid #e0e9dd;border-radius:11px;background:#f1f6ef;box-shadow:0 3px 11px rgba(45,73,49,.045);white-space:nowrap;scrollbar-width:none}
 .note-editor>.tiptap-toolbar::-webkit-scrollbar{display:none}
@@ -2335,7 +2282,6 @@
  .note-title-row .note-heading-input{font-size:21px}
  .note-editor>.note-statusbar{width:calc(100% + 24px);margin-inline:-12px;padding-inline:12px;grid-template-columns:minmax(78px,var(--statusbar-context-fr,15fr)) 10px minmax(100px,var(--statusbar-tags-fr,29fr)) 10px minmax(112px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
  .note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(78px,var(--statusbar-context-fr,15fr)) 10px minmax(220px,var(--statusbar-tags-fr,29fr)) 10px minmax(112px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
- .note-statusbar .statusbar-resize-handle{width:10px;min-width:10px}
  .note-editor>.tiptap-toolbar{height:42px;min-height:42px;flex-basis:42px;margin-bottom:10px;padding:4px 6px;border-radius:9px}
  .note-editor>.tiptap-toolbar .tool-button{width:28px;height:28px;min-height:28px;flex-basis:28px}
  .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:28px}
@@ -2346,7 +2292,6 @@
  .note-title-row .note-heading-input{font-size:20px}
  .note-editor>.note-statusbar{width:calc(100% + 18px);margin-inline:-9px;padding-inline:9px;grid-template-columns:minmax(70px,var(--statusbar-context-fr,15fr)) 10px minmax(92px,var(--statusbar-tags-fr,29fr)) 10px minmax(102px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
  .note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(70px,var(--statusbar-context-fr,15fr)) 10px minmax(190px,var(--statusbar-tags-fr,29fr)) 10px minmax(102px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
- .note-statusbar .statusbar-resize-handle{width:10px;min-width:10px}
  .note-editor>.tiptap-toolbar .tool-button{width:27px;height:27px;min-height:27px;flex-basis:27px}
  .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:27px}
 }
@@ -4232,9 +4177,10 @@
     max-width: none;
     font-size: 20px;
   }
-  .note-title-utility-actions { order: 2; gap: 4px; }
+  .note-header-actions { order: 2; }
+  .note-title-utility-actions { order: 3; gap: 4px; }
   .note-title-properties {
-    order: 3;
+    order: 4;
     flex: 1 1 100%;
     width: 100%;
     min-width: 0;
@@ -4243,14 +4189,14 @@
   .note-title-slash { display: none; }
   .note-header-folder { flex: 0 0 100px; min-width: 72px; max-width: 100px; }
   .note-header-folder-select { max-width: 78px; font-size: 9px; }
+  .note-header-tags { width: auto; }
   .note-header-tags { flex: 1 1 0; min-width: 0; gap: 4px; }
   .note-header-tag-list { flex: 1 1 0; min-width: 0; }
   .note-header-tag-list .tag-chip { font-size: 9px; }
   .note-header-tag-input { flex-basis: 42px; width: 42px; min-width: 42px; max-width: 42px; font-size: 9px; }
   .note-header-actions {
-    order: 4;
     flex: 0 0 auto;
-    margin-left: auto;
+    margin-left: 0;
     gap: 2px;
   }
   .note-header-actions .statusbar-icon-button,
