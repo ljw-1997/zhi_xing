@@ -124,9 +124,9 @@ Realtime 对 RLS 表的 DELETE 事件无法可靠地按 user_id 过滤。因此�
 - 数据与备份入口位于知识库顶栏。
 - ZIP 包含 `data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 和 `manifest.json`。
 - manifest 校验文件大小与 SHA-256；导入还校验 ZIP CRC、路径穿越、来源用户 UUID 和文件夹关联。当前仅允许恢复到原 Auth user UUID。
-- 合并导入通过数据库 RPC 重新生成 ID；覆盖恢复保留原 ID；RPC 为 SECURITY INVOKER 并沿用 RLS。
-- 覆盖恢复在数据库事务成功后清理旧附件并移动暂存文件。Postgres 和 Storage 不在同一个事务；若 Storage 清理/移动失败，必须保留暂存副本并遵循界面警告，不能手动清理可能唯一的恢复副本。
-- `restore_knowledge_snapshot(p_folders,p_documents,p_mode)` 与 `get_knowledge_usage()` 位于 Supabase migrations `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard`；`20261217015055_attachment_document_id_map` 保留 SECURITY INVOKER 并额外返回 folder/document ID 映射；后者返回项目数据库大小。
+- ZIP 恢复仅支持覆盖恢复，保留备份中的文件夹/笔记 ID；前端固定调用 `replace`，数据库 RPC 拒绝 `merge` 与空模式。
+- 恢复先校验 ZIP 并把备份附件暂存到独立目录；随后 `restore_knowledge_snapshot` 在同一数据库事务内先删除当前用户笔记和文件夹，再导入备份记录（包含 `is_pinned`）。若插入失败，PostgreSQL 会回滚清空操作。数据库提交后再清理旧 Storage 对象并移动暂存附件；Postgres 与 Storage 不在同一事务，若附件清理/移动失败必须遵循界面警告并保留暂存副本，不能手动清理可能唯一的恢复副本。
+- `restore_knowledge_snapshot(p_folders,p_documents,p_mode)` 的历史迁移依次为 `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard`、`20261217015055_attachment_document_id_map`；最新 `20261218022349_backup_restore_replace_only` 覆盖函数定义，只接受 `replace`。`get_knowledge_usage()` 由 `20261217012434_stage3_backup_restore_usage` 提供。历史迁移文件保留不改写。
 - 用量 UI 按 Free 计划公开参考值 500MB Database / 1GB Storage 计算提示线；附件仅统计当前用户 `knowledge-attachments` 桶，数据库 RPC 为项目总库大小。最终额度和组织级计费须查 Supabase Dashboard → Usage。
 - 不要把 ZIP 备份提交进仓库；备份可能包含全部个人知识和附件。
 

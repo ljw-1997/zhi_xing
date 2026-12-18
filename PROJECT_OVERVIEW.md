@@ -143,7 +143,7 @@ KnowledgeEditor 持有一个稳定 React host（.tiptap-content-host），使用
 
 已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入先核对 ZIP 中央目录声明的解压大小，再逐个读取并验证 SHA-256、路径安全、文件清单、账号归属、行结构、文件夹引用和 50MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
 
-提供恢复预览、合并导入和覆盖恢复。合并导入为笔记/文件夹重新分配 ID，并对同名文件夹添加“导入”后缀；覆盖恢复保留原 ID。Storage 附件（包括正文 embedded-media）先上传到当前用户目录下的暂存路径，数据库恢复成功后再移动；合并恢复按 document ID 映射改写 JSONB 媒体路径，覆盖恢复保留文档 ID 并在数据库原子替换成功后清理旧附件。PostgreSQL migrations `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard` 与 `20261217015055_attachment_document_id_map` 提供 RPC；`restore_knowledge_snapshot` 为 SECURITY INVOKER，沿用 authenticated GRANT 与现有 RLS，单次数据库替换在一个事务中执行；同时返回源/目标 folder 和 document ID 映射，合并恢复后将附件移动到新文档 UUID 目录。附件 Storage API 与数据库无法组成跨服务事务，因此如果附件清理/移动失败，界面会给出警告并保留暂存对象，避免删除唯一副本。
+恢复备份仅支持覆盖模式。导入预览会显示账号、文件夹、笔记和附件数量；系统先校验 ZIP 中央目录、SHA-256、路径安全、账号归属、行结构和文件夹引用，再将附件上传至当前账号的暂存目录。随后 `restore_knowledge_snapshot` 以 SECURITY INVOKER 在一个 PostgreSQL 事务内先删除当前用户笔记和文件夹，再按备份中的原始 ID 导入记录（包含置顶状态）；若导入任何记录失败，事务会回滚删除。数据库提交成功后，Storage 清理旧附件并把暂存文件移动到对应笔记目录。Postgres 与 Storage 不能组成跨服务事务；若附件清理/移动失败，界面会显示警告并保留暂存对象，避免删除可能是唯一副本的文件。历史迁移 `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard` 与 `20261217015055_attachment_document_id_map` 保留原样；新迁移 `20261218022349_backup_restore_replace_only` 将 RPC 固定为只接受 `replace`，拒绝合并模式。
 
 提供双重确认的个人数据重置，仅删除当前用户知识库表记录和 `knowledge-attachments` 桶对象，不删除 Auth 登录账号或 profile。
 
