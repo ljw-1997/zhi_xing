@@ -3445,3 +3445,45 @@
 .knowledge-shell.editor-fullscreen-fallback .note-title-list-button {
   display: none !important;
 }
+
+/* Stage 56: reduce the height of the complete top header while restoring the original search control size. */
+@media (min-width: 761px) {
+  .knowledge-topbar {
+    height: 60px;
+    min-height: 60px;
+    flex: 0 0 60px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .knowledge-topbar > .knowledge-search {
+    width: min(300px, 35vw);
+    flex: 0 1 auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .knowledge-topbar {
+    height: 52px;
+    min-height: 52px;
+    flex: 0 0 52px;
+  }
+
+  .knowledge-topbar > .knowledge-search {
+    width: min(230px, 45vw);
+    flex: 0 1 auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .knowledge-topbar {
+    height: 50px;
+    min-height: 50px;
+    flex: 0 0 50px;
+  }
+
+  .knowledge-topbar > .knowledge-search {
+    width: 34vw;
+    flex: 0 1 auto;
+  }
+}

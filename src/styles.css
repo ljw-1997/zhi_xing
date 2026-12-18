@@ -1337,21 +1337,3 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-
-/* Keep the global search compact so breadcrumbs and workspace actions retain breathing room. */
-.knowledge-topbar > .knowledge-search {
-  width: min(260px, 30vw);
-  flex: 0 1 260px;
-}
-@media (max-width: 760px) {
-  .knowledge-topbar > .knowledge-search {
-    width: min(205px, 42vw);
-    flex-basis: 205px;
-  }
-}
-@media (max-width: 420px) {
-  .knowledge-topbar > .knowledge-search {
-    width: min(158px, 36vw);
-    flex-basis: 158px;
-  }
-}
