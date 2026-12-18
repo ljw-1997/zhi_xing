@@ -460,3 +460,8 @@ The page heading above the notes list/editor is now a single horizontal row: cur
 ## Current handoff — Stage 44
 
 The page heading band above the two-column notes/editor work area has been removed entirely. The current filter/folder name remains in the top navigation breadcrumb. The new-note action now sits in the notes panel header beside the visible note count and collapse control; it remains available even when the list is empty. The content's top padding is reduced so the notes list and editor move upward and gain vertical room. Top navigation and editor-internal controls are unchanged. Frontend-only; no backend changes.
+
+
+## Current handoff — Stage 45
+
+The note title is now a standalone prominent heading row above the metadata and formatting controls. The status row starts with folder context and continues with tags, updated time/sync state, and note actions. The formatting toolbar remains one horizontal line, visually organized by light separators and a soft sage surface; it keeps every existing command and uses horizontal scrolling when the editor column is too narrow. Tiptap selection restoration, color and spacing menus, paragraph formatting, media insertion, undo/redo, auto-save, cloud-conflict handling, offline draft recovery, and the four resizable status groups remain intact. The local status-bar layout preference key is versioned to v2 to start with proportions suited to the new group structure. Frontend-only; no Supabase or user data changes.

@@ -36,3 +36,7 @@ test('dragging respects the minimum width of the adjacent groups', () => {
   const reverse = resizeStatusbarGroupPair(DEFAULT_STATUSBAR_GROUP_SHARES, 1, 120, 180, -300, 110, 150)
   assert.ok(Math.abs(reverse[1] - pairTotal * 110 / 300) < 1e-9)
 })
+
+test('new status bar defaults reserve a compact folder group and balanced remaining groups', () => {
+  assert.deepEqual(DEFAULT_STATUSBAR_GROUP_SHARES, [15, 29, 27, 29])
+})

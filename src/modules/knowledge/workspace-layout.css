@@ -2855,3 +2855,59 @@
     font-size: 8px;
   }
 }
+
+/* Stage 45: prominent note title and a single-line, grouped formatting toolbar. */
+.note-editor{--note-title-row-height:58px;--note-statusbar-height:40px;padding-top:0;scroll-padding-top:calc(var(--note-title-row-height) + var(--note-statusbar-height) + 58px)}
+.note-editor>.note-title-row{position:sticky;top:0;z-index:24;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:calc(100% + 60px);height:var(--note-title-row-height);min-height:var(--note-title-row-height);flex:0 0 var(--note-title-row-height);margin:0 -30px;padding:0 30px;border-bottom:1px solid #edf1eb;background:#fbfcfa}
+.note-title-row .note-heading-input{display:block;width:100%;min-width:0;max-width:none;flex:1 1 auto;padding:0;color:#2b4433;font-size:25px;font-weight:720;line-height:1.2;letter-spacing:-.04em}
+.note-title-row .note-heading-input:focus{border-radius:5px;box-shadow:inset 0 -1px 0 #9bb99a}
+.note-title-row .note-heading-input::placeholder{color:#b8c4b9}
+.note-title-row .note-title-list-button{flex:0 0 auto}
+.note-editor>.note-statusbar{position:sticky;top:var(--note-title-row-height);z-index:23;display:grid;grid-template-columns:minmax(104px,var(--statusbar-context-fr,15fr)) 12px minmax(145px,var(--statusbar-tags-fr,29fr)) 12px minmax(155px,var(--statusbar-meta-fr,27fr)) 12px minmax(max-content,var(--statusbar-actions-fr,29fr));align-items:center;column-gap:0;box-sizing:border-box;width:calc(100% + 60px);height:var(--note-statusbar-height);min-height:var(--note-statusbar-height);flex:0 0 var(--note-statusbar-height);margin:0 -30px;padding:3px 30px;overflow-x:auto;overflow-y:hidden;border:0;border-bottom:1px solid #e5ece2;border-radius:0;background:#f5f8f2;box-shadow:none;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
+.note-editor>.note-statusbar::-webkit-scrollbar{display:none}
+.note-statusbar .statusbar-context{display:flex;align-items:center;width:100%;min-width:0;max-width:none;gap:7px;overflow:hidden}
+.note-statusbar .statusbar-folder{min-width:0;max-width:100%;flex:1 1 auto;gap:6px}
+.note-statusbar .statusbar-folder .statusbar-folder-select{max-width:100%;min-width:58px;font-size:10px}
+.note-statusbar .statusbar-tags{width:100%;min-width:0;max-width:none;flex:1 1 auto;gap:5px}
+.note-statusbar .statusbar-meta{display:flex;align-items:center;justify-content:flex-end;width:100%;min-width:max-content;gap:8px;margin:0;padding:0}
+.note-statusbar .statusbar-actions{display:inline-flex;align-items:center;justify-content:flex-end;width:100%;min-width:max-content;gap:4px;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.note-statusbar .statusbar-actions::before{display:none}
+.note-statusbar .statusbar-resize-handle{width:12px;min-width:12px;padding:0}
+.note-statusbar .statusbar-resize-handle::after{height:15px;background:#d9e5d6}
+.note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(104px,var(--statusbar-context-fr,15fr)) 12px minmax(300px,var(--statusbar-tags-fr,29fr)) 12px minmax(155px,var(--statusbar-meta-fr,27fr)) 12px minmax(max-content,var(--statusbar-actions-fr,29fr))}
+.note-editor>.tiptap-toolbar{position:sticky;top:calc(var(--note-title-row-height) + var(--note-statusbar-height));z-index:22;display:flex;flex-flow:row nowrap;align-items:center;gap:3px;box-sizing:border-box;width:100%;height:46px;min-height:46px;flex:0 0 46px;margin:0 0 12px;padding:6px 9px;overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;border:1px solid #e0e9dd;border-radius:11px;background:#f1f6ef;box-shadow:0 3px 11px rgba(45,73,49,.045);white-space:nowrap;scrollbar-width:none}
+.note-editor>.tiptap-toolbar::-webkit-scrollbar{display:none}
+.note-editor>.tiptap-toolbar .tool-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;min-height:30px;flex:0 0 30px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:#607464;transition:background .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}
+.note-editor>.tiptap-toolbar .tool-button:hover:not(:disabled){border-color:#dce7d9;background:#ffffffb8;color:#355d43}
+.note-editor>.tiptap-toolbar .tool-button.active{border-color:#d2e2ce;background:#fff;color:#315c3e;box-shadow:inset 0 0 0 1px #e7efe4}
+.note-editor>.tiptap-toolbar .tool-button:disabled{color:#b7c2b7;cursor:not-allowed}
+.note-editor>.tiptap-toolbar .tool-button:focus-visible{outline:2px solid #83a588;outline-offset:1px}
+.note-editor>.tiptap-toolbar .tool-divider{display:block;width:1px;height:19px;min-height:19px;flex:0 0 1px;margin:0 3px;border-radius:1px;background:#dce6d9}
+.note-editor>.tiptap-toolbar .tool-color-menu,.note-editor>.tiptap-toolbar .tool-paragraph-spacing{flex:0 0 auto}
+.note-editor>.tiptap-toolbar .tool-spacer{min-width:12px;flex:1 0 12px}
+.note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:30px}
+.note-editor:fullscreen>.note-title-row,.knowledge-shell.editor-fullscreen-fallback .note-editor>.note-title-row{width:100%;margin:0}
+.note-editor:fullscreen>.note-statusbar,.knowledge-shell.editor-fullscreen-fallback .note-editor>.note-statusbar{width:100%;margin:0}
+@media(max-width:760px){
+ .note-editor{--note-title-row-height:52px;--note-statusbar-height:38px;scroll-padding-top:calc(var(--note-title-row-height) + var(--note-statusbar-height) + 50px)}
+ .note-editor>.note-title-row{width:calc(100% + 24px);margin-inline:-12px;padding-inline:14px}
+ .note-title-row .note-heading-input{font-size:21px}
+ .note-editor>.note-statusbar{width:calc(100% + 24px);margin-inline:-12px;padding-inline:12px;grid-template-columns:minmax(78px,var(--statusbar-context-fr,15fr)) 10px minmax(100px,var(--statusbar-tags-fr,29fr)) 10px minmax(112px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
+ .note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(78px,var(--statusbar-context-fr,15fr)) 10px minmax(220px,var(--statusbar-tags-fr,29fr)) 10px minmax(112px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
+ .note-statusbar .statusbar-resize-handle{width:10px;min-width:10px}
+ .note-editor>.tiptap-toolbar{height:42px;min-height:42px;flex-basis:42px;margin-bottom:10px;padding:4px 6px;border-radius:9px}
+ .note-editor>.tiptap-toolbar .tool-button{width:28px;height:28px;min-height:28px;flex-basis:28px}
+ .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:28px}
+ .note-editor:fullscreen>.note-title-row,.knowledge-shell.editor-fullscreen-fallback .note-editor>.note-title-row{padding-inline:14px}
+}
+@media(max-width:420px){
+ .note-editor{--note-title-row-height:49px;--note-statusbar-height:36px;scroll-padding-top:calc(var(--note-title-row-height) + var(--note-statusbar-height) + 48px)}
+ .note-editor>.note-title-row{width:calc(100% + 18px);margin-inline:-9px;padding-inline:10px}
+ .note-title-row .note-heading-input{font-size:20px}
+ .note-editor>.note-statusbar{width:calc(100% + 18px);margin-inline:-9px;padding-inline:9px;grid-template-columns:minmax(70px,var(--statusbar-context-fr,15fr)) 10px minmax(92px,var(--statusbar-tags-fr,29fr)) 10px minmax(102px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
+ .note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(70px,var(--statusbar-context-fr,15fr)) 10px minmax(190px,var(--statusbar-tags-fr,29fr)) 10px minmax(102px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
+ .note-statusbar .statusbar-resize-handle{width:10px;min-width:10px}
+ .note-editor>.tiptap-toolbar .tool-button{width:27px;height:27px;min-height:27px;flex-basis:27px}
+ .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:27px}
+ .note-editor:fullscreen>.note-title-row,.knowledge-shell.editor-fullscreen-fallback .note-editor>.note-title-row{padding-inline:10px}
+}

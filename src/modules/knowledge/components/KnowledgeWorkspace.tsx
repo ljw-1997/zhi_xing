@@ -90,7 +90,7 @@ function stableSerialize(value: unknown): string {
 
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
-  const statusbarLayoutStorageKey = 'zhi_xing:statusbar-layout:v1:' + userId
+  const statusbarLayoutStorageKey = 'zhi_xing:statusbar-layout:v2:' + userId
   const [statusbarShares, setStatusbarShares] = useState<StatusbarGroupShares>(() => {
     try {
       const stored = typeof window === 'undefined' ? null : window.localStorage.getItem(statusbarLayoutStorageKey)
@@ -189,9 +189,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const getStatusbarMinimumWidths = useCallback((): [number, number, number, number] => {
     const editorWidth = noteEditorRef.current?.getBoundingClientRect().width ?? 1000
-    if (editorWidth <= 620) return [116, showAllStatusTags ? 220 : 78, 136, 104]
-    if (editorWidth <= 900) return [158, showAllStatusTags ? 260 : 104, 150, 122]
-    return [222, showAllStatusTags ? 320 : 132, 164, 148]
+    if (editorWidth <= 620) return [76, showAllStatusTags ? 190 : 92, 108, 110]
+    if (editorWidth <= 900) return [88, showAllStatusTags ? 245 : 118, 132, 122]
+    return [104, showAllStatusTags ? 300 : 145, 155, 138]
   }, [showAllStatusTags])
 
   const startStatusbarResize = useCallback((dividerIndex: 0 | 1 | 2, event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -1262,11 +1262,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <section className="editor-panel">
             {activeDocument ? <>
               <div className="note-editor" ref={noteEditorRef}>
-                <div
+                <div className="note-title-row" role="group" aria-label="笔记标题">
+                {notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
+              </div>
+              <div
                   className={showAllStatusTags ? 'note-statusbar tags-expanded' : 'note-statusbar'}
                   ref={statusbarRef}
                   role="group"
-                  aria-label="笔记状态栏"
+                  aria-label="笔记信息与操作"
                   style={{
                     '--statusbar-context-fr': `${statusbarShares[0]}fr`,
                     '--statusbar-tags-fr': `${statusbarShares[1]}fr`,
@@ -1275,10 +1279,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   } as CSSProperties}
                 >
                   <div className="statusbar-context" ref={(node) => { statusbarGroupRefs.current[0] = node }}>
-                    <div className="statusbar-primary">
-                      {notesCollapsed && <button type="button" className="statusbar-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
-                      <input className="note-title-input statusbar-title-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
-                    </div>
                     <label className="statusbar-folder" title="笔记分类">
                       <Folder size={13} className="statusbar-folder-icon"/>
                       <select className="statusbar-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
@@ -1293,7 +1293,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     className="statusbar-resize-handle"
                     role="separator"
                     aria-orientation="vertical"
-                    aria-label="标题与标签区域宽度"
+                    aria-label="分类与标签区域宽度"
                     aria-valuemin={1}
                     aria-valuemax={99}
                     aria-valuenow={Math.round(statusbarShares[0])}

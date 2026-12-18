@@ -1,6 +1,6 @@
 export type StatusbarGroupShares = [number, number, number, number]
 
-export const DEFAULT_STATUSBAR_GROUP_SHARES: StatusbarGroupShares = [34, 22, 24, 20]
+export const DEFAULT_STATUSBAR_GROUP_SHARES: StatusbarGroupShares = [15, 29, 27, 29]
 
 /** Validate and normalize the four resizable status-bar group weights. */
 export function normalizeStatusbarGroupShares(value: unknown): StatusbarGroupShares {

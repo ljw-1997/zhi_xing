@@ -276,3 +276,11 @@ alter default privileges for role postgres
 - “新建笔记”入口迁移到 notes-panel 的 panel-heading，与笔记数量、折叠按钮并列；保留 title 和 aria-label。
 - 筛选标题仍由 knowledge-topbar 面包屑提供；内容区顶部 padding 收紧，工作区向上扩展。
 - 仅改前端组件与 CSS；未改 Supabase、数据库 schema/RLS、Storage 或用户笔记数据。
+
+
+## Stage 45 — 标题层级与单行格式工具栏视觉调整
+
+- 笔记标题从元信息行独立提升为主标题行；原状态栏仅保留文件夹、标签、更新时间/同步状态和笔记操作。
+- 格式工具栏使用浅鼠尾草绿单行承载面、统一图标按钮、细分隔线、hover/active状态；完整保留现有操作，窄列横向滚动。
+- 原四组状态栏及三个可交互分隔柄保留；由于标题移出状态栏，首组仅包含文件夹，并通过 v2 用户本地偏好键重新初始化列宽比例。
+- 保留 Tiptap 选择/命令、媒体与附件上传、自动保存、冲突处理和离线草稿流程；没有改动 Supabase、数据库、RLS、Storage 或用户笔记数据。
