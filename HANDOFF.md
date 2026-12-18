@@ -495,3 +495,8 @@ Color and paragraph-spacing popovers are rendered as viewport-positioned floatin
 ## Current handoff — Stage 48 — Data management dashboard
 
 The “数据与备份” dialog uses a compact two-column dashboard on desktop: complete backup and restore are grouped in the left column; database and private-attachment usage are shown in the right column. Personal-data reset is isolated in a danger row, with Supabase Usage and Done actions at the bottom. The title/close header remains outside the content layout. The dialog and body no longer create vertical scrollbars; narrow screens use a compact responsive arrangement, with a short-viewport density adjustment. Backup validation, overwrite confirmation, restore progress, usage-source caveats and quota warning thresholds remain. Frontend-only; no backup format, Supabase schema, Storage policy, or user data changes. Browser visual regression remains pending.
+
+
+## Current handoff — Stage 49 — Content-sized data management dialog
+
+The data-management dialog is now content-sized instead of being forced to a tall fixed height. The backup and restore cards stack naturally in the left column; the usage card takes only the height its content needs in the right column. The dashboard remains two-column on desktop and uses compact responsive cards on mobile. The viewport maximum and short-height density rules remain. No dialog/body scrollbars are introduced for the standard layout. Browser visual regression for short viewports and restore-progress states remains pending.
