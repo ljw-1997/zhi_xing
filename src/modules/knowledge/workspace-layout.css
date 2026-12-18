@@ -3385,3 +3385,75 @@
     flex-basis: 24px;
   }
 }
+
+
+/* Stage 58: keep the complete mobile folder/tag strip horizontally swipeable. */
+@media (max-width: 760px) {
+  .note-controls-row {
+    min-width: 0;
+    gap: 5px;
+    overflow: visible;
+  }
+
+  .note-title-properties {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    max-width: 100%;
+    justify-content: flex-start;
+    gap: 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+  }
+
+  .note-title-properties::-webkit-scrollbar {
+    display: none;
+  }
+
+  .note-header-folder {
+    flex: 0 0 auto;
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  .note-header-folder-select {
+    flex: 0 0 auto;
+    width: max-content;
+    min-width: 0;
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  .note-property-separator {
+    flex: 0 0 auto;
+  }
+
+  .note-header-tags {
+    flex: 0 0 auto;
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .note-header-tag-list {
+    flex: 0 0 auto;
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .note-header-tag-list .tag-chip,
+  .note-header-tags .statusbar-tags-more,
+  .note-header-tag-input {
+    flex: 0 0 auto;
+  }
+}

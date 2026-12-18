@@ -543,3 +543,8 @@ The live Supabase migration history matches all 13 repository migrations. The th
 
 
 Stage 57 cleanup commit 29d400a2a8ce356323ba97de13480811acde244e completed GitHub Actions Run 50264383169 successfully, including dependency audit, unit tests, Supabase frontend config validation, strict TypeScript/Vite build, Pages artifact upload and GitHub Pages deploy. The current audit head is deployed; browser visual/E2E checks remain separate manual acceptance items.
+
+
+## Current handoff — Stage 58 — Mobile folder and tag strip horizontal scrolling
+
+On viewports up to 760px, the folder selector, separator, full tag list, overflow-count action and add-tag input now share one dedicated horizontal scroll viewport. Folder names and tag chips keep their intrinsic width; the old mobile flex shrinking and 72/88px folder caps no longer truncate the property content. The scroll viewport uses native touch momentum/overscroll containment and hides its scrollbar. The right-side favorite, archive/restore, delete, save and editor-view controls remain outside the scrolling viewport and stay fixed in place. Desktop layout and persistence are unchanged. No data, Supabase, schema, Storage or backup changes. Verify on real 320/360/390px mobile browsers; CI is not a substitute for touch/visual acceptance.
