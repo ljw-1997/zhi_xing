@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, Info, LogOut, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, Info, LogOut, Maximize2, Minimize2, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -128,6 +128,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
+  const [expandedEditorOpen, setExpandedEditorOpen] = useState(false)
+  const expandEditorButtonRef = useRef<HTMLButtonElement>(null)
   const documentsRef = useRef<KnowledgeDocument[]>([])
   const pinningDocumentIdsRef = useRef(new Set<string>())
   const selectionRequestRef = useRef(0)
@@ -142,6 +144,20 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   useEffect(() => {
     setMobileNoteInfoOpen(false)
   }, [selectedDocumentId])
+
+  useEffect(() => {
+    if (!expandedEditorOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const focusFrame = window.requestAnimationFrame(() => {
+      noteEditorRef.current?.querySelector<HTMLInputElement>('.note-heading-input')?.focus({ preventScroll: true })
+    })
+    return () => {
+      window.cancelAnimationFrame(focusFrame)
+      document.body.style.overflow = previousOverflow
+      window.requestAnimationFrame(() => expandEditorButtonRef.current?.focus())
+    }
+  }, [expandedEditorOpen])
   const [noteSelectionMode, setNoteSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
@@ -802,6 +818,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && expandedEditorOpen) {
+        event.preventDefault()
+        setExpandedEditorOpen(false)
+        return
+      }
       if (event.key === 'Escape' && mobileNotesDrawerOpen) {
         event.preventDefault()
         setMobileNotesDrawerOpen(false)
@@ -823,7 +844,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
-  }, [persistDraft, mobileNotesDrawerOpen])
+  }, [persistDraft, mobileNotesDrawerOpen, expandedEditorOpen])
 
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) {
@@ -1461,12 +1482,27 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
           <section className="editor-panel">
             {activeDocument ? <>
-              <div className={mobileNoteInfoOpen ? "note-editor mobile-note-info-visible" : "note-editor"} ref={noteEditorRef}>
+              {expandedEditorOpen && <button type="button" className="editor-expanded-backdrop" onClick={() => setExpandedEditorOpen(false)} aria-label="关闭大屏编辑" />}
+              <div
+                className={['note-editor', mobileNoteInfoOpen && 'mobile-note-info-visible', expandedEditorOpen && 'editor-expanded'].filter(Boolean).join(' ')}
+                ref={noteEditorRef}
+                role={expandedEditorOpen ? 'dialog' : undefined}
+                aria-modal={expandedEditorOpen ? true : undefined}
+                aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
+              >
                 <div className="note-title-row" role="group" aria-label="笔记标题">
                 {!isEmptyFolderSelection && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
                 <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
                 {!isEmptyFolderSelection && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
                 {!isEmptyFolderSelection && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
+                <button
+                  ref={expandEditorButtonRef}
+                  type="button"
+                  className="editor-expand-button"
+                  onClick={() => setExpandedEditorOpen((open) => !open)}
+                  aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'}
+                  title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}
+                >{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
                 <button type="button" className="mobile-note-info-button" onClick={() => setMobileNoteInfoOpen((open) => !open)} aria-controls="mobile-note-properties" aria-expanded={mobileNoteInfoOpen} aria-label={mobileNoteInfoOpen ? "收起笔记属性" : "展开笔记属性"} title={mobileNoteInfoOpen ? "收起属性" : "笔记属性"}><Info size={15}/></button>
               </div>
               <div
