@@ -3496,3 +3496,49 @@
   margin-inline: auto;
   box-sizing: border-box;
 }
+
+/* Stage 58: keep the centered fullscreen editor frame visibly bounded on both sides. */
+.knowledge-shell:fullscreen .knowledge-content,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-content {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 18px 18px;
+  box-sizing: border-box;
+}
+
+.knowledge-shell:fullscreen .knowledge-content > .knowledge-workarea,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-content > .knowledge-workarea {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.knowledge-shell:fullscreen .editor-panel,
+.knowledge-shell.editor-fullscreen-fallback .editor-panel {
+  min-width: 0;
+  border: 1px solid #e8eee7 !important;
+  border-radius: 14px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.knowledge-shell:fullscreen .note-editor,
+.knowledge-shell.editor-fullscreen-fallback .note-editor {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+  .knowledge-shell:fullscreen .knowledge-content,
+  .knowledge-shell.editor-fullscreen-fallback .knowledge-content {
+    padding: 0 8px 8px;
+  }
+
+  .knowledge-shell:fullscreen .editor-panel,
+  .knowledge-shell.editor-fullscreen-fallback .editor-panel {
+    border-radius: 10px;
+  }
+}
