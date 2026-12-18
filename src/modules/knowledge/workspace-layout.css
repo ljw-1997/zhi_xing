@@ -3074,3 +3074,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Stage 49: reclaim unused workspace space after tightening the two left columns. */
+@media (min-width: 761px) {
+  /* Use more of wide displays instead of leaving large outer gutters. */
+  .knowledge-shell {
+    width: min(1760px, calc(100% - 36px));
+  }
+
+  .knowledge-content {
+    width: 100%;
+    max-width: none;
+  }
+
+  /* Keep the note navigator aligned with the full editor work area. */
+  .knowledge-workarea {
+    align-items: stretch;
+  }
+
+  .notes-panel {
+    position: relative;
+    top: auto;
+    align-self: stretch;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .knowledge-shell {
+    width: 100%;
+  }
+}
