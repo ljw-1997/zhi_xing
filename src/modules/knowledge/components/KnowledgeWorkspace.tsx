@@ -152,6 +152,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setMobileTopbarHidden(false)
     mobileLastScrollTopRef.current = 0
   }, [selectedDocumentId])
+  useEffect(() => {
+    const mobileViewport = window.matchMedia('(max-width: 760px)')
+    const handleViewportChange = () => {
+      if (mobileViewport.matches) return
+      setMobileTopbarHidden(false)
+      mobileLastScrollTopRef.current = noteEditorRef.current?.scrollTop ?? 0
+    }
+    mobileViewport.addEventListener('change', handleViewportChange)
+    return () => mobileViewport.removeEventListener('change', handleViewportChange)
+  }, [])
   const [noteSelectionMode, setNoteSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
@@ -1306,8 +1316,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
-  return <div className="knowledge-shell">
-    <aside className="knowledge-sidebar">
+  return <div className={mobileTopbarHidden ? "knowledge-shell mobile-topbar-hidden" : "knowledge-shell"}>
+    <aside className="knowledge-sidebar" aria-hidden={mobileTopbarHidden || undefined} inert={mobileTopbarHidden}>
       <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">
