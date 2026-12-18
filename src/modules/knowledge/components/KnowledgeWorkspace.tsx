@@ -942,8 +942,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     try {
       const targetFolderId = filterMode === 'folder' ? activeFolderId : null
       const created = await createKnowledgeDocument(client, userId, targetFolderId)
-      documentsRef.current = [created, ...documentsRef.current.filter((item) => item.id !== created.id)]
-      setDocuments((current) => [created, ...current.filter((item) => item.id !== created.id)])
+      const nextDocuments = sortKnowledgeDocuments([
+        ...documentsRef.current.filter((item) => item.id !== created.id),
+        created,
+      ])
+      documentsRef.current = nextDocuments
+      setDocuments(nextDocuments)
       const targetFolder = folders.find((folder) => folder.id === targetFolderId)
       setNotice(targetFolder ? '已在「' + targetFolder.name + '」中新建笔记' : '笔记已创建')
       // Preserve filter, folder, scroll position and current editor selection.
