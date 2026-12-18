@@ -1343,7 +1343,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         <div className={notesCollapsed ? 'knowledge-workarea notes-collapsed' : 'knowledge-workarea'}>
           <section className="notes-panel">
             <div className="panel-heading">
-              <div><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
+              <div className="notes-heading-label"><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
               <div className="panel-heading-actions">
                 {visibleDocuments.length > 0 && <button
                   type="button"

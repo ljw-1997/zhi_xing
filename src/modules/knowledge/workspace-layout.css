@@ -3312,3 +3312,40 @@
     transition: none;
   }
 }
+
+
+/* Keep the note-list title and item count on a clear vertical hierarchy. */
+.notes-panel > .panel-heading > .notes-heading-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+.notes-panel > .panel-heading > .notes-heading-label > b {
+  color: #52675a;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.notes-panel > .panel-heading > .notes-heading-label > span {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #9aa69d;
+  font-size: 8px;
+  font-weight: 450;
+  line-height: 1.25;
+}
+@media (max-width: 420px) {
+  .notes-panel > .panel-heading > .notes-heading-label {
+    gap: 1px;
+  }
+  .notes-panel > .panel-heading > .notes-heading-label > b {
+    font-size: 10px;
+  }
+  .notes-panel > .panel-heading > .notes-heading-label > span {
+    font-size: 8px;
+  }
+}
