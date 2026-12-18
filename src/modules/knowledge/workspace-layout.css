@@ -4829,7 +4829,7 @@
 
 /* Stage 55: restore the collapsed-list toggle beside the title and render More as a reliable overlay. */
 .note-editor > .note-title-row {
-  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-columns: 26px minmax(0, 1fr);
   grid-template-rows: 30px 30px;
 }
 .note-editor > .note-title-row > .note-title-list-button {
@@ -4906,7 +4906,7 @@
 .note-more-actions-menu > button[role="menuitem"].danger:hover { background: #fff1ef; }
 @media (max-width: 760px) {
   .note-editor > .note-title-row {
-    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-columns: 26px minmax(0, 1fr);
     grid-template-rows: 24px 28px;
   }
   .note-editor > .note-title-row > .note-title-list-button {
@@ -4922,7 +4922,7 @@
 }
 @media (max-width: 420px) {
   .note-editor > .note-title-row {
-    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-columns: 26px minmax(0, 1fr);
     grid-template-rows: 23px 27px;
   }
   .note-editor > .note-title-row > .note-title-list-button {
