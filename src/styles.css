@@ -1339,22 +1339,6 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 }
 
 
-/* Keep the folder count column aligned with the fixed Unclassified entry. */
-.knowledge-sidebar .folder-actions-placeholder {
-  flex: 0 0 50px;
-  width: 50px;
-  min-width: 50px;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-@media (max-width: 760px) {
-  .knowledge-sidebar .folder-actions-placeholder {
-    display: none;
-  }
-}
-
 
 /* Align primary navigation counts with the folder count column. */
 @media (min-width: 761px) {
