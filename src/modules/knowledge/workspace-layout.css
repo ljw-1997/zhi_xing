@@ -4031,3 +4031,68 @@
     grid-template-rows: minmax(0, 1fr);
   }
 }
+
+
+/* Align every desktop folder count to one fixed right edge.
+   Folder actions float beside the count and no longer consume its column. */
+@media (min-width: 761px) {
+  .knowledge-sidebar .folder-row {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .knowledge-sidebar .folder-row > .folder-item {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    height: 35px;
+    flex: none;
+    min-width: 0;
+    padding-right: 8px;
+  }
+
+  .knowledge-sidebar .folder-row > .folder-item > span {
+    min-width: 0;
+  }
+
+  .knowledge-sidebar .folder-row > .folder-item > small {
+    position: absolute;
+    top: 50%;
+    right: 9px;
+    min-width: 20px;
+    margin: 0;
+    transform: translateY(-50%);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .knowledge-sidebar .folder-row > .folder-actions {
+    position: absolute;
+    top: 50%;
+    right: 32px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    width: 48px;
+    margin: 0;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .knowledge-sidebar .folder-row:hover > .folder-actions,
+  .knowledge-sidebar .folder-row:focus-within > .folder-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .knowledge-sidebar .folder-row:hover > .folder-item > span,
+  .knowledge-sidebar .folder-row:focus-within > .folder-item > span {
+    margin-right: 50px;
+  }
+}
