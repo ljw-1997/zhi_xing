@@ -3092,8 +3092,7 @@
 }
 
 
-/* Batch note selection: compact controls that match the soft workspace palette. */
-.notes-select-mode-button,
+/* Batch note selection toolbar controls. The mode toggle uses the same button style as "New". */
 .notes-bulk-select-all {
   display: inline-flex;
   align-items: center;
@@ -3111,18 +3110,11 @@
   cursor: pointer;
   transition: background .16s ease, border-color .16s ease, color .16s ease;
 }
-.notes-select-mode-button:hover,
 .notes-bulk-select-all:hover:not(:disabled) {
   border-color: #d1e0ce;
   background: #f1f6ef;
   color: #527257;
 }
-.notes-select-mode-button.active {
-  border-color: #d4e4d0;
-  background: #eff6ec;
-  color: #527858;
-}
-.notes-select-mode-button:focus-visible,
 .notes-bulk-select-all:focus-visible,
 .notes-bulk-delete-button:focus-visible,
 .note-select-button:focus-visible {
@@ -3276,10 +3268,6 @@
     width: 28px;
     margin-left: 3px;
   }
-  .notes-select-mode-button {
-    min-height: 27px;
-    padding-inline: 7px;
-  }
 }
 @media (max-width: 420px) {
   .notes-bulk-toolbar {
@@ -3305,7 +3293,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .notes-select-mode-button,
   .notes-bulk-select-all,
   .notes-bulk-delete-button,
   .note-select-button > span {

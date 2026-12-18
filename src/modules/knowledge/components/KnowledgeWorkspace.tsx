@@ -1347,7 +1347,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               <div className="panel-heading-actions">
                 {visibleDocuments.length > 0 && <button
                   type="button"
-                  className={noteSelectionMode ? 'notes-select-mode-button active' : 'notes-select-mode-button'}
+                  className="panel-create-note-button"
                   onClick={() => {
                     setNoteSelectionMode((current) => !current)
                     setSelectedNoteIds([])
