@@ -45,7 +45,7 @@
 
 ### 质量门槛与未完成验收
 
-- CI 必须通过 `npm ci`、`npm audit --audit-level=high`、`npm test`、Supabase 前端配置校验和 `npm run build)，以及 GitHub Pages Deploy。
+- CI 必须通过 `npm ci`、`npm audit --audit-level=high`、`npm test`、Supabase 前端配置校验、`npm run build`，以及 GitHub Pages Deploy。
 - 当前 3 个测试文件共 15 项 Node 单元测试。CI 成功不能替代真实浏览器验收。
 - 长文滚动/三层顶栏吸附、列表展开/折叠进入大屏、桌面窄列/手机断点、工具栏选区格式化、媒体上传/下载/删除、ZIP 恢复、离线与多设备冲突仍需端到端检查。
 - 本次清理依据远端 main 中 55 个受跟踪文件完成；无法通过 GitHub 远端 tree 检查开发者本机未提交/未跟踪文件。
