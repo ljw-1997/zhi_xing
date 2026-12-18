@@ -1,6 +1,6 @@
 # 知行工程审计报告
 
-审计日期：2026-12-17（Asia/Singapore）  
+审计日期：2026-12-18（Asia/Singapore；包含 12-17 首轮审计的后续复核）  
 仓库：ljw-1997/zhi_xing  
 架构：React 19 + TypeScript + Vite + Supabase + GitHub Pages  
 审计范围：仓库代码与配置、React 状态/异步流程、Tiptap 生命周期、附件、ZIP 备份恢复、Supabase 迁移/RLS/Storage grants/default ACL、GitHub Actions 与依赖管理。
@@ -293,18 +293,39 @@ alter default privileges for role postgres
 - 纯前端调整，不修改云端数据或后端权限。
 
 
-## 2026-12-18 — 仓库残余代码、文件与文档复核
+## 2026-12-18 — 全量仓库复核与残留清理（二次复核）
 
-### 范围与结果
+### 审计基线与范围
 
-- 盘点 main 分支 53 个文件，覆盖 React/TypeScript、两份主要 CSS、服务层、测试、依赖清单、Vite/TypeScript 配置、GitHub Actions、Supabase migrations 与 Markdown 文档。
-- 核对最新 main HEAD 与发布工作流：HEAD `18242c0894237fdf951c21a80d16a550c40d2462`；Run #224（50202142090）Build 和 Deploy 均成功。
-- TypeScript 配置启用 `strict`、`noUnusedLocals` 与 `noUnusedParameters`；关键业务模块未发现 TODO/FIXME、debugger 或调试 console 残留。
-- GitHub 代码搜索未发现全屏编辑功能残留；全屏功能的按钮、状态与布局已移除。
-- 修正 HANDOFF.md 中已过期的发布 HEAD、Run ID、阶段号和功能状态；明确全屏编辑已移除，并补充当前生命周期不变量及验收边界。
-- 未发现足以证明可安全删除的业务源码文件或生产依赖。Supabase migration 属于已应用的数据库演进历史，不应删除或改写。
-- 两份 CSS 含有历史阶段覆盖规则。由于 CSS 级联、响应式断点和 sticky 布局相互依赖，在缺少浏览器视觉回归的情况下不做机械合并/去重，避免改变现有功能与布局。
+- 仓库：`ljw-1997/zhi_xing`，分支 `main`；本次源码审计基线 commit：`02ce4d88264b7484c7965fd9784e16d6d133c4be`。
+- Git tree 共 67 个条目：55 个受版本控制文件、12 个目录。范围覆盖 React/TypeScript 入口、5 个知识库组件、10 个 service 模块、两份 CSS、3 个 Node 测试文件、依赖锁文件、Vite/TypeScript 配置、GitHub Actions、13 个 Supabase migrations、静态 favicon 和 5 份 Markdown 文档。
+- 当前 CI Run `50239307944`（对应上述源码审计基线）已完成 success：依赖安装、`npm audit --audit-level=high`、单元测试 15/15、Supabase 前端配置校验、严格 TypeScript + Vite build、Pages artifact upload 与 GitHub Pages Deploy 全部成功。
+- `package.json` 与 `package-lock.json` 的根包名、版本、lockfileVersion 和依赖版本清单一致；`tsconfig.app.json` 启用 `strict`、`noUnusedLocals`、`noUnusedParameters` 和 `noFallthroughCasesInSwitch`。
+- 逐项核对组件和 service 的 import/调用关系：未发现可确认孤立的业务组件、service、测试文件或静态资源；`public/favicon.svg` 由 `index.html` 引用，测试文件由 `tests/*.test.ts` 脚本加载。没有确认任何可以安全删除的生产依赖。
+- 关键源码扫描未发现 `TODO`、`FIXME`、`debugger` 或 `console.log` 残留。`src/App.tsx` 中的 `console.error` 用于报告 Auth session 恢复失败，属于必要错误日志，不作为调试残留。
+- 仓库只包含 `.env.example`，没有跟踪提交真实 `.env`、`.env.local`、备份档案或用户知识内容；`.gitignore` 已排除本地环境文件、依赖目录和 build 输出。
+
+### 已确认并清理的残留
+
+- `src/styles.css` 移除 88 组无当前 JSX 引用的旧 UI 规则，涉及 100 个旧选择器分支；文件由 1,340 行 / 72,560 bytes 降至 1,276 行 / 64,893 bytes。
+- `src/modules/knowledge/workspace-layout.css` 移除 50 组无当前 JSX 引用的旧布局规则，涉及 51 个旧选择器分支；文件由 4,328 行 / 96,724 bytes 降至 4,140 行 / 92,006 bytes。
+- 合计移除 138 个 CSS 规则块、151 个旧选择器分支，源码减少 12,385 bytes。清理对象包括旧页面标题、旧属性面板、旧状态栏分组/版本控件、旧 tag editor、旧编辑器外框/底部工具栏、旧笔记摘要行与旧提示横幅等。
+- 清理以“当前 JSX/TSX 无引用”为准，不以选择器重复次数为准。没有机械合并仍被响应式断点、容器查询、sticky 层级或移动端规则使用的覆盖。
+- 保留 13 个 Supabase migration 文件及其历史顺序；本轮没有 SQL、schema、RLS、Storage policy 或云端用户数据变更。
+
+### 当前功能基线澄清
+
+- 大屏编辑功能当前存在，形式为应用内 CSS 弹窗/视口覆盖层；不是浏览器原生 Fullscreen API。桌面端显示居中的编辑弹窗，手机端铺满可用视口。
+- 笔记列表折叠或展开时进入大屏编辑，弹窗采用同一正文宽度和边距规则。
+- 放大编辑时，标题栏、笔记属性栏和格式工具栏从弹窗顶端连续铺开并吸附；正文与附件区域保留独立留白，正文在编辑器滚动容器内滚动。
+- 「全部笔记」「我的收藏」「归档笔记」在底层集合实际为空时隐藏右侧导航/打开列表控件；仅搜索无结果不会被误认为整个集合为空。
+
+### 未完成验收与边界
+
+- CI 通过不等于浏览器视觉/E2E 通过。桌面端列表展开/折叠进入弹窗、长文滚动时三层顶栏吸附、窄视口状态栏、手机全屏、附件上传/删除、ZIP 恢复、离线同步和多设备冲突仍需真实浏览器回归。
+- 本次通过 GitHub 远端 main 的受跟踪文件完成审查；GitHub tree 无法看到开发者本机未提交/未跟踪文件，也无法代表 Supabase Dashboard 当前运行配置。数据库实时状态应另行对照 migration history 与权限查询。
+- `workspace-layout.css` 清理后仍保留不少重复选择器与阶段注释；这些规则具有级联和断点依赖。在没有桌面/移动端视觉基线的情况下，不继续做机械 CSS 合并。
 
 ### 本轮处理原则
 
-只清理确认过期的交接文档信息；没有删除业务模块、依赖、测试、迁移或静态资源。后续若要压缩 CSS，应先建立桌面/移动端视觉基线，再逐组迁移规则并对照截图和交互回归。
+清理已确认过期的 CSS 规则并同步项目文档；不删除有用途的源码模块、测试、静态资源或数据库迁移，不重写已应用 migration，不把 CI 成功描述为端到端验收完成。

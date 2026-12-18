@@ -116,22 +116,27 @@ Stage 8 增加附件与长页面导航便利性：每篇笔记的附件区默认
 - 仍须人工验收：图片/附件插入与下载、尺寸调整、删除后 Storage 对象消失、自动保存期间删除/撤销边界、离线删除后联网清理，以及合并/覆盖恢复后媒体完整性。
 
 
-## 5.5 当前编辑器布局与双控制栏吸附（Stage 19、21、25–28）
+## 5.5 当前编辑器布局与弹窗式大屏编辑（2026-12-18）
 
-当前工作台使用固定视口布局；.note-editor 是编辑器内部的独立纵向滚动容器。其 DOM 顺序必须保持为：笔记状态栏、KnowledgeEditor 输出的富文本工具栏、稳定的正文 host、附件面板。状态栏与工具栏都是 .note-editor 的直接子节点，不能增加中间包装层，否则可能改变 sticky 的滚动参照关系。
+普通编辑模式下，`.note-editor` 是独立纵向滚动容器，使用 flex column；标题行、笔记状态栏、Tiptap 格式工具栏、稳定正文 host 和附件面板依次位于编辑器内部。状态栏与工具栏通过 sticky 顶部定位连续吸附，正文在其下方滚动。
 
-- 状态栏整合标题、文件夹、标签、更新时间、版本、同步状态及保存/收藏/归档/删除/草稿恢复等入口；采用固定单行布局，窄屏横向滚动；标签默认展示前两项，以 +N 展开其余标签。
-- 文件夹下拉使用自定义 Chevron，原生 select 箭头关闭并预留右侧空间；文件夹图标、箭头、分隔线和标签图标分别占据独立 flex 空间，避免图标重叠。
-- 状态栏 position: sticky; top: 0，桌面高 46px、手机高 44px，直接贴齐编辑区上边缘；不再表现为有圆角阴影的悬浮卡片。
-- 格式工具栏为第二条 sticky 行，top: var(--note-statusbar-height)；与状态栏之间没有垂直留白。状态栏层级更高，工具栏采用不透明背景，正文在两行下方滚动。
-- 当前最终覆盖规则位于 src/modules/knowledge/workspace-layout.css 的 Stage 25–28 区段，且该文件在全局样式后加载。后续维护时应检查 cascade 顺序，并在文件末尾追加有阶段注释的覆盖规则。
-- 上述仅涉及前端布局和交互，不改变正文 JSONB、标签语义、保存策略、Supabase schema、RLS 或 Storage 对象。
+大屏编辑为应用内 CSS 弹窗模式，而非浏览器原生 Fullscreen API：
+
+- 打开后，`.knowledge-workarea.editor-expanded-workarea` 固定覆盖视口并显示遮罩；`.editor-expanded-backdrop` 必须位于弹窗面板之外，点击遮罩可退出。
+- 桌面端弹窗居中，编辑面板最大宽度 1640px；手机端取消外边距和圆角，铺满可用视口。
+- 笔记列表折叠或展开状态不影响弹窗内部布局；大屏状态下正文 host 和实际 Tiptap content 使用相同的全宽规则。
+- 标题行、笔记状态栏、格式工具栏在弹窗顶部连续铺开，宽度 100%、无顶部空隙；三层控件吸附在弹窗上沿。正文 host 和附件区保留独立左右留白。
+- 大屏状态下正文与附件继续在 `.note-editor` 内滚动；弹窗不销毁或重建当前 Editor 实例。
+
+集合空状态规则：全部笔记、我的收藏和归档笔记的底层集合实际为 0 篇时，编辑区隐藏导航与打开列表入口；搜索词导致当前可见结果为 0，但底层集合有笔记时，不隐藏导航。空文件夹沿用无列表导航规则。
+
+本轮 CSS 清理移除了已不再被 JSX 使用的旧页面标题、属性面板、旧状态栏分组、旧编辑器外框及旧列表样式；仍保留现有响应式断点和具有层叠依赖的布局覆盖。
 
 ## 5.6 当前编辑器生命周期不变量与验证状态
 
-KnowledgeEditor 持有一个稳定 React host（.tiptap-content-host），使用 Tiptap Core Editor 在文档切换或恢复重载时创建新实例；销毁时销毁实例并清空 host。不要恢复曾造成重复 DOM 的 EditorContent/useEditor 依赖重建路径，也不要按笔记 ID 给该 host 添加 React key。工具栏由同一组件输出并绑定对应 Editor，切换笔记时需确保旧实例回调不能覆盖当前笔记草稿。所有格式命令需恢复保存的文本选区。
+KnowledgeEditor 持有一个稳定 React host（`.tiptap-content-host`），使用 Tiptap Core Editor 在文档切换或恢复重载时创建新实例；销毁时销毁实例并清空 host。不要恢复曾造成重复 DOM 的 EditorContent/useEditor 依赖重建路径，也不要按笔记 ID 给该 host 添加 React key。工具栏由同一组件输出并绑定对应 Editor，切换笔记时需确保旧实例回调不能覆盖当前笔记草稿。所有格式命令需恢复保存的文本选区。
 
-当前代码基线 8dab643c86b7b772ca3daa625bfde673cfa935b5 对应 GitHub Actions Run #173（ID 49999763042），TypeScript、Vite build、artifact upload 和 Pages Deploy 均成功。真实浏览器中的 toolbar/editor 单实例、长文双吸附、窄屏交互、媒体生命周期、离线与多端冲突仍需人工验收；CI 成功不能视作端到端验收完成。
+本次代码审计基线为 `02ce4d88264b7484c7965fd9784e16d6d133c4be`，GitHub Actions Run `50239307944` 已完成 Build 与 Deploy success；单元测试 15/15、依赖审计、Supabase 配置校验及严格 TypeScript/Vite build 全部通过。真实浏览器中的列表展开/折叠进入弹窗、长文三层吸附、窄屏交互、媒体生命周期、离线与多端冲突仍需人工验收；CI 成功不能视为端到端验收完成。
 
 ## 6. 跨设备同步与冲突处理
 

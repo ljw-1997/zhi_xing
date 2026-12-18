@@ -547,13 +547,35 @@
 - 仅前端菜单呈现与交互调整，无后端或用户数据变更。
 
 
+## Stage 47 — 弹窗式大屏编辑、空状态导航与顶部面板封闭（2026-12-18）
+
+- [x] 新增应用内弹窗式大屏编辑：桌面端居中弹窗，手机端全屏；不调用浏览器原生 Fullscreen API。
+- [x] 修复笔记列表展开/折叠进入大屏时布局不一致；弹窗正文使用相同宽度和边距规则。
+- [x] 标题栏、笔记属性栏、格式工具栏从弹窗顶部连续铺开并吸附；正文和附件保留独立留白。
+- [x] 「全部笔记」「我的收藏」「归档笔记」底层集合为空时隐藏导航/打开列表控件；搜索无结果不误判为集合为空。
+- [x] 修复弹窗遮罩层位于编辑器面板外部，避免受编辑面板 overflow 裁切。
+- [x] 置顶笔记排序优先于新建笔记；文件夹计数在桌面侧栏统一右对齐。
+
 ## 工程清理审查 — 2026-12-18
 
-- [x] 盘点 main 分支全部 53 个仓库文件，确认源码、配置、测试、迁移和文档目录边界。
-- [x] 检查当前发布基线与最近 GitHub Actions：Run #224（50202142090）Build / Deploy 均成功。
-- [x] 检查关键 React/TypeScript 模块的导入、调试语句、TODO/FIXME、类型检查约束；当前 tsconfig 启用 strict、noUnusedLocals、noUnusedParameters。
-- [x] 检查全屏编辑功能残留；仓库代码搜索未发现 fullscreen / requestFullscreen 命中。
-- [x] 修正 HANDOFF.md 的过期 HEAD、Run ID、UI 阶段和全屏功能描述；保留历史阶段作为审计轨迹，不把历史记录误删为废弃文件。
-- [x] 保留 Supabase migration 历史，不重写已应用迁移。
-- [ ] CSS 历史覆盖规则的合并需要浏览器视觉回归；本轮不做高风险的机械去重。
-- [ ] 媒体、备份恢复、离线同步、多设备冲突仍需真实浏览器端到端验收。
+### 范围与发现
+
+- [x] 复核 main 源码审计基线 `02ce4d88264b7484c7965fd9784e16d6d133c4be`：Git tree 67 个条目，55 个文件、12 个目录。
+- [x] 覆盖 React/TypeScript 源码、5 个知识库组件、10 个 service 模块、两份 CSS、3 个测试文件、依赖/构建配置、GitHub Actions、13 个 Supabase migrations、5 份 Markdown 文档和 favicon。
+- [x] 核对 package.json / package-lock.json 根包、版本和依赖清单一致；TypeScript strict、noUnusedLocals、noUnusedParameters 均启用。
+- [x] 未发现可确认孤立的业务组件、service、测试或静态资源；保留全部 13 个 migration，不改写已应用迁移。
+- [x] 源码扫描未发现 TODO、FIXME、debugger 或 console.log；Auth session 恢复失败时的 console.error 为必要错误日志。
+- [x] 清除两份 CSS 中确认无当前 JSX 引用的旧样式：全局 CSS 移除 88 组规则/100 个选择器分支；工作台 CSS 移除 50 组规则/51 个选择器分支。合计移除 138 组规则、151 个选择器分支，减少 12,385 bytes。
+- [x] 保留当前组件仍使用的 toast、附件、批量删除、置顶、状态栏拖动、媒体和 Tiptap 样式；没有按选择器重复次数机械合并 CSS。
+- [x] 对应源码审计基线的 GitHub Actions Run `50239307944`：npm audit、15/15 测试、Supabase 配置校验、TypeScript/Vite build 和 Pages Deploy 全部成功。
+
+### 尚待验证与审计边界
+
+- [ ] 需要真实浏览器回归桌面/手机弹窗尺寸、标题/属性/工具栏顶端吸附、长文滚动、列表展开/折叠及空集合导航。
+- [ ] 媒体上传/下载/删除、ZIP 备份恢复故障演练、离线同步、多设备冲突仍需端到端验收。
+- [ ] 本轮 GitHub 远端审查无法查看开发者本机未提交/未跟踪文件；CSS 仍保留具有断点/容器查询/sticky 依赖的历史覆盖规则，后续合并需先建立视觉基线。
+- [ ] Supabase Dashboard 的实时配置和 migration history 未在本轮重新查询；本轮没有进行任何数据库或云端数据修改。
+
+### 本轮结论
+
+未发现可安全删除的独立业务源码文件、service、测试、迁移或静态资源。清理范围限定为有明确证据不再被当前 JSX 使用的旧 CSS。产品功能与历史 migration 保留；真实浏览器验收继续作为未完成事项。

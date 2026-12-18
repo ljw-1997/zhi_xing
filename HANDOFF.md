@@ -2,39 +2,56 @@
 
 ## 当前权威交接摘要（2026-12-18；优先于下方历史阶段记录）
 
-### 仓库与发布基线
+### 仓库与代码审计基线
 
-- 仓库：ljw-1997/zhi_xing，分支：main。
-- 当前 main HEAD：18242c0894237fdf951c21a80d16a550c40d2462。
-- 最新发布工作流：GitHub Actions Run #224（ID 50202142090），Build 与 Deploy 均 completed / success。
+- 仓库：`ljw-1997/zhi_xing`，分支：`main`。
+- 本次源码审计基线：`02ce4d88264b7484c7965fd9784e16d6d133c4be`；本轮随后提交的文档同步只修改 Markdown，不改应用代码。
+- 对应 GitHub Actions Run `50239307944` 已完成 success：`npm ci`、`npm audit --audit-level=high`、15/15 Node 单元测试、Supabase 前端配置校验、TypeScript、Vite build、Pages artifact 与 Deploy 全部通过。
 - 线上地址：https://ljw-1997.github.io/zhi_xing/。
-- 技术边界：GitHub Pages 静态前端 + Supabase；不引入 Cloudflare 或自建服务器。纯前端调整不得触碰 Supabase schema、迁移或用户数据。
+- 技术边界：GitHub Pages 静态前端 + Supabase；不使用 Cloudflare 或自建服务器。纯前端调整不得触碰 Supabase schema、迁移或用户数据。
 
 ### 当前产品能力与功能边界
 
-文件夹/笔记管理、搜索、标签、收藏与归档、Tiptap 富文本、正文图片/附件、自动/手动保存、版本冲突保护、Realtime、IndexedDB 离线草稿、私有附件、ZIP 备份与恢复、个人数据重置和容量统计均保留。
+文件夹/笔记管理、搜索、标签、收藏、归档、置顶、Tiptap 富文本、正文图片/附件、自动/手动保存、版本冲突保护、Realtime、IndexedDB 离线草稿、私有附件、ZIP 备份与覆盖恢复、个人数据重置和容量统计均保留。
 
-**全屏编辑功能已整体移除**：不得重新引入全屏按钮、Fullscreen API 状态/事件、CSS fallback 或专用布局。普通编辑、笔记列表折叠和编辑器工具栏仍保留。
+**大屏编辑当前是应用内弹窗式编辑模式。** 它使用 `.editor-expanded-workarea` CSS 视口覆盖层和 `.note-editor.editor-expanded` 编辑器状态，不调用浏览器原生 Fullscreen API。桌面端为居中弹窗；手机端为全屏尺寸。列表展开或折叠时进入，弹窗内容几何尺寸必须一致。标题栏、笔记属性栏和格式工具栏从弹窗顶端连续铺开并保持吸附；正文及附件在其下方独立滚动。
+
+**空集合导航规则：**「全部笔记」「我的收藏」「归档笔记」在底层集合真实笔记数量为 0 时，编辑区不显示「导航」「打开笔记列表」和列表展开入口；仅搜索结果为空时不得隐藏这些控件。空文件夹沿用相同的无列表导航规则。
 
 ### 编辑器生命周期不变量（必须遵守）
 
-- KnowledgeEditor 持有一个长期存在的 React host（.tiptap-content-host）。在文档 ID 或 editorReloadKey 变化时，通过 effect 显式创建新的 Tiptap Core Editor；清理时销毁旧实例并清空 host。不要把这个 host 按文档加 React key，也不要恢复曾造成 DOM 累积的 useEditor 依赖重建或手动替换 React host 的旧方案。
-- KnowledgeEditor 返回 fragment：.tiptap-toolbar 与 .tiptap-content-host 是同级节点；工具栏只绑定它所属的 Editor。不要把 toolbar 或 content host 包进会改变滚动祖先/吸附边界的新包装层。
+- KnowledgeEditor 持有一个长期存在的 React host（`.tiptap-content-host`）。在文档 ID 或 `editorReloadKey` 变化时，通过 effect 显式创建新的 Tiptap Core Editor；清理时销毁旧实例并清空 host。不要给 host 按文档添加 React key，也不要恢复曾造成 DOM 累积的 useEditor 依赖重建或手动替换 React host 的旧方案。
+- KnowledgeEditor 返回 fragment：`.tiptap-toolbar` 与 `.tiptap-content-host` 是同级节点；工具栏只绑定它所属的 Editor。不要把 toolbar 或 content host 包进会改变滚动祖先/吸附边界的新包装层。
 - 工具栏命令需保存并恢复 ProseMirror selection；按钮 mousedown 不得抢走编辑器选区。正文媒体节点保存 Storage path，不持久化签名 URL；删除媒体必须先成功保存正文引用变更，再用 Supabase Storage API 清理对象。
 
 ### 当前编辑区 DOM 与吸附规则
 
-- .note-editor 是实际纵向 scrollport，且使用 flex column。状态栏、Tiptap 工具栏与正文 host 的直接父子关系是布局约束，调整前必须检查当前 JSX 与 CSS。
-- 状态栏与工具栏吸附规则由 src/modules/knowledge/workspace-layout.css 和 src/styles.css 共同决定；两份样式按 src/main.tsx 的导入顺序加载。新增规则前先检查级联覆盖，不要盲目追加临时 Stage 覆盖。
-- CSS 中保留的阶段注释是历史演进记录；删除或合并规则前必须验证级联结果及桌面/移动端布局。
+- `.note-editor` 是实际纵向 scrollport，且使用 flex column。状态栏、Tiptap 工具栏与正文 host 的直接父子关系是布局约束。
+- 普通编辑模式下，标题栏、状态栏与格式工具栏按正常编辑器布局吸附；大屏模式下标题栏、状态栏、工具栏均为编辑器直接子层，宽度铺满弹窗，不保留顶部 inset；正文 host 和附件区单独设置左右留白。
+- 大屏弹窗的工作区覆盖层是 `.knowledge-workarea.editor-expanded-workarea`；关闭遮罩按钮 `.editor-expanded-backdrop` 必须作为 workarea 直接子节点，位于 `.editor-panel` 外部，避免被弹窗裁切。
+- 展开状态下正文容器宽度不依赖 `.notes-collapsed`；笔记列表展开/折叠进入大屏编辑时，使用同一正文宽度规则。手机端取消桌面弹窗外边距与圆角。
+- 状态栏与工具栏的 CSS 由 `src/modules/knowledge/workspace-layout.css` 和 `src/styles.css` 共同决定；按 `src/main.tsx` 导入顺序加载。调整 sticky 或横向工具栏前必须检查级联覆盖。
+- 两份 CSS 已清理确认未被当前 JSX 使用的旧规则，但仍有历史覆盖和断点规则。不要仅因选择器重复就机械删除；先验证桌面/移动端级联结果。
+
+### 目录与模块边界
+
+- `src/App.tsx`：Auth 会话恢复与入口。
+- `src/modules/knowledge/components/KnowledgeWorkspace.tsx`：工作台协调、文件夹/笔记列表、选择状态、保存协调、工具栏挂载和弹窗编辑状态。
+- `KnowledgeEditor.tsx`：稳定 Tiptap host、工具栏命令、Editor 生命周期。
+- `AttachmentsPanel.tsx`、`EmbeddedMedia.tsx`、`DataManagementDialog.tsx`：普通附件、正文内嵌媒体、备份恢复 UI。
+- `services/storageUpload.ts` / `storageUploadPolicy.ts`：统一 Storage 上传与 TUS 策略；`attachmentValidation.ts` / `attachmentLimits.ts`：MIME、文件名和上限；`backup.ts` / `backupValidation.ts`：ZIP 备份与校验；`offlineDrafts.ts`：IndexedDB 草稿；`statusbarLayout.ts`：状态栏宽度纯函数。
+- `src/styles.css`：全局基础与应用样式；`workspace-layout.css`：知识库工作台、编辑器及响应式布局。
+- `tests/*.test.ts`：Node 内置测试；`supabase/migrations`：只追加数据库迁移。
 
 ### 质量门槛与未完成验收
 
-- CI 必须通过 npm ci、npm audit --audit-level=high、npm test、Supabase 前端配置校验、npm run build，以及 GitHub Pages Deploy。
-- GitHub Actions 不能替代真实浏览器验收。长文滚动/吸附、状态栏窄屏交互、工具栏选区格式化、快速切换笔记、PC/手机断点、媒体上传下载删除、ZIP 备份恢复、离线与多设备冲突仍需实际端到端检查。
-- 未完成的人工验收不得仅凭 CI 通过标记为完成。
+- CI 必须通过 `npm ci`、`npm audit --audit-level=high`、`npm test`、Supabase 前端配置校验和 `npm run build)，以及 GitHub Pages Deploy。
+- 当前 3 个测试文件共 15 项 Node 单元测试。CI 成功不能替代真实浏览器验收。
+- 长文滚动/三层顶栏吸附、列表展开/折叠进入大屏、桌面窄列/手机断点、工具栏选区格式化、媒体上传/下载/删除、ZIP 恢复、离线与多设备冲突仍需端到端检查。
+- 本次清理依据远端 main 中 55 个受跟踪文件完成；无法通过 GitHub 远端 tree 检查开发者本机未提交/未跟踪文件。
 
-下方 Stage 1–28 内容保留作为实施历史；若其中旧文字与本节冲突，以本节及当前源码为准。
+下方 Stage 1–46 内容保留为实施历史；旧阶段描述与本节冲突时，以本节及当前源码为准。
+
 
 
 开始修改前先阅读 PROJECT_OVERVIEW.md 与 PROJECT_PROGRESS.md。
