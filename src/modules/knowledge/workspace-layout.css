@@ -3487,3 +3487,12 @@
     flex: 0 1 auto;
   }
 }
+
+/* Stage 57: center the fullscreen editing workspace within the viewport. */
+.knowledge-shell:fullscreen > .knowledge-main,
+.knowledge-shell.editor-fullscreen-fallback > .knowledge-main {
+  width: min(100%, 1440px);
+  max-width: 1440px;
+  margin-inline: auto;
+  box-sizing: border-box;
+}
