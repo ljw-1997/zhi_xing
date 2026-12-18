@@ -524,3 +524,7 @@ The note title now occupies its own first row. Folder and tag controls sit on th
 ## Current handoff — Stage 54 — Folder/tag separator, More menu and list expander polish
 
 The folder selector uses its native dropdown indicator only; the redundant custom chevron has been removed. A small middle-dot divider now sits immediately between the folder and tag strip, with compact intrinsic folder sizing to keep tags adjacent. The More menu now has explicit closed/open display states and archive/delete rows with icons and labels, so those actions are only revealed when expanded and remain legible. The collapsed-list control reuses the former white bordered statusbar pill styling and includes a clear “展开列表” label; it remains visible in the controls row at mobile breakpoints. No data, persistence, or backend behavior changed.
+
+## Current handoff — Stage 55 — List toggle beside title; More menu overlay repair
+
+The collapsed note-list control now lives directly before the title input, matching the former placement, and is reduced to a compact chevron-only control. It is removed from the right utility group. The More menu is explicitly positioned as an absolute overlay anchored to the details trigger, with visible overflow and a high stacking order on the title/control containers; archive/restore and delete remain explicit menu items. No note data or persistence behavior changed.

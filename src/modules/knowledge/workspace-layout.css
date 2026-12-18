@@ -4825,3 +4825,109 @@
     font-size: 8px;
   }
 }
+
+
+/* Stage 55: restore the collapsed-list toggle beside the title and render More as a reliable overlay. */
+.note-editor > .note-title-row {
+  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-rows: 30px 30px;
+}
+.note-editor > .note-title-row > .note-title-list-button {
+  grid-column: 1;
+  grid-row: 1;
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  justify-self: start;
+  width: 22px;
+  height: 26px;
+  min-width: 22px;
+  margin-left: -1px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #78917b;
+  cursor: pointer;
+}
+.note-editor > .note-title-row > .note-title-list-button:hover,
+.note-editor > .note-title-row > .note-title-list-button:focus-visible {
+  background: #eef4ec;
+  color: #456b4c;
+}
+.note-editor > .note-title-row > .note-heading-input {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+}
+.note-editor > .note-title-row > .note-controls-row {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  overflow: visible;
+}
+.note-title-tools,
+.note-header-actions,
+.note-more-actions { position: relative; overflow: visible; }
+.note-more-actions { z-index: 90; }
+.note-more-actions[open] { z-index: 100; }
+.note-more-actions-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  display: none;
+  grid-auto-flow: row;
+  gap: 2px;
+  min-width: 176px;
+  padding: 6px;
+  border: 1px solid #e2e9df;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(35, 52, 38, .16);
+  z-index: 120;
+}
+.note-more-actions[open] > .note-more-actions-menu { display: grid; }
+.note-more-actions-menu > button[role="menuitem"] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #435347;
+  text-align: left;
+  cursor: pointer;
+}
+.note-more-actions-menu > button[role="menuitem"]:hover,
+.note-more-actions-menu > button[role="menuitem"]:focus-visible { background: #f1f6ef; }
+.note-more-actions-menu > button[role="menuitem"].danger { color: #b44f49; }
+.note-more-actions-menu > button[role="menuitem"].danger:hover { background: #fff1ef; }
+@media (max-width: 760px) {
+  .note-editor > .note-title-row {
+    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-rows: 24px 28px;
+  }
+  .note-editor > .note-title-row > .note-title-list-button {
+    width: 20px;
+    height: 24px;
+    min-width: 20px;
+  }
+  .note-editor > .note-title-row > .note-controls-row { grid-column: 1 / -1; }
+  .note-title-tools,
+  .note-header-actions,
+  .note-more-actions { overflow: visible; }
+  .note-more-actions-menu { min-width: 168px; }
+}
+@media (max-width: 420px) {
+  .note-editor > .note-title-row {
+    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-rows: 23px 27px;
+  }
+  .note-editor > .note-title-row > .note-title-list-button {
+    width: 19px;
+    height: 23px;
+    min-width: 19px;
+  }
+}

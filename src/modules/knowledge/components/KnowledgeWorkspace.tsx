@@ -1368,6 +1368,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
               >
                 <div className="note-title-row" role="group" aria-label="笔记标题、分类、标签与操作">
+                  {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/></button>}
                   <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
                   <div className="note-controls-row">
                     <div className="note-title-properties" aria-label="分类与标签">
@@ -1403,7 +1404,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                           : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
                       </div>
                       <div className="note-title-utility-actions" aria-label="编辑器工具">
-                        {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/><span>展开列表</span></button>}
+
                         {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? '展开顶部与分类导航' : '收起顶部与分类导航'} title={mobileNavigationCollapsed ? '展开导航' : '收起导航'}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
                         {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表" title="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
                         <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
