@@ -1434,7 +1434,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 </span>
               </div>
             </div>}
-            <span className="knowledge-footnote-shortcuts">Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span>
           </div>
         </div>
       </div>

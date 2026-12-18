@@ -3457,3 +3457,10 @@
     flex: 0 0 auto;
   }
 }
+
+
+/* Stage 59: keep the footer timestamp and sync state flush to the right. */
+.knowledge-footnote-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+}

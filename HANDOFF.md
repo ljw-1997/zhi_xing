@@ -548,3 +548,8 @@ Stage 57 cleanup commit 29d400a2a8ce356323ba97de13480811acde244e completed GitHu
 ## Current handoff — Stage 58 — Mobile folder and tag strip horizontal scrolling
 
 On viewports up to 760px, the folder selector, separator, full tag list, overflow-count action and add-tag input now share one dedicated horizontal scroll viewport. Folder names and tag chips keep their intrinsic width; the old mobile flex shrinking and 72/88px folder caps no longer truncate the property content. The scroll viewport uses native touch momentum/overscroll containment and hides its scrollbar. The right-side favorite, archive/restore, delete, save and editor-view controls remain outside the scrolling viewport and stay fixed in place. Desktop layout and persistence are unchanged. No data, Supabase, schema, Storage or backup changes. Verify on real 320/360/390px mobile browsers; CI is not a substitute for touch/visual acceptance.
+
+
+## Current handoff — Stage 59 — Footer status alignment
+
+Removed the bottom-right keyboard/autosave hint text. The last-modified timestamp and live sync state remain visible as a single footer group and are explicitly pushed to the far right; the storage-location note remains on the left. Keyboard shortcut handling, the 0.9-second autosave debounce, manual save, and persistence behavior are unchanged. No database, Supabase, Storage, or user-data changes. Real-browser visual acceptance remains pending.
