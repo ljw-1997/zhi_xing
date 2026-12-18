@@ -4712,3 +4712,116 @@
     padding-inline: var(--expanded-editor-gutter, 10px);
   }
 }
+
+
+/* Stage 54: compact folder/tag relationship, explicit More menu state, and restore the original list-expander pill. */
+.note-title-properties { gap: 5px; overflow: visible; }
+.note-header-folder {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: min(180px, 24vw);
+  gap: 4px;
+}
+.note-header-folder-select {
+  width: auto;
+  min-width: 0;
+  max-width: 145px;
+  padding: 2px 14px 2px 0;
+  appearance: auto;
+}
+.note-property-separator {
+  display: inline-block;
+  flex: 0 0 auto;
+  margin: 0 1px;
+  color: #aebbb0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1;
+}
+.note-header-tags {
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 5px;
+}
+.note-header-tag-list { flex: 0 1 auto; min-width: 0; }
+.note-more-actions { z-index: 41; }
+.note-more-actions:not([open]) > .note-more-actions-menu { display: none; }
+.note-more-actions[open] > .note-more-actions-menu { display: grid; }
+.note-more-actions-menu {
+  z-index: 60;
+  min-width: 164px;
+  overflow: visible;
+}
+.note-more-actions-menu > .note-more-actions-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  gap: 9px;
+  padding: 0 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.note-more-actions-item > svg { flex: 0 0 14px; color: #7c8d7f; }
+.note-more-actions-item.danger > svg { color: #b45d55; }
+.note-title-utility-actions .note-title-list-button {
+  display: inline-flex;
+  width: auto;
+  min-width: 0;
+  height: 26px;
+  flex: 0 0 auto;
+  place-items: initial;
+  padding: 0 7px;
+  gap: 4px;
+  border: 1px solid #e5ece3;
+  border-radius: 7px;
+  background: #fff;
+  color: #6d876f;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.note-title-utility-actions .note-title-list-button:hover,
+.note-title-utility-actions .note-title-list-button:focus-visible {
+  border-color: #d4e2d1;
+  background: #f4f8f2;
+  color: #4f7355;
+}
+@media (max-width: 760px) {
+  .note-header-folder {
+    flex: 0 1 88px;
+    min-width: 58px;
+    max-width: 88px;
+  }
+  .note-header-folder-select {
+    max-width: 66px;
+    font-size: 9px;
+  }
+  .note-title-properties { gap: 3px; }
+  .note-property-separator { margin-inline: 0; font-size: 13px; }
+  .note-header-tags { flex: 1 1 0; min-width: 0; }
+  .note-header-tag-list { flex: 1 1 0; min-width: 0; }
+  .note-title-utility-actions .note-title-list-button {
+    display: inline-flex;
+    width: auto;
+    min-width: 0;
+    height: 26px;
+    flex-basis: auto;
+    padding-inline: 6px;
+    gap: 3px;
+  }
+}
+@media (max-width: 420px) {
+  .note-header-folder {
+    flex: 0 1 72px;
+    min-width: 54px;
+    max-width: 72px;
+  }
+  .note-header-folder-select { max-width: 52px; font-size: 8px; }
+  .note-header-tags { flex: 1 1 0; min-width: 0; }
+  .note-header-tag-list .tag-chip { font-size: 8px; }
+  .note-title-utility-actions .note-title-list-button {
+    height: 24px;
+    padding-inline: 5px;
+    font-size: 8px;
+  }
+}

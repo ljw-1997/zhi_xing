@@ -1377,10 +1377,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                           <option value="">未分类</option>
                           {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
                         </select>
-                        <ChevronDown size={12} aria-hidden="true"/>
                       </label>
+                      <span className="note-property-separator" aria-hidden="true">·</span>
                       <div className={statusbarTagsExpanded ? 'note-header-tags statusbar-tags expanded' : 'note-header-tags statusbar-tags'} aria-label="笔记标签">
-                        <Tag size={13} aria-hidden="true"/>
                         <div className="note-header-tag-list" aria-label="标签列表">
                           {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
                         </div>
@@ -1395,8 +1394,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                           <summary className="note-more-actions-trigger" aria-label="更多操作" title="更多操作"><MoreHorizontal size={17}/></summary>
                           <div className="note-more-actions-menu" role="menu" aria-label="更多笔记操作">
                             {localDraftAvailable && !showLocalDraftToast && <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); restoreLocalDraft() }}>恢复本机草稿</button>}
-                            <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void toggleArchive() }}>{activeDocument.is_archived ? '恢复笔记' : '归档笔记'}</button>
-                            <button type="button" role="menuitem" className="danger" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteDocument() }}>删除笔记</button>
+                            <button type="button" role="menuitem" className="note-more-actions-item" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void toggleArchive() }}><Archive size={14} aria-hidden="true"/><span>{activeDocument.is_archived ? '恢复笔记' : '归档笔记'}</span></button>
+                            <button type="button" role="menuitem" className="note-more-actions-item danger" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteDocument() }}><Trash2 size={14} aria-hidden="true"/><span>删除笔记</span></button>
                           </div>
                         </details>
                         {conflict
@@ -1404,7 +1403,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                           : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
                       </div>
                       <div className="note-title-utility-actions" aria-label="编辑器工具">
-                        {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                        {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/><span>展开列表</span></button>}
                         {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? '展开顶部与分类导航' : '收起顶部与分类导航'} title={mobileNavigationCollapsed ? '展开导航' : '收起导航'}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
                         {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表" title="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
                         <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
