@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize, remapEmbeddedMediaPaths } from './backupValidation'
+import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize } from './backupValidation'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
 import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
 
@@ -328,7 +328,6 @@ export async function restoreBackup(
   client: SupabaseClient,
   userId: string,
   backup: PreparedBackup,
-  mode: 'merge' | 'replace',
   onProgress?: (progress: BackupRestoreProgress) => void,
 ): Promise<{ folders: number; documents: number; attachments: number; warnings: string[] }> {
   const token = crypto.randomUUID()
@@ -365,63 +364,33 @@ export async function restoreBackup(
     throw error
   }
 
-  const { data: restoreResult, error: restoreError } = await client.rpc('restore_knowledge_snapshot', {
-    p_folders: backup.folders, p_documents: backup.documents, p_mode: mode,
+  const { error: restoreError } = await client.rpc('restore_knowledge_snapshot', {
+    p_folders: backup.folders, p_documents: backup.documents, p_mode: 'replace',
   })
   if (restoreError) {
     await cleanStaged(client, staged.map((item) => item.source))
     throw restoreError
   }
 
-  const documentIdMap = ((restoreResult ?? {}) as { document_id_map?: Record<string, string> }).document_id_map ?? {}
   const warnings: string[] = []
 
-  // Merge restore allocates new document IDs. Update inline-media references in
-  // JSONB before moving staged objects from source IDs to their target folders.
-  if (mode === 'merge') {
-    for (const document of backup.documents) {
-      const targetDocumentId = documentIdMap[document.id]
-      if (!targetDocumentId) continue
-      const remapped = remapEmbeddedMediaPaths(
-        document.content_json,
-        userId + '/' + document.id + '/embedded-media/',
-        userId + '/' + targetDocumentId + '/embedded-media/',
-      )
-      if (!remapped.changed) continue
-      const { error } = await client.from('knowledge_documents')
-        .update({ content_json: remapped.value as DocumentRow['content_json'] })
-        .eq('id', targetDocumentId)
-        .eq('user_id', userId)
-      if (error) {
-        warnings.push('笔记已导入，但部分内嵌媒体引用未能更新；暂存附件已保留，请重新检查恢复结果。')
-        break
-      }
-    }
+  // The database RPC has already cleared the user's previous rows and
+  // restored the backup rows atomically. Replace Storage objects afterwards:
+  // staged backup files are excluded from cleanup until they are moved home.
+  try {
+    const currentObjects = await listUserStorageObjects(client, userId)
+    const oldPaths = currentObjects
+      .filter((item) => !item.path.startsWith(stagePrefix + '/'))
+      .map((item) => item.path)
+    const removeError = await removeStoragePaths(client, oldPaths)
+    if (removeError) warnings.push('笔记和文件夹已恢复，但旧附件清理失败；暂存附件仍保留，请重新检查。')
+  } catch {
+    warnings.push('笔记和文件夹已恢复，但无法完成旧附件清理；暂存附件仍保留。')
   }
 
-  if (mode === 'replace') {
-    try {
-      const currentObjects = await listUserStorageObjects(client, userId)
-      const oldPaths = currentObjects.filter((item) => !item.path.startsWith(stagePrefix + '/')).map((item) => item.path)
-      const removeError = await removeStoragePaths(client, oldPaths)
-      if (removeError) warnings.push('笔记和文件夹已恢复，但旧附件清理失败；暂存附件仍保留，请重新检查。')
-    } catch {
-      warnings.push('笔记和文件夹已恢复，但无法完成旧附件清理；暂存附件仍保留。')
-    }
-  }
   if (warnings.length === 0) {
     for (const item of staged) {
-      let destination: string
-      if (mode === 'replace') {
-        destination = userId + '/' + item.relativePath
-      } else {
-        const separator = item.relativePath.indexOf('/')
-        const sourceDocumentId = separator > 0 ? item.relativePath.slice(0, separator) : ''
-        const targetDocumentId = documentIdMap[sourceDocumentId]
-        destination = targetDocumentId && separator > 0
-          ? userId + '/' + targetDocumentId + '/' + item.relativePath.slice(separator + 1)
-          : userId + '/imported-' + token + '/' + item.relativePath
-      }
+      const destination = userId + '/' + item.relativePath
       const { error } = await client.storage.from(BUCKET).move(item.source, destination)
       if (error) {
         warnings.push('部分附件未能移动到恢复目录。请保留当前提示并重新备份核对。')
@@ -429,7 +398,7 @@ export async function restoreBackup(
       }
     }
   }
-  if (mode === 'replace' && backup.profile) {
+  if (backup.profile) {
     const { error } = await client.from('profiles').upsert({ id: userId, display_name: backup.profile.display_name })
     if (error) warnings.push('知识库内容已恢复，但个人资料未能恢复：' + error.message)
   }

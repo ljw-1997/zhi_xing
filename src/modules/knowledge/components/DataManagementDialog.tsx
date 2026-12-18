@@ -77,17 +77,17 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     } finally { setBusy(false); event.target.value = '' }
   }
 
-  async function runRestore(mode: 'merge' | 'replace') {
+  async function runRestore() {
     if (!prepared || busy) return
-    if (mode === 'replace' && !window.confirm('覆盖恢复会删除当前知识库的全部笔记和文件夹，再写入备份中的内容。附件也会按备份替换。建议先下载一份当前备份。确定继续？')) return
-    if (mode === 'replace' && !window.confirm('最后确认：此操作不可撤销。确定覆盖当前个人知识库？')) return
+    if (!window.confirm('覆盖恢复会先校验并暂存备份附件，再清空当前知识库的全部笔记和文件夹，最后写入备份内容；现有数据不会与备份合并。建议先下载一份当前完整备份。确定继续？')) return
+    if (!window.confirm('最后确认：此操作会替换当前个人知识库，无法撤销。确定继续？')) return
     setBusy(true);
     setRestoreProgress(null)
     try {
-      const result = await restoreBackup(client, userId, prepared, mode, (progress) => setRestoreProgress(progress))
+      const result = await restoreBackup(client, userId, prepared, (progress) => setRestoreProgress(progress))
       await onRestored()
       setPrepared(null); setFileName('')
-      onNotify((mode === 'merge' ? '合并导入完成' : '覆盖恢复完成') + '：' +
+      onNotify('覆盖恢复完成：' +
         result.documents + ' 篇笔记、' + result.attachments + ' 个附件。' +
         (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : ''), 'success')
       await refreshUsage()
@@ -139,7 +139,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
       <div className="data-manager-section">
         <div className="data-manager-section-title"><Upload size={16}/><b>恢复备份</b></div>
-        <p>先选择 ZIP。系统会校验格式、账号归属、文件路径、记录关系和每个文件的 SHA-256，再显示恢复预览。</p>
+        <p>选择 ZIP 后，系统会校验账号归属、文件路径、记录关系和 SHA-256，并暂存备份附件。恢复时先清空当前知识库，再导入备份；不会合并或保留现有笔记。</p>
         <label className="data-manager-file">
           <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
           <input type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => void chooseBackup(event)}/>
@@ -148,8 +148,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
           <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
           <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.attachments.length} 个附件</span>
           <div className="backup-preview-actions">
-            <button onClick={() => void runRestore('merge')} disabled={busy}>合并导入</button>
-            <button className="backup-replace" onClick={() => void runRestore('replace')} disabled={busy}>覆盖恢复</button>
+            <button className="backup-replace" onClick={() => void runRestore()} disabled={busy}>覆盖恢复</button>
           </div>
         </div>}
       </div>
