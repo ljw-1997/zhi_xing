@@ -131,6 +131,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [notesCollapsed, setNotesCollapsed] = useState(false)
+  const [mobileNotesDrawerOpen, setMobileNotesDrawerOpen] = useState(false)
   const [noteSelectionMode, setNoteSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
@@ -789,6 +790,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && mobileNotesDrawerOpen) {
+        event.preventDefault()
+        setMobileNotesDrawerOpen(false)
+        return
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
         void persistDraft(true, true)
@@ -805,14 +811,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
-  }, [persistDraft])
+  }, [persistDraft, mobileNotesDrawerOpen])
 
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) {
+      setMobileNotesDrawerOpen(false)
       scrollSelectedNoteToTop()
       return
     }
     if (mediaUploading) { setError('媒体上传完成后再切换笔记。'); return }
+    setMobileNotesDrawerOpen(false)
     // Keep the current note's snapshot/save bound to its own ID, but never block
     // navigation to the requested note on a remote save or conflict result.
     preserveActiveDraftLocally()
@@ -1340,8 +1348,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>}
         </div>
 
-        <div className={notesCollapsed ? 'knowledge-workarea notes-collapsed' : 'knowledge-workarea'}>
-          <section className="notes-panel">
+        <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileNotesDrawerOpen && 'mobile-notes-drawer-open'].filter(Boolean).join(' ')}>
+          {mobileNotesDrawerOpen && <button type="button" className="mobile-notes-drawer-backdrop" onClick={() => setMobileNotesDrawerOpen(false)} aria-label="关闭笔记列表"/>}
+          <section className="notes-panel" id="mobile-notes-drawer" aria-label="笔记列表">
             <div className="panel-heading">
               <div className="notes-heading-label"><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
               <div className="panel-heading-actions">
@@ -1361,7 +1370,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <button type="button" className="panel-create-note-button" onClick={() => void createDocument()} title="新建笔记" aria-label="新建笔记">
                   <FilePlus2 size={14}/><span>新建</span>
                 </button>
-                <button type="button" className="notes-collapse-button" onClick={() => setNotesCollapsed(true)} aria-label="折叠笔记列表" title="折叠笔记列表">
+                <button type="button" className="notes-collapse-button" onClick={() => { if (mobileNotesDrawerOpen) setMobileNotesDrawerOpen(false); else setNotesCollapsed(true) }} aria-label={mobileNotesDrawerOpen ? '关闭笔记列表' : '折叠笔记列表'} title={mobileNotesDrawerOpen ? '关闭笔记列表' : '折叠笔记列表'}>
                   <ChevronLeft size={16}/>
                 </button>
               </div>
@@ -1431,6 +1440,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <div className="note-title-row" role="group" aria-label="笔记标题">
                 {notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
                 <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
+                <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-haspopup="dialog" aria-label="打开笔记列表"><FileText size={14}/><span>列表</span></button>
               </div>
               <div
                   className={showAllStatusTags ? 'note-statusbar tags-expanded' : 'note-statusbar'}
@@ -1547,7 +1557,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               </div>
-            </> : <div className="editor-empty">{notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
+            </> : <div className="editor-empty">{notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<button type="button" className="mobile-notes-open-button mobile-notes-open-empty" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-haspopup="dialog"><FileText size={14}/><span>打开笔记列表</span></button><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
