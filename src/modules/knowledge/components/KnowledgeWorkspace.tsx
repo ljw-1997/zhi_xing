@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, LogOut, Maximize2, Minimize2, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -1367,7 +1367,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 aria-modal={expandedEditorOpen ? true : undefined}
                 aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
               >
-                <div className="note-title-row" role="group" aria-label="笔记标题、分类、标签与操作">
+                <div className={notesCollapsed && !hideEmptyListNavigation ? 'note-title-row has-list-expander' : 'note-title-row'} role="group" aria-label="笔记标题、分类、标签与操作">
                   {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/></button>}
                   <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
                   <div className="note-controls-row">
@@ -1391,14 +1391,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     <div className="note-title-tools">
                       <div className="note-header-actions" aria-label="笔记操作">
                         <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} type="button" onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={15} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
-                        <details className="note-more-actions">
-                          <summary className="note-more-actions-trigger" aria-label="更多操作" title="更多操作"><MoreHorizontal size={17}/></summary>
-                          <div className="note-more-actions-menu" role="menu" aria-label="更多笔记操作">
-                            {localDraftAvailable && !showLocalDraftToast && <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); restoreLocalDraft() }}>恢复本机草稿</button>}
-                            <button type="button" role="menuitem" className="note-more-actions-item" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void toggleArchive() }}><Archive size={14} aria-hidden="true"/><span>{activeDocument.is_archived ? '恢复笔记' : '归档笔记'}</span></button>
-                            <button type="button" role="menuitem" className="note-more-actions-item danger" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteDocument() }}><Trash2 size={14} aria-hidden="true"/><span>删除笔记</span></button>
-                          </div>
-                        </details>
+                        <button className="note-header-action-button" type="button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}><Archive size={14} aria-hidden="true"/><span>{activeDocument.is_archived ? '恢复' : '归档'}</span></button>
+                        <button className="note-header-action-button danger" type="button" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={14} aria-hidden="true"/><span>删除</span></button>
+                        {localDraftAvailable && !showLocalDraftToast && <button className="note-header-action-button local-draft" type="button" onClick={restoreLocalDraft} aria-label="恢复本机草稿" title="恢复本机草稿"><Clock3 size={14} aria-hidden="true"/><span>草稿</span></button>}
                         {conflict
                           ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={15}/></button>
                           : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}

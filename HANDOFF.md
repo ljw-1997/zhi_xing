@@ -528,3 +528,8 @@ The folder selector uses its native dropdown indicator only; the redundant custo
 ## Current handoff — Stage 55 — List toggle beside title; More menu overlay repair
 
 The collapsed note-list control now lives directly before the title input, matching the former placement, and is reduced to a compact chevron-only control. It is removed from the right utility group. The More menu is explicitly positioned as an absolute overlay anchored to the details trigger, with visible overflow and a high stacking order on the title/control containers; archive/restore and delete remain explicit menu items. No note data or persistence behavior changed.
+
+
+## Current handoff — Stage 56 — Direct archive/delete actions and conditional title offset
+
+Archive/restore and delete are now separate, always-visible buttons in the note header; the ellipsis/More menu has been removed. The local-draft recovery action remains directly available when a recoverable draft is present. The title row now uses a single full-width title column while the note list is expanded, so the title begins at the left edge. Only when the note list is collapsed is a compact 26px column reserved for the chevron immediately before the title. Narrow layouts retain compact icon-only archive/delete controls while keeping both controls visible. Frontend-only; no Supabase, database, Storage, backup format, or note data changes. Real-browser visual verification remains pending.
