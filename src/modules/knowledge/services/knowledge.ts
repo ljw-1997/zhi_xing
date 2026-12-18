@@ -103,3 +103,19 @@ export async function removeKnowledgeDocument(client: SupabaseClient, userId: st
     .eq('user_id', userId)
   if (error) throw error
 }
+
+
+export async function removeKnowledgeDocuments(
+  client: SupabaseClient,
+  userId: string,
+  documentIds: string[],
+): Promise<void> {
+  const uniqueIds = [...new Set(documentIds.filter(Boolean))]
+  if (uniqueIds.length === 0) return
+  const { error } = await client
+    .from('knowledge_documents')
+    .delete()
+    .eq('user_id', userId)
+    .in('id', uniqueIds)
+  if (error) throw error
+}

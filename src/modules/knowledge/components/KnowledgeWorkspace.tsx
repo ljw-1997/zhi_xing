@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
-  listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeFolder, updateKnowledgeFolder,
+  listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
@@ -131,6 +131,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [notesCollapsed, setNotesCollapsed] = useState(false)
+  const [noteSelectionMode, setNoteSelectionMode] = useState(false)
+  const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -453,6 +457,18 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       return text.toLocaleLowerCase().includes(query)
     })
   }, [documents, filterMode, activeFolderId, activeTag, searchQuery])
+
+  const selectedVisibleCount = visibleDocuments.reduce(
+    (count, document) => count + (selectedNoteIds.includes(document.id) ? 1 : 0), 0,
+  )
+  const allVisibleNotesSelected = visibleDocuments.length > 0 && selectedVisibleCount === visibleDocuments.length
+  const selectedNotesForDeletion = documents.filter((document) => selectedNoteIds.includes(document.id))
+
+  useEffect(() => {
+    setSelectedNoteIds([])
+    setNoteSelectionMode(false)
+    setShowBulkDeleteDialog(false)
+  }, [filterMode, activeFolderId, activeTag, searchQuery])
 
   const availableTags = useMemo(
     () => [...new Set(documents.filter((document) => !document.is_archived).flatMap((document) => document.tags ?? []))]
@@ -996,6 +1012,110 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }
 
+  function toggleNoteSelection(documentId: string) {
+    setSelectedNoteIds((current) => current.includes(documentId)
+      ? current.filter((id) => id !== documentId)
+      : [...current, documentId])
+  }
+
+  function toggleVisibleNoteSelection() {
+    const visibleIds = visibleDocuments.map((document) => document.id)
+    if (visibleIds.length === 0) return
+    setSelectedNoteIds((current) => allVisibleNotesSelected
+      ? current.filter((id) => !visibleIds.includes(id))
+      : [...new Set([...current, ...visibleIds])])
+  }
+
+  async function confirmDeleteSelectedNotes() {
+    if (bulkDeleting) return
+    if (mediaUploading) {
+      setError('媒体上传完成后再执行批量删除。')
+      return
+    }
+    const targets = documentsRef.current.filter((document) => selectedNoteIds.includes(document.id))
+    if (targets.length === 0) {
+      setShowBulkDeleteDialog(false)
+      setSelectedNoteIds([])
+      return
+    }
+    const targetIds = targets.map((document) => document.id)
+    setBulkDeleting(true)
+    setError('')
+    try {
+      if (targets.some((document) => document.id === selectedDocumentIdRef.current)) {
+        const saved = await persistDraft(true)
+        if (!saved) {
+          setError('当前笔记仍有未完成的保存或恢复冲突，批量删除已取消。请先处理后重试。')
+          return
+        }
+      }
+
+      await removeKnowledgeDocuments(client, userId, targetIds)
+      const removedIds = new Set(targetIds)
+      const remaining = documentsRef.current.filter((document) => !removedIds.has(document.id))
+      documentsRef.current = remaining
+      setDocuments(remaining)
+      setDocumentDrafts((current) => {
+        const next = { ...current }
+        for (const documentId of targetIds) delete next[documentId]
+        return next
+      })
+      setConflictsByDocumentId((current) => Object.fromEntries(
+        Object.entries(current).filter(([documentId]) => !removedIds.has(documentId)),
+      ))
+      setRecoveryPendingByDocumentId((current) => Object.fromEntries(
+        Object.entries(current).filter(([documentId]) => !removedIds.has(documentId)),
+      ))
+      if (localDraftAvailable && removedIds.has(localDraftAvailable.document_id)) setLocalDraftAvailable(null)
+      if (removedIds.has(selectedDocumentIdRef.current ?? '')) {
+        const nextActive = remaining[0] ?? null
+        selectDocumentState(nextActive?.id ?? null)
+        setEditorBinding((current) => current && removedIds.has(current.documentId) ? null : current)
+      }
+      for (const documentId of targetIds) {
+        const mediaPrefix = userId + '/' + documentId + '/embedded-media/'
+        for (const path of [...uncommittedMediaPathsRef.current]) {
+          if (path.startsWith(mediaPrefix)) uncommittedMediaPathsRef.current.delete(path)
+        }
+        for (const path of [...pendingMediaRemovalPathsRef.current]) {
+          if (path.startsWith(mediaPrefix)) pendingMediaRemovalPathsRef.current.delete(path)
+        }
+      }
+
+      const draftResults = await Promise.allSettled(
+        targetIds.map((documentId) => deleteOfflineDraft(userId, documentId)),
+      )
+      const draftCleanupFailures = draftResults.filter((result) => result.status === 'rejected').length
+      const attachmentCleanupFailures: string[] = []
+      for (const document of targets) {
+        try {
+          await removeKnowledgeAttachments(client, userId, document.id)
+        } catch {
+          attachmentCleanupFailures.push(document.title || '未命名笔记')
+        }
+      }
+
+      setNoteSelectionMode(false)
+      setSelectedNoteIds([])
+      setShowBulkDeleteDialog(false)
+      setNotice('已永久删除 ' + targets.length + ' 篇笔记')
+      const cleanupWarnings: string[] = []
+      if (attachmentCleanupFailures.length > 0) {
+        cleanupWarnings.push(attachmentCleanupFailures.length + ' 篇笔记的云端附件未能清理')
+      }
+      if (draftCleanupFailures > 0) {
+        cleanupWarnings.push(draftCleanupFailures + ' 篇笔记的本机草稿未能清理')
+      }
+      if (cleanupWarnings.length > 0) {
+        setError(cleanupWarnings.join('；') + '。笔记记录已删除，请稍后复核清理。')
+      }
+    } catch (deleteError) {
+      setError('批量删除失败：' + getErrorMessage(deleteError))
+    } finally {
+      setBulkDeleting(false)
+    }
+  }
+
   function addTags(rawValue: string) {
     const additions = normalizeTags(rawValue)
     if (!additions.length) return
@@ -1226,6 +1346,19 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             <div className="panel-heading">
               <div><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
               <div className="panel-heading-actions">
+                {visibleDocuments.length > 0 && <button
+                  type="button"
+                  className={noteSelectionMode ? 'notes-select-mode-button active' : 'notes-select-mode-button'}
+                  onClick={() => {
+                    setNoteSelectionMode((current) => !current)
+                    setSelectedNoteIds([])
+                    setShowBulkDeleteDialog(false)
+                  }}
+                  aria-pressed={noteSelectionMode}
+                  title={noteSelectionMode ? '退出批量选择' : '批量选择笔记'}
+                >
+                  {noteSelectionMode ? <><X size={13}/><span>退出</span></> : <><Check size={13}/><span>选择</span></>}
+                </button>}
                 <button type="button" className="panel-create-note-button" onClick={() => void createDocument()} title="新建笔记" aria-label="新建笔记">
                   <FilePlus2 size={14}/><span>新建</span>
                 </button>
@@ -1234,13 +1367,45 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 </button>
               </div>
             </div>
+            {noteSelectionMode && <div className="notes-bulk-toolbar" role="group" aria-label="批量笔记操作">
+              <button type="button" className="notes-bulk-select-all" onClick={toggleVisibleNoteSelection} disabled={visibleDocuments.length === 0}>
+                {allVisibleNotesSelected ? '取消全选' : '全选当前列表'}
+              </button>
+              <span className="notes-bulk-selection-count">{selectedNoteIds.length > 0 ? '已选择 ' + selectedNoteIds.length + ' 篇' : '尚未选择笔记'}</span>
+              <button
+                type="button"
+                className="notes-bulk-delete-button"
+                onClick={() => setShowBulkDeleteDialog(true)}
+                disabled={selectedNoteIds.length === 0 || bulkDeleting}
+              >
+                <Trash2 size={13}/><span>删除所选</span>
+              </button>
+            </div>}
             {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
               visibleDocuments.length === 0 ?
                 <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
                 <div className="notes-list">{visibleDocuments.map((document) => {
                   const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
-                  return <div className={selectedDocumentId === document.id ? 'note-item-row active' : 'note-item-row'} key={document.id}>
-                    <button className="note-item" onClick={() => void selectDocument(document.id)}>
+                  const noteSelected = selectedNoteIds.includes(document.id)
+                  const rowClasses = [
+                    selectedDocumentId === document.id ? 'active' : '',
+                    noteSelected ? 'is-bulk-selected' : '',
+                  ].filter(Boolean).join(' ')
+                  return <div className={rowClasses ? 'note-item-row ' + rowClasses : 'note-item-row'} key={document.id}>
+                    {noteSelectionMode && <button
+                      type="button"
+                      className={noteSelected ? 'note-select-button selected' : 'note-select-button'}
+                      onClick={() => toggleNoteSelection(document.id)}
+                      aria-pressed={noteSelected}
+                      aria-label={(noteSelected ? '取消选择：' : '选择：') + (document.title || '未命名笔记')}
+                      title={noteSelected ? '取消选择' : '选择笔记'}
+                    >
+                      <span>{noteSelected ? <Check size={12}/> : null}</span>
+                    </button>}
+                    <button className="note-item" onClick={() => {
+                      if (noteSelectionMode) toggleNoteSelection(document.id)
+                      else void selectDocument(document.id)
+                    }} aria-pressed={noteSelectionMode ? noteSelected : undefined}>
                       <b className="note-item-title">{document.title || '未命名笔记'}</b>
                       <div className="note-item-meta">
                         <span className="note-item-folder" title={folderName}>{folderName}</span>
@@ -1391,6 +1556,28 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     </main>
 
     {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); clearAllDocumentDrafts(); setEditorReloadKey((current) => current + 1); clearAllDocumentStatuses(); setError(""); }}/>} 
+
+    {showBulkDeleteDialog && <div className="dialog-backdrop bulk-delete-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkDeleting) setShowBulkDeleteDialog(false) }}>
+      <section className="folder-dialog bulk-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title" aria-describedby="bulk-delete-description">
+        <div className="dialog-heading">
+          <div className="dialog-icon bulk-delete-icon"><Trash2 size={19}/></div>
+          <button type="button" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting} aria-label="关闭"><X size={18}/></button>
+        </div>
+        <h2 id="bulk-delete-title">永久删除 {selectedNotesForDeletion.length} 篇笔记？</h2>
+        <p id="bulk-delete-description">笔记正文、云端附件和本机草稿都会一并清理。删除后无法恢复，请确认选择无误。</p>
+        <div className="bulk-delete-preview">
+          {selectedNotesForDeletion.slice(0, 3).map((document) => <span key={document.id}>{document.title || '未命名笔记'}</span>)}
+          {selectedNotesForDeletion.length > 3 && <small>以及另外 {selectedNotesForDeletion.length - 3} 篇笔记</small>}
+        </div>
+        {selectedNotesForDeletion.some((document) => document.id === selectedDocumentId) && <p className="bulk-delete-current-warning">当前打开的笔记及其未保存修改也会一并删除。</p>}
+        <div className="dialog-actions">
+          <button type="button" className="dialog-cancel" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting}>再检查一下</button>
+          <button type="button" className="bulk-delete-confirm" onClick={() => void confirmDeleteSelectedNotes()} disabled={bulkDeleting || selectedNotesForDeletion.length === 0}>
+            {bulkDeleting ? '正在删除…' : '永久删除 ' + selectedNotesForDeletion.length + ' 篇'}
+          </button>
+        </div>
+      </section>
+    </div>}
 
     {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
       <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">

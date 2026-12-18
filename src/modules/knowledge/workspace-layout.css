@@ -3090,3 +3090,225 @@
 .note-item-row.active .note-pin-button:not(.is-pinned):hover {
   background: #e8f0e5;
 }
+
+
+/* Batch note selection: compact controls that match the soft workspace palette. */
+.notes-select-mode-button,
+.notes-bulk-select-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 0 9px;
+  border: 1px solid #e2eae0;
+  border-radius: 8px;
+  background: #fbfcfa;
+  color: #718475;
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.notes-select-mode-button:hover,
+.notes-bulk-select-all:hover:not(:disabled) {
+  border-color: #d1e0ce;
+  background: #f1f6ef;
+  color: #527257;
+}
+.notes-select-mode-button.active {
+  border-color: #d4e4d0;
+  background: #eff6ec;
+  color: #527858;
+}
+.notes-select-mode-button:focus-visible,
+.notes-bulk-select-all:focus-visible,
+.notes-bulk-delete-button:focus-visible,
+.note-select-button:focus-visible {
+  outline: 2px solid #83a588;
+  outline-offset: 2px;
+}
+.notes-bulk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-bottom: 1px solid #edf1eb;
+  background: #fbfcfa;
+}
+.notes-bulk-selection-count {
+  min-width: 0;
+  flex: 1 1 auto;
+  color: #87968a;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.notes-bulk-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border: 1px solid #efd9d5;
+  border-radius: 8px;
+  background: #fff7f6;
+  color: #b4675f;
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.notes-bulk-delete-button:hover:not(:disabled) {
+  border-color: #e6c3be;
+  background: #fff0ee;
+  color: #a74f47;
+}
+.notes-bulk-delete-button:disabled,
+.notes-bulk-select-all:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.note-item-row > .note-select-button {
+  display: grid;
+  flex: 0 0 30px;
+  place-items: center;
+  align-self: center;
+  width: 30px;
+  height: 34px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.note-select-button > span {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border: 1.5px solid #ccd8cc;
+  border-radius: 6px;
+  background: #fff;
+  color: #fff;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.note-select-button:hover > span {
+  border-color: #90ad91;
+}
+.note-select-button.selected > span {
+  border-color: #729675;
+  background: #729675;
+  box-shadow: 0 1px 3px #52755724;
+}
+.note-item-row.is-bulk-selected:not(.active) {
+  border-color: #dce9d8;
+  background: #f4f8f1;
+}
+.note-item-row.is-bulk-selected > .note-item {
+  color: #3f5d46;
+}
+.bulk-delete-backdrop {
+  z-index: 42;
+}
+.bulk-delete-dialog .bulk-delete-icon {
+  background: #fff0ee;
+  color: #b7655c;
+}
+.bulk-delete-dialog > h2 {
+  margin-top: 18px;
+}
+.bulk-delete-preview {
+  display: grid;
+  gap: 5px;
+  max-height: 116px;
+  overflow: auto;
+  padding: 10px 11px;
+  border: 1px solid #e8ede6;
+  border-radius: 9px;
+  background: #fff;
+}
+.bulk-delete-preview > span {
+  overflow: hidden;
+  color: #64766a;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bulk-delete-preview > small {
+  color: #9aa69d;
+  font-size: 9px;
+}
+.bulk-delete-dialog > .bulk-delete-current-warning {
+  margin: 10px 0 0;
+  color: #a86d52;
+  font-size: 10px;
+}
+.bulk-delete-confirm {
+  height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #b95f56;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 650;
+}
+.bulk-delete-confirm:hover:not(:disabled) {
+  background: #a94d45;
+}
+.bulk-delete-confirm:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+@media (max-width: 760px) {
+  .notes-bulk-toolbar {
+    gap: 7px;
+    padding: 7px 10px;
+  }
+  .note-item-row > .note-select-button {
+    flex-basis: 28px;
+    width: 28px;
+    margin-left: 3px;
+  }
+  .notes-select-mode-button {
+    min-height: 27px;
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 420px) {
+  .notes-bulk-toolbar {
+    gap: 6px;
+    min-height: 39px;
+    padding-inline: 8px;
+  }
+  .notes-bulk-select-all,
+  .notes-bulk-delete-button {
+    min-height: 27px;
+    padding-inline: 8px;
+    font-size: 8px;
+  }
+  .bulk-delete-dialog {
+    padding: 20px;
+  }
+  .bulk-delete-dialog .dialog-actions {
+    gap: 6px;
+  }
+  .bulk-delete-dialog .dialog-actions button {
+    padding-inline: 9px;
+    font-size: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-select-mode-button,
+  .notes-bulk-select-all,
+  .notes-bulk-delete-button,
+  .note-select-button > span {
+    transition: none;
+  }
+}
