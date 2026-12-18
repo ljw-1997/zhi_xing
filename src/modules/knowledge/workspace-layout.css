@@ -3450,6 +3450,10 @@
     min-height: 0;
   }
 
+  .note-title-row > .note-title-list-button {
+    display: none;
+  }
+
   .mobile-notes-open-button {
     display: inline-flex;
     align-items: center;
