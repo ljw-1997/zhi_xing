@@ -3736,3 +3736,41 @@
     border-radius: 10px !important;
   }
 }
+
+/* Stage 61: use equal, explicit viewport gutters for the fullscreen editor. */
+.knowledge-shell.editor-fullscreen-active > .knowledge-main {
+  align-items: stretch !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .knowledge-content {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 clamp(32px, 4vw, 64px) 18px !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .knowledge-content > .knowledge-workarea {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .editor-panel {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 760px) {
+  .knowledge-shell.editor-fullscreen-active .knowledge-content {
+    padding: 0 8px 8px !important;
+  }
+}
