@@ -77,7 +77,7 @@
 .editor-panel{display:flex;flex-direction:column;overflow:hidden}
 
 .editor-icon-button{width:31px;height:31px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#849489}.editor-icon-button:hover{background:#f0f4ef;color:#48654f}
-.editor-icon-button.favorite-active{color:#b38a46}.editor-icon-button.danger-icon:hover{background:#fff1ef;color:#b75c52}
+.editor-icon-button.favorite-active{color:#b38a46}
 .note-editor{flex:1;display:flex;flex-direction:column;padding:25px 30px 18px}.note-title-input{width:100%;padding:0;border:0;outline:0;background:transparent;color:#2f4538;font-size:25px;font-weight:650;letter-spacing:-.04em}
 .note-title-input::placeholder{color:#c2ccc3}
 
@@ -131,7 +131,6 @@
 .tiptap-content pre{overflow-x:auto;padding:13px;border-radius:9px;background:#263b32;color:#e7f0e7;font-size:11px}
 .tiptap-content code{padding:2px 4px;border-radius:4px;background:#eef3ec;color:#54745a;font-size:.92em}
 .tiptap-content pre code{padding:0;background:transparent;color:inherit}
-.tiptap-content p.is-editor-empty:first-child:before{float:left;height:0;color:#b4beb6;content:attr(data-placeholder);pointer-events:none}
 .tiptap-loading{min-height:340px;display:grid;place-items:center;color:#a0ada3;font-size:11px}
 @media(max-width:760px){.tiptap-content{min-height:300px;padding:14px 1px}.tiptap-toolbar{gap:2px}.tool-button{width:27px;height:27px}}
 

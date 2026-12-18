@@ -479,35 +479,8 @@
 /* Stage 25: place all note metadata and quick actions in a single status row. */
 .note-editor {
   padding: 12px 18px 18px;
-}
-.note-editor > .note-statusbar {
-  position: sticky;
-  top: 0;
-  z-index: 18;
-  display: flex;
-  align-items: center;
-  flex: 0 0 40px;
-  gap: 7px;
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  margin: 0 0 8px;
-  padding: 4px 7px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  border: 1px solid #e5ece3;
-  border-radius: 10px;
-  background: rgba(250, 252, 249, .97);
-  box-shadow: 0 3px 12px rgba(39, 65, 47, .045);
-  scrollbar-width: none;
-  white-space: nowrap;
-}
-.note-statusbar::-webkit-scrollbar,
-.statusbar-tags::-webkit-scrollbar {
+}.statusbar-tags::-webkit-scrollbar{
   display: none;
-}
-.note-statusbar > * {
-  flex: 0 0 auto;
 }
 
 
@@ -602,34 +575,6 @@
 .statusbar-sync.pending {
   color: #b1854b;
 }
-.statusbar-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding-left: 2px;
-}
-.note-statusbar .statusbar-icon-button {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
-  border-radius: 7px;
-}
-.statusbar-list-button,
-.statusbar-text-action {
-  height: 26px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 1px solid #e5ece3;
-  border-radius: 7px;
-  background: #fff;
-  color: #6d876f;
-  font-size: 9px;
-  white-space: nowrap;
-  cursor: pointer;
-}
 .statusbar-save-button {
   width: 27px;
   height: 27px;
@@ -666,14 +611,6 @@
   .note-editor {
     padding: 10px 12px 12px;
   }
-  .note-editor > .note-statusbar {
-    flex-basis: 38px;
-    min-height: 38px;
-    gap: 6px;
-    margin-bottom: 7px;
-    padding: 3px 6px;
-    border-radius: 9px;
-  }
   
   .statusbar-folder select {
     max-width: 105px;
@@ -690,11 +627,6 @@
   .statusbar-sync {
     font-size: 8px;
   }
-  .note-statusbar .statusbar-icon-button {
-    width: 25px;
-    height: 25px;
-    flex-basis: 25px;
-  }
   .note-editor > .tiptap-toolbar {
     top: 38px;
     margin-top: 0;
@@ -710,13 +642,6 @@
     min-width: 88px;
     max-width: 112px;
   }
-}
-
-
-/* Stage 26: refine the one-line status bar into left, metadata and action zones. */
-.note-editor > .note-statusbar {
-  gap: 9px;
-  padding: 4px 8px;
 }
 
 
@@ -758,41 +683,6 @@
   gap: 4px;
   font-size: 9px;
 }
-.statusbar-actions {
-  position: sticky;
-  right: 0;
-  z-index: 4;
-  flex: 0 0 auto;
-  margin-left: 0;
-  padding-left: 7px;
-  background: linear-gradient(90deg, rgba(250,252,249,0), rgba(250,252,249,.98) 12px);
-  box-shadow: -7px 0 10px rgba(39,65,47,.035);
-}
-.statusbar-actions::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 7px;
-  pointer-events: none;
-}
-.statusbar-text-action {
-  padding: 0 7px;
-}
-.note-statusbar .statusbar-icon-button {
-  width: 27px;
-  height: 27px;
-  flex-basis: 27px;
-}
-.note-statusbar .statusbar-save-button {
-  width: 29px;
-  height: 29px;
-}
-@media (min-width: 761px) {
-  .note-editor > .note-statusbar {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
-}
 @media (max-width: 1100px) {
   
   
@@ -807,11 +697,6 @@
   }
 }
 @media (max-width: 760px) {
-  .note-editor > .note-statusbar {
-    gap: 7px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
   
   
   .statusbar-tags {
@@ -821,10 +706,6 @@
     margin-left: 0;
     gap: 7px;
     padding-left: 0;
-  }
-  .statusbar-actions {
-    right: 0;
-    padding-left: 7px;
   }
   .note-editor > .tiptap-toolbar {
     top: 45px;
@@ -838,64 +719,11 @@
   }
     
 }
-
-
-/* Stage 27: separate taxonomy icons and make the status row a flush fixed header. */
-.note-editor > .note-statusbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  flex-basis: 46px;
-  min-height: 46px;
-  width: calc(100% + 36px);
-  margin: -12px -18px 8px;
-  padding: 7px 18px;
-  border: 0;
-  border-bottom: 1px solid #e7ede5;
-  border-radius: 0;
-  background: #fbfcfa;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
 .statusbar-folder {
   position: relative;
   flex: 0 0 auto;
   gap: 7px;
   padding-right: 1px;
-}
-.statusbar-folder-icon {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 13px;
-}
-.statusbar-folder .statusbar-folder-select {
-  display: block;
-  width: auto;
-  max-width: 120px;
-  min-width: 62px;
-  margin: 0;
-  padding: 0 17px 0 0;
-  appearance: none;
-  -webkit-appearance: none;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: #637968;
-  font-size: 10px;
-  line-height: 1.4;
-  cursor: pointer;
-}
-.statusbar-folder-chevron {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
-  transform: translateY(-50%);
-  color: #8c9b8f;
-  pointer-events: none;
 }
 
 
@@ -920,19 +748,6 @@
   top: 46px;
 }
 @media (max-width: 760px) {
-  .note-editor > .note-statusbar {
-    flex-basis: 44px;
-    min-height: 44px;
-    width: calc(100% + 24px);
-    margin: -10px -12px 7px;
-    padding: 6px 12px;
-    border-radius: 0;
-  }
-  .statusbar-folder .statusbar-folder-select {
-    max-width: 105px;
-    min-width: 56px;
-    font-size: 9px;
-  }
   
   .statusbar-tags {
     min-width: 86px;
@@ -941,17 +756,6 @@
     top: 44px;
   }
 }
-@media (max-width: 420px) {
-  .note-editor > .note-statusbar {
-    width: calc(100% + 18px);
-    margin: -9px -9px 7px;
-    padding-inline: 9px;
-  }
-  .statusbar-folder .statusbar-folder-select {
-    max-width: 92px;
-  }
-  
-}
 
 
 /* Stage 28: dock both editor control rows flush to the editor top edge. */
@@ -959,15 +763,6 @@
   --note-statusbar-height: 46px;
   padding-top: 0;
   scroll-padding-top: calc(var(--note-statusbar-height) + 48px);
-}
-.note-editor > .note-statusbar {
-  position: sticky;
-  top: 0;
-  z-index: 22;
-  flex-basis: var(--note-statusbar-height);
-  min-height: var(--note-statusbar-height);
-  margin-top: 0;
-  margin-bottom: 0;
 }
 .note-editor > .tiptap-toolbar {
   position: sticky;
@@ -988,11 +783,6 @@
     --note-statusbar-height: 44px;
     padding-top: 0;
   }
-  .note-editor > .note-statusbar {
-    width: calc(100% + 24px);
-    margin: 0 -12px 0;
-    border-radius: 0;
-  }
   .note-editor > .tiptap-toolbar {
     top: var(--note-statusbar-height);
     margin: 0;
@@ -1002,10 +792,6 @@
 @media (max-width: 420px) {
   .note-editor {
     padding-top: 0;
-  }
-  .note-editor > .note-statusbar {
-    width: calc(100% + 18px);
-    margin: 0 -9px 0;
   }
 }
 
@@ -1037,12 +823,6 @@
 }
 
 @container note-editor (max-width: 900px) {
-  
-  
-  .statusbar-folder .statusbar-folder-select {
-    max-width: 70px;
-    min-width: 48px;
-  }
   .statusbar-tags {
     flex: 1 1 100px;
     max-width: none;
@@ -1060,19 +840,8 @@
   .statusbar-sync {
     max-width: 46px;
   }
-  .statusbar-actions {
-    gap: 1px;
-    padding-left: 3px;
-  }
 }
 @container note-editor (max-width: 620px) {
-  
-  
-  .statusbar-folder .statusbar-folder-select {
-    max-width: 56px;
-    min-width: 42px;
-    padding-right: 13px;
-  }
   .statusbar-tags {
     flex-basis: 94px;
   }
@@ -1093,44 +862,6 @@
   }
 }
 
-/* Keep the tag icon pinned at the left edge; show an explicit count for overflow. */
-.note-statusbar .statusbar-tags {
-  min-width: 0;
-  overflow-x: hidden;
-  overflow-y: hidden;
-}
-.note-statusbar .statusbar-tags.expanded {
-  max-width: 300px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-}
-.note-statusbar .statusbar-tags > svg {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  flex: 0 0 13px;
-  background: #fbfcfa;
-}
-.note-statusbar .statusbar-tags-more {
-  flex: 0 0 auto;
-  min-width: 27px;
-  height: 20px;
-  padding: 0 5px;
-  border: 1px solid #e3ebe1;
-  border-radius: 6px;
-  background: #f6f9f4;
-  color: #66846a;
-  font-size: 9px;
-  cursor: pointer;
-}
-.note-statusbar .statusbar-tags-more:hover,
-.note-statusbar .statusbar-tags-more:focus-visible {
-  border-color: #cbdcc8;
-  background: #edf4eb;
-}
-
 /* Quote blocks scale their padding and line height with the inherited text size. */
 .tiptap-content blockquote {
   box-sizing: border-box;
@@ -1145,1033 +876,6 @@
 }
 .tiptap-content blockquote > :first-child { margin-top: 0; }
 .tiptap-content blockquote > :last-child { margin-bottom: 0; }
-
-/* Only the chip list may clip or scroll; the count and add input remain fixed siblings. */
-.note-statusbar .statusbar-tags {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  width: auto;
-  max-width: none;
-  flex: 1 1 150px;
-  overflow: visible;
-}
-.note-statusbar .statusbar-tags > svg {
-  position: static;
-  flex: 0 0 13px;
-  width: 13px;
-  height: 13px;
-}
-.note-statusbar .statusbar-tag-list {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-.note-statusbar .statusbar-tag-list .tag-chip {
-  flex: 0 0 auto;
-  min-width: 0;
-  max-width: 88px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.note-statusbar .statusbar-tags-more {
-  position: relative;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  min-width: max-content;
-  height: 22px;
-  padding: 0 6px;
-  white-space: nowrap;
-  overflow: visible;
-}
-.note-statusbar .statusbar-tags > input {
-  display: block;
-  box-sizing: border-box;
-  flex: 0 0 50px;
-  width: 50px;
-  min-width: 50px;
-  height: 24px;
-  margin: 0;
-  padding: 0 2px;
-  overflow: visible;
-  white-space: nowrap;
-}
-@container note-editor (max-width: 900px) {
-  
-  .note-statusbar .statusbar-tags {
-    flex: 1 1 140px;
-    gap: 4px;
-  }
-  .note-statusbar .statusbar-tags-more {
-    min-width: max-content;
-    padding-inline: 5px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 46px;
-    width: 46px;
-    min-width: 46px;
-    font-size: 9px;
-  }
-}
-@container note-editor (max-width: 620px) {
-  
-  .note-statusbar .statusbar-tags {
-    flex-basis: 124px;
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-tag-list .tag-chip {
-    max-width: 48px;
-  }
-  .note-statusbar .statusbar-tags-more {
-    min-width: max-content;
-    padding-inline: 4px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 44px;
-    width: 44px;
-    min-width: 44px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 2px;
-    margin-left: 0;
-    padding-left: 0;
-  }
-  .note-statusbar .statusbar-sync {
-    max-width: 34px;
-    font-size: 7px;
-  }
-}
-
-
-/* Stage 37: keep the complete status row visible when the note list is open. */
-@container note-editor (max-width: 900px) {
-  .note-editor > .note-statusbar {
-    gap: 4px;
-    padding-inline: 6px;
-    overflow-x: hidden;
-  }
-  
-  
-  .note-statusbar .statusbar-folder {
-    gap: 3px;
-    padding-right: 0;
-  }
-  .note-statusbar .statusbar-folder .statusbar-folder-select {
-    max-width: 68px;
-    min-width: 48px;
-    padding-right: 12px;
-    font-size: 9px;
-  }
-  .note-statusbar .statusbar-tags {
-    flex: 1 1 122px;
-    min-width: 0;
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-tag-list .tag-chip {
-    max-width: 50px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 42px;
-    width: 42px;
-    min-width: 42px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-meta {
-    flex: 0 0 auto;
-    gap: 4px;
-    margin-left: 0;
-    padding-left: 0;
-  }
-  .note-statusbar .statusbar-updated {
-    flex: 0 0 auto;
-    gap: 2px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-updated time {
-    display: inline !important;
-  }
-  .note-statusbar .statusbar-sync {
-    max-width: none;
-    overflow: visible;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-actions {
-    position: static;
-    gap: 1px;
-    padding-left: 2px;
-    background: transparent;
-    box-shadow: none;
-  }
-  .note-statusbar .statusbar-icon-button {
-    width: 22px;
-    height: 22px;
-    flex-basis: 22px;
-  }
-  .note-statusbar .statusbar-save-button {
-    width: 23px;
-    height: 23px;
-  }
-}
-
-@container note-editor (max-width: 620px) {
-  
-  
-  .note-statusbar .statusbar-folder .statusbar-folder-select {
-    max-width: 48px;
-    min-width: 38px;
-    padding-right: 10px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tags {
-    flex-basis: 92px;
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 36px;
-    width: 36px;
-    min-width: 36px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-updated {
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-sync {
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-icon-button {
-    width: 20px;
-    height: 20px;
-    flex-basis: 20px;
-  }
-  .note-statusbar .statusbar-save-button {
-    width: 22px;
-    height: 22px;
-  }
-}
-
-
-/* Stage 38: balanced single-row status bar (title/folder | tags/time | sync/actions). */
-.note-editor > .note-statusbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 8px;
-  padding: 4px 9px;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-.note-statusbar .statusbar-context {
-  display: flex;
-  align-items: center;
-  flex: 1 1 320px;
-  min-width: 150px;
-  max-width: 44%;
-  gap: 8px;
-  overflow: hidden;
-}
-
-
-.note-statusbar .statusbar-context .statusbar-folder {
-  flex: 0 1 auto;
-  max-width: 132px;
-  gap: 4px;
-}
-.note-statusbar .statusbar-context .statusbar-folder-select {
-  min-width: 42px;
-  max-width: 100px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.note-statusbar .statusbar-tags {
-  flex: 0 1 225px;
-  width: auto;
-  min-width: 0;
-  max-width: 225px;
-  gap: 4px;
-}
-.note-statusbar .statusbar-tag-list {
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 112px;
-  min-width: 0;
-  gap: 4px;
-}
-.note-statusbar .statusbar-meta {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 7px;
-  min-width: max-content;
-  margin-left: 0;
-  padding-left: 0;
-}
-.note-statusbar .statusbar-actions {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 4px;
-  margin-left: auto;
-  padding-left: 8px;
-  border-left: 1px solid #e5ebe3;
-  background: transparent;
-  box-shadow: none;
-}
-.note-statusbar .statusbar-actions::before {
-  display: none;
-}
-.note-statusbar .statusbar-sync {
-  flex: 0 0 auto;
-  max-width: 76px;
-}
-
-
-@container note-editor (max-width: 900px) {
-  .note-editor > .note-statusbar {
-    gap: 5px;
-    padding-inline: 6px;
-    overflow-x: auto;
-  }
-  .note-statusbar .statusbar-context {
-    flex: 0 1 225px;
-    min-width: 118px;
-    max-width: 38%;
-    gap: 5px;
-  }
-  
-  .note-statusbar .statusbar-folder {
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    min-width: 34px;
-    max-width: 62px;
-    padding-right: 10px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tags {
-    flex: 0 1 142px;
-    max-width: 142px;
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-tag-list {
-    max-width: 48px;
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-tag-list .tag-chip {
-    max-width: 48px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 40px;
-    width: 40px;
-    min-width: 40px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 4px;
-  }
-  .note-statusbar .statusbar-updated {
-    gap: 2px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-updated time{
-    display: inline !important;
-  }
-  .note-statusbar .statusbar-sync {
-    max-width: 48px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-actions {
-    gap: 2px;
-    padding-left: 5px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-icon-button {
-    width: 22px;
-    height: 22px;
-    flex-basis: 22px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-save-button {
-    width: 23px;
-    height: 23px;
-  }
-}
-
-@container note-editor (max-width: 620px) {
-  .note-editor > .note-statusbar {
-    gap: 3px;
-    padding-inline: 5px;
-  }
-  .note-statusbar .statusbar-context {
-    flex: 0 0 126px;
-    min-width: 112px;
-    max-width: none;
-    gap: 3px;
-  }
-  
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    min-width: 28px;
-    max-width: 48px;
-    padding-right: 9px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-tags {
-    flex: 0 0 102px;
-    max-width: 102px;
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-tags > svg {
-    flex-basis: 12px;
-    width: 12px;
-    height: 12px;
-  }
-  .note-statusbar .statusbar-tag-list {
-    max-width: 30px;
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-tag-list .tag-chip {
-    max-width: 38px;
-    padding-inline: 3px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-tags-more {
-    min-width: 22px;
-    height: 19px;
-    padding-inline: 3px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 32px;
-    width: 32px;
-    min-width: 32px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-updated {
-    gap: 1px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-updated > svg {
-    width: 11px;
-    height: 11px;
-  }
-  
-  .note-statusbar .statusbar-sync {
-    max-width: 38px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-actions {
-    gap: 1px;
-    padding-left: 4px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-icon-button {
-    width: 19px;
-    height: 19px;
-    flex-basis: 19px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-save-button {
-    width: 20px;
-    height: 20px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-text-action {
-    padding-inline: 3px;
-    font-size: 7px;
-  }
-}
-
-
-/* Stage 40: single-row status bar with four groups and only three separators. */
-.note-statusbar .statusbar-context {
-  display: flex;
-  align-items: center;
-  flex: 1 1 270px;
-  min-width: 138px;
-  max-width: 42%;
-  gap: 8px;
-  overflow: hidden;
-}
-
-
-.note-statusbar .statusbar-context .statusbar-folder {
-  flex: 0 1 auto;
-  max-width: 120px;
-  gap: 4px;
-}
-.note-statusbar .statusbar-context .statusbar-folder-select {
-  min-width: 42px;
-  max-width: 88px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.note-statusbar .statusbar-tags {
-  flex: 0 1 185px;
-  width: auto;
-  min-width: 0;
-  max-width: 185px;
-  gap: 4px;
-}
-.note-statusbar .statusbar-tag-list {
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 82px;
-  min-width: 0;
-  gap: 4px;
-}
-.note-statusbar .statusbar-meta {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 7px;
-  min-width: max-content;
-  margin-left: 0;
-  padding: 0;
-}
-.note-statusbar .statusbar-meta .statusbar-sync {
-  flex: 0 0 auto;
-  max-width: 72px;
-}
-.note-statusbar .statusbar-actions {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 3px;
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.note-statusbar .statusbar-actions::before {
-  display: none;
-}
-
-@container note-editor (max-width: 900px) {
-  .note-editor > .note-statusbar {
-    gap: 5px;
-    padding-inline: 6px;
-    overflow-x: auto;
-  }
-  .note-statusbar .statusbar-context {
-    flex: 1 1 176px;
-    min-width: 106px;
-    max-width: 36%;
-    gap: 4px;
-  }
-  
-  .note-statusbar .statusbar-context .statusbar-folder {
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    min-width: 32px;
-    max-width: 56px;
-    padding-right: 10px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tags {
-    flex: 0 1 126px;
-    max-width: 126px;
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-tag-list {
-    max-width: 42px;
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-tag-list .tag-chip {
-    max-width: 42px;
-  }
-  .note-statusbar .statusbar-tags-more {
-    min-width: 24px;
-    padding-inline: 4px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 38px;
-    width: 38px;
-    min-width: 38px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 4px;
-  }
-  .note-statusbar .statusbar-updated {
-    gap: 2px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-updated time {
-    display: inline !important;
-  }
-  .note-statusbar .statusbar-meta .statusbar-sync {
-    max-width: 46px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-actions {
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-icon-button {
-    width: 22px;
-    height: 22px;
-    flex-basis: 22px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-save-button {
-    width: 23px;
-    height: 23px;
-  }
-}
-
-@container note-editor (max-width: 620px) {
-  .note-editor > .note-statusbar {
-    gap: 3px;
-    padding-inline: 5px;
-  }
-  .note-statusbar .statusbar-context {
-    flex: 0 1 112px;
-    min-width: 94px;
-    max-width: none;
-    gap: 3px;
-  }
-  
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    min-width: 27px;
-    max-width: 44px;
-    padding-right: 8px;
-    font-size: 7px;
-  }
-  
-  .note-statusbar .statusbar-tags {
-    flex: 0 1 91px;
-    max-width: 91px;
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-tags > svg {
-    flex-basis: 12px;
-    width: 12px;
-    height: 12px;
-  }
-  .note-statusbar .statusbar-tag-list {
-    max-width: 32px;
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-tag-list .tag-chip {
-    max-width: 38px;
-    padding-inline: 3px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-tags-more {
-    min-width: 21px;
-    height: 19px;
-    padding-inline: 3px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 30px;
-    width: 30px;
-    min-width: 30px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-updated {
-    gap: 1px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-updated > svg {
-    width: 11px;
-    height: 11px;
-  }
-  
-  .note-statusbar .statusbar-meta .statusbar-sync {
-    max-width: 35px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-actions {
-    gap: 1px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-icon-button {
-    width: 19px;
-    height: 19px;
-    flex-basis: 19px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-save-button {
-    width: 20px;
-    height: 20px;
-  }
-  .note-statusbar .statusbar-actions .statusbar-text-action {
-    padding-inline: 3px;
-    font-size: 7px;
-  }
-}
-
-
-/* Stage 41: user-resizable, remembered status-bar group columns. */
-.note-editor > .note-statusbar {
-  display: grid;
-  grid-template-columns:
-    minmax(222px, var(--statusbar-context-fr, 34fr))
-    12px
-    minmax(132px, var(--statusbar-tags-fr, 22fr))
-    12px
-    minmax(200px, var(--statusbar-meta-fr, 24fr))
-    12px
-    minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  align-items: center;
-  column-gap: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-.note-statusbar .statusbar-context {
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  gap: 8px;
-}
-
-
-.note-statusbar .statusbar-context .statusbar-folder {
-  flex: 0 1 104px;
-  min-width: 78px;
-  max-width: 104px;
-}
-.note-statusbar .statusbar-context .statusbar-folder-select {
-  min-width: 48px;
-  max-width: 76px;
-}
-.note-statusbar .statusbar-tags {
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  flex: 0 1 auto;
-}
-.note-statusbar .statusbar-tag-list {
-  max-width: 104px;
-}
-.note-statusbar .statusbar-meta {
-  width: 100%;
-  min-width: 0;
-  justify-content: flex-start;
-  gap: 6px;
-}
-.note-statusbar .statusbar-meta .statusbar-updated,
-.note-statusbar .statusbar-meta .statusbar-sync {
-  flex: 0 0 auto;
-}
-.note-statusbar .statusbar-meta .statusbar-sync {
-  max-width: 76px;
-}
-.note-statusbar .statusbar-actions {
-  width: 100%;
-  min-width: max-content;
-  justify-content: flex-end;
-  margin-left: 0;
-  gap: 3px;
-}
-.note-statusbar .statusbar-actions .statusbar-icon-button {
-  flex-shrink: 0;
-}
-@container note-editor (max-width: 900px) {
-  .note-editor > .note-statusbar {
-    grid-template-columns:
-      minmax(158px, var(--statusbar-context-fr, 34fr))
-      12px
-      minmax(104px, var(--statusbar-tags-fr, 22fr))
-      12px
-      minmax(158px, var(--statusbar-meta-fr, 24fr))
-      12px
-      minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  }
-  
-  
-  .note-statusbar .statusbar-context .statusbar-folder {
-    flex-basis: 72px;
-    min-width: 64px;
-    max-width: 72px;
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    min-width: 38px;
-    max-width: 52px;
-    padding-right: 9px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tag-list {
-    max-width: 42px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 38px;
-    width: 38px;
-    min-width: 38px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 3px;
-  }
-  .note-statusbar .statusbar-updated {
-    gap: 2px;
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-meta .statusbar-sync {
-    max-width: 44px;
-    font-size: 8px;
-  }
-}
-@container note-editor (max-width: 620px) {
-  .note-editor > .note-statusbar {
-    grid-template-columns:
-      minmax(116px, var(--statusbar-context-fr, 34fr))
-      10px
-      minmax(78px, var(--statusbar-tags-fr, 22fr))
-      10px
-      minmax(128px, var(--statusbar-meta-fr, 24fr))
-      10px
-      minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  }
-  
-  
-  .note-statusbar .statusbar-context .statusbar-folder {
-    flex-basis: 52px;
-    min-width: 48px;
-    max-width: 52px;
-  }
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    min-width: 28px;
-    max-width: 40px;
-    padding-right: 7px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-tag-list {
-    max-width: 26px;
-  }
-  .note-statusbar .statusbar-tags > input {
-    flex-basis: 30px;
-    width: 30px;
-    min-width: 30px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 2px;
-  }
-  .note-statusbar .statusbar-updated {
-    gap: 1px;
-    font-size: 7px;
-  }
-  
-  .note-statusbar .statusbar-meta .statusbar-sync {
-    max-width: 36px;
-    font-size: 7px;
-  }
-  .note-statusbar .statusbar-actions {
-    gap: 1px;
-  }
-}
-
-
-/* Stage 42: roomier expanded tag scrolling, clearer status typography and compact metadata. */
-.note-editor > .note-statusbar {
-  grid-template-columns:
-    minmax(222px, var(--statusbar-context-fr, 34fr))
-    12px
-    minmax(132px, var(--statusbar-tags-fr, 22fr))
-    12px
-    minmax(164px, var(--statusbar-meta-fr, 24fr))
-    12px
-    minmax(max-content, var(--statusbar-actions-fr, 20fr));
-}
-.note-editor > .note-statusbar.tags-expanded {
-  grid-template-columns:
-    minmax(222px, var(--statusbar-context-fr, 34fr))
-    12px
-    minmax(320px, var(--statusbar-tags-fr, 22fr))
-    12px
-    minmax(164px, var(--statusbar-meta-fr, 24fr))
-    12px
-    minmax(max-content, var(--statusbar-actions-fr, 20fr));
-}
-.note-statusbar .statusbar-tags.expanded {
-  gap: 5px;
-}
-.note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
-  flex: 1 1 220px;
-  width: auto;
-  min-width: 0;
-  max-width: 220px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  white-space: nowrap;
-  scrollbar-width: thin;
-  scrollbar-color: #b9cdb8 transparent;
-  padding-bottom: 2px;
-}
-.note-statusbar .statusbar-tags.expanded .statusbar-tag-list .tag-chip {
-  flex: 0 0 auto;
-}
-.note-statusbar .statusbar-tags.expanded .statusbar-tag-list::-webkit-scrollbar {
-  display: block;
-  height: 4px;
-}
-.note-statusbar .statusbar-tags.expanded .statusbar-tag-list::-webkit-scrollbar-thumb {
-  border-radius: 99px;
-  background: #b9cdb8;
-}
-.note-statusbar .statusbar-meta {
-  justify-content: flex-end;
-  gap: 8px;
-}
-.note-statusbar .statusbar-meta-divider {
-  display: block;
-  width: 1px;
-  height: 15px;
-  flex: 0 0 1px;
-  border-radius: 1px;
-  background: #dce6da;
-}
-
-.note-statusbar .statusbar-context .statusbar-folder-select {
-  font-size: 11px;
-  font-weight: 550;
-  color: #536c59;
-}
-.note-statusbar .statusbar-tags .tag-chip {
-  font-size: 10px;
-  font-weight: 550;
-  color: #54745b;
-}
-.note-statusbar .statusbar-tags-more {
-  font-size: 10px;
-  font-weight: 650;
-}
-.note-statusbar .statusbar-tags > input {
-  font-size: 10px;
-  color: #536d5a;
-}
-.note-statusbar .statusbar-updated {
-  font-size: 10px;
-  font-weight: 550;
-  letter-spacing: .005em;
-  color: #647768;
-}
-.note-statusbar .statusbar-sync {
-  max-width: 76px;
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: .005em;
-  color: #4f8058;
-}
-.note-statusbar .statusbar-sync.pending {
-  color: #98713f;
-}
-@container note-editor (max-width: 900px) {
-  .note-editor > .note-statusbar {
-    grid-template-columns:
-      minmax(158px, var(--statusbar-context-fr, 34fr))
-      12px
-      minmax(104px, var(--statusbar-tags-fr, 22fr))
-      12px
-      minmax(150px, var(--statusbar-meta-fr, 24fr))
-      12px
-      minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  }
-  .note-editor > .note-statusbar.tags-expanded {
-    grid-template-columns:
-      minmax(158px, var(--statusbar-context-fr, 34fr))
-      12px
-      minmax(260px, var(--statusbar-tags-fr, 22fr))
-      12px
-      minmax(150px, var(--statusbar-meta-fr, 24fr))
-      12px
-      minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  }
-  .note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
-    flex-basis: 160px;
-    max-width: 160px;
-  }
-  
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    font-size: 9px;
-  }
-  .note-statusbar .statusbar-tags .tag-chip,
-  .note-statusbar .statusbar-tags-more,
-  .note-statusbar .statusbar-tags > input {
-    font-size: 9px;
-  }
-  .note-statusbar .statusbar-updated,
-  .note-statusbar .statusbar-sync {
-    font-size: 9px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 6px;
-  }
-  .note-statusbar .statusbar-meta-divider {
-    height: 14px;
-  }
-}
-@container note-editor (max-width: 620px) {
-  .note-editor > .note-statusbar {
-    grid-template-columns:
-      minmax(116px, var(--statusbar-context-fr, 34fr))
-      10px
-      minmax(78px, var(--statusbar-tags-fr, 22fr))
-      10px
-      minmax(136px, var(--statusbar-meta-fr, 24fr))
-      10px
-      minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  }
-  .note-editor > .note-statusbar.tags-expanded {
-    grid-template-columns:
-      minmax(116px, var(--statusbar-context-fr, 34fr))
-      10px
-      minmax(220px, var(--statusbar-tags-fr, 22fr))
-      10px
-      minmax(136px, var(--statusbar-meta-fr, 24fr))
-      10px
-      minmax(max-content, var(--statusbar-actions-fr, 20fr));
-  }
-  .note-statusbar .statusbar-tags.expanded .statusbar-tag-list {
-    flex-basis: 120px;
-    max-width: 120px;
-  }
-  
-  .note-statusbar .statusbar-context .statusbar-folder-select {
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-tags .tag-chip,
-  .note-statusbar .statusbar-tags-more,
-  .note-statusbar .statusbar-tags > input {
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-updated,
-  .note-statusbar .statusbar-sync {
-    font-size: 8px;
-  }
-  .note-statusbar .statusbar-meta {
-    gap: 5px;
-  }
-  .note-statusbar .statusbar-meta-divider {
-    height: 13px;
-  }
-}
 
 
 
@@ -2255,16 +959,6 @@
 .note-title-row .note-heading-input:focus{border-radius:5px;box-shadow:inset 0 -1px 0 #9bb99a}
 .note-title-row .note-heading-input::placeholder{color:#b8c4b9}
 .note-title-row .note-title-list-button{flex:0 0 auto}
-.note-editor>.note-statusbar{position:sticky;top:var(--note-title-row-height);z-index:23;display:grid;grid-template-columns:minmax(104px,var(--statusbar-context-fr,15fr)) 12px minmax(145px,var(--statusbar-tags-fr,29fr)) 12px minmax(155px,var(--statusbar-meta-fr,27fr)) 12px minmax(max-content,var(--statusbar-actions-fr,29fr));align-items:center;column-gap:0;box-sizing:border-box;width:calc(100% + 60px);height:var(--note-statusbar-height);min-height:var(--note-statusbar-height);flex:0 0 var(--note-statusbar-height);margin:0 -30px;padding:3px 30px;overflow-x:auto;overflow-y:hidden;border:0;border-bottom:1px solid #e5ece2;border-radius:0;background:#f5f8f2;box-shadow:none;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}
-.note-editor>.note-statusbar::-webkit-scrollbar{display:none}
-.note-statusbar .statusbar-context{display:flex;align-items:center;width:100%;min-width:0;max-width:none;gap:7px;overflow:hidden}
-.note-statusbar .statusbar-folder{min-width:0;max-width:100%;flex:1 1 auto;gap:6px}
-.note-statusbar .statusbar-folder .statusbar-folder-select{max-width:100%;min-width:58px;font-size:10px}
-.note-statusbar .statusbar-tags{width:100%;min-width:0;max-width:none;flex:1 1 auto;gap:5px}
-.note-statusbar .statusbar-meta{display:flex;align-items:center;justify-content:flex-end;width:100%;min-width:max-content;gap:8px;margin:0;padding:0}
-.note-statusbar .statusbar-actions{display:inline-flex;align-items:center;justify-content:flex-end;width:100%;min-width:max-content;gap:4px;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
-.note-statusbar .statusbar-actions::before{display:none}
-.note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(104px,var(--statusbar-context-fr,15fr)) 12px minmax(300px,var(--statusbar-tags-fr,29fr)) 12px minmax(155px,var(--statusbar-meta-fr,27fr)) 12px minmax(max-content,var(--statusbar-actions-fr,29fr))}
 .note-editor>.tiptap-toolbar{position:sticky;top:calc(var(--note-title-row-height) + var(--note-statusbar-height));z-index:22;display:flex;flex-flow:row nowrap;align-items:center;gap:3px;box-sizing:border-box;width:100%;height:46px;min-height:46px;flex:0 0 46px;margin:0 0 12px;padding:6px 9px;overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;border:1px solid #e0e9dd;border-radius:11px;background:#f1f6ef;box-shadow:0 3px 11px rgba(45,73,49,.045);white-space:nowrap;scrollbar-width:none}
 .note-editor>.tiptap-toolbar::-webkit-scrollbar{display:none}
 .note-editor>.tiptap-toolbar .tool-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;min-height:30px;flex:0 0 30px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:#607464;transition:background .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}
@@ -2280,8 +974,6 @@
  .note-editor{--note-title-row-height:52px;--note-statusbar-height:38px;scroll-padding-top:calc(var(--note-title-row-height) + var(--note-statusbar-height) + 50px)}
  .note-editor>.note-title-row{width:calc(100% + 24px);margin-inline:-12px;padding-inline:14px}
  .note-title-row .note-heading-input{font-size:21px}
- .note-editor>.note-statusbar{width:calc(100% + 24px);margin-inline:-12px;padding-inline:12px;grid-template-columns:minmax(78px,var(--statusbar-context-fr,15fr)) 10px minmax(100px,var(--statusbar-tags-fr,29fr)) 10px minmax(112px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
- .note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(78px,var(--statusbar-context-fr,15fr)) 10px minmax(220px,var(--statusbar-tags-fr,29fr)) 10px minmax(112px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
  .note-editor>.tiptap-toolbar{height:42px;min-height:42px;flex-basis:42px;margin-bottom:10px;padding:4px 6px;border-radius:9px}
  .note-editor>.tiptap-toolbar .tool-button{width:28px;height:28px;min-height:28px;flex-basis:28px}
  .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:28px}
@@ -2290,8 +982,6 @@
  .note-editor{--note-title-row-height:49px;--note-statusbar-height:36px;scroll-padding-top:calc(var(--note-title-row-height) + var(--note-statusbar-height) + 48px)}
  .note-editor>.note-title-row{width:calc(100% + 18px);margin-inline:-9px;padding-inline:10px}
  .note-title-row .note-heading-input{font-size:20px}
- .note-editor>.note-statusbar{width:calc(100% + 18px);margin-inline:-9px;padding-inline:9px;grid-template-columns:minmax(70px,var(--statusbar-context-fr,15fr)) 10px minmax(92px,var(--statusbar-tags-fr,29fr)) 10px minmax(102px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
- .note-editor>.note-statusbar.tags-expanded{grid-template-columns:minmax(70px,var(--statusbar-context-fr,15fr)) 10px minmax(190px,var(--statusbar-tags-fr,29fr)) 10px minmax(102px,var(--statusbar-meta-fr,27fr)) 10px minmax(max-content,var(--statusbar-actions-fr,29fr))}
  .note-editor>.tiptap-toolbar .tool-button{width:27px;height:27px;min-height:27px;flex-basis:27px}
  .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:27px}
 }
@@ -3073,12 +1763,8 @@
   .knowledge-workarea.mobile-notes-drawer-open > .notes-panel {
     animation: none;
   }
-}
-
-
-/* Mobile focus mode: keep the editor dominant and progressively reveal secondary controls. */
-.mobile-notes-search,
-.mobile-note-info-button {
+}/* Mobile focus mode: keep the editor dominant and progressively reveal secondary controls. */
+.mobile-notes-search{
   display: none;
 }
 
@@ -3154,11 +1840,6 @@
     scroll-padding-top: calc(var(--note-title-row-height) + var(--note-statusbar-height) + 40px);
   }
 
-  .note-editor.mobile-note-info-visible {
-    --note-statusbar-height: 36px;
-    scroll-padding-top: calc(var(--note-title-row-height) + var(--note-statusbar-height) + 40px);
-  }
-
   .note-editor > .note-title-row {
     gap: 6px;
     padding-inline: 10px;
@@ -3174,38 +1855,6 @@
     height: 28px;
     padding: 0 6px;
     font-size: 9px;
-  }
-
-  .mobile-note-info-button {
-    display: inline-grid;
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    flex: 0 0 30px;
-    place-items: center;
-    padding: 0;
-    border: 1px solid #e0e9de;
-    border-radius: 8px;
-    background: #fff;
-    color: #708674;
-    cursor: pointer;
-  }
-
-  .mobile-note-info-button[aria-expanded="true"] {
-    border-color: #cbdcc8;
-    background: #edf5ea;
-    color: #456d4c;
-  }
-
-  .note-editor > .note-statusbar:not(.mobile-note-info-open) {
-    display: none;
-  }
-
-  .note-editor > .note-statusbar.mobile-note-info-open {
-    display: grid;
-    width: calc(100% + 24px);
-    margin-inline: -12px;
-    padding-inline: 12px;
   }
 
   .note-editor > .tiptap-toolbar {
@@ -3231,13 +1880,6 @@
 
   .note-title-row .note-heading-input {
     font-size: 17px;
-  }
-
-  .mobile-note-info-button {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    flex-basis: 28px;
   }
 }
 
@@ -3848,12 +2490,6 @@
   border-bottom-left-radius: 0;
 }
 
-.note-editor.editor-expanded > .note-statusbar {
-  width: 100%;
-  margin: 0;
-  padding-inline: var(--expanded-editor-gutter);
-}
-
 .note-editor.editor-expanded > .tiptap-toolbar {
   width: 100%;
   margin: 0 0 12px;
@@ -3879,11 +2515,8 @@
   .note-editor.editor-expanded {
     --expanded-editor-gutter: 10px;
     padding: 0 0 calc(12px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .note-editor.editor-expanded > .note-title-row,
-  .note-editor.editor-expanded > .note-statusbar,
-  .note-editor.editor-expanded > .tiptap-toolbar {
+  }.note-editor.editor-expanded > .note-title-row,
+  .note-editor.editor-expanded > .tiptap-toolbar{
     width: 100%;
     margin-inline: 0;
     padding-inline: var(--expanded-editor-gutter);
@@ -3947,12 +2580,6 @@
   min-width: 0;
   gap: 8px;
   overflow: hidden;
-}
-.note-title-slash {
-  flex: 0 0 auto;
-  color: #c2cbc1;
-  font-size: 16px;
-  line-height: 1;
 }
 .note-header-folder {
   display: inline-flex;
@@ -4033,9 +2660,7 @@
   flex: 0 0 auto;
   gap: 5px;
 }
-.note-header-actions { margin-left: auto; }
-.note-header-actions .statusbar-icon-button,
-.note-more-actions-trigger {
+.note-header-actions { margin-left: auto; }.note-header-actions .statusbar-icon-button{
   display: inline-grid;
   width: 30px;
   height: 30px;
@@ -4047,109 +2672,17 @@
   background: transparent;
   color: #77897b;
   cursor: pointer;
-}
-.note-header-actions .statusbar-icon-button:hover,
-.note-more-actions-trigger:hover,
-.note-more-actions[open] .note-more-actions-trigger {
+}.note-header-actions .statusbar-icon-button:hover{
   border-color: #e1e9df;
   background: #f1f6ef;
   color: #476b50;
 }
 .note-header-actions .favorite-active { color: #b58a43; }
-.note-more-actions { position: relative; flex: 0 0 30px; }
-.note-more-actions > summary { list-style: none; }
-.note-more-actions > summary::-webkit-details-marker { display: none; }
-.note-more-actions-menu {
-  position: absolute;
-  top: calc(100% + 7px);
-  right: 0;
-  z-index: 40;
-  display: grid;
-  width: 164px;
-  gap: 3px;
-  padding: 6px;
-  border: 1px solid #e3eae1;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 10px 28px rgba(35, 57, 39, .14);
-}
-.note-more-actions-menu > button {
-  min-height: 34px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #536c59;
-  text-align: left;
-  font-size: 11px;
-}
-.note-more-actions-menu > button:hover,
-.note-more-actions-menu > button:focus-visible { background: #f0f5ee; }
-.note-more-actions-menu > button.danger { color: #b45d55; }
-.note-more-actions-menu > button.danger:hover,
-.note-more-actions-menu > button.danger:focus-visible { background: #fbefed; }
 .note-header-actions .statusbar-save-button {
   width: 30px;
   height: 30px;
   flex: 0 0 30px;
   border-radius: 8px;
-}
-.note-title-utility-actions .mobile-note-info-button { display: none; }
-
-/* The secondary row is intentionally quiet; it contains only update/sync state. */
-.note-editor > .note-statusbar {
-  position: sticky;
-  top: var(--note-title-row-height);
-  z-index: 23;
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  width: calc(100% + 60px);
-  height: var(--note-statusbar-height);
-  min-height: var(--note-statusbar-height);
-  flex: 0 0 var(--note-statusbar-height);
-  margin: 0 -30px 7px;
-  padding: 0 30px;
-  overflow: visible;
-  border: 0;
-  border-bottom: 1px solid #edf1eb;
-  border-radius: 0;
-  background: #fbfcfa;
-  box-shadow: none;
-  white-space: nowrap;
-}
-.note-statusbar .statusbar-meta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  flex: 0 0 auto;
-  min-width: 0;
-  gap: 9px;
-  margin: 0;
-  padding: 0;
-}
-.note-statusbar .statusbar-updated {
-  gap: 5px;
-  color: #89978c;
-  font-size: 10px;
-}
-.note-statusbar .statusbar-meta-divider { display: none; }
-.note-statusbar .statusbar-sync {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: none;
-  color: #62876a;
-  font-size: 10px;
-}
-.note-statusbar .statusbar-sync.pending { color: #a87943; }
-.note-statusbar .statusbar-sync::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: currentColor;
 }
 .note-editor > .tiptap-toolbar {
   top: calc(var(--note-title-row-height) + var(--note-statusbar-height));
@@ -4187,7 +2720,6 @@
     min-width: 0;
     gap: 6px;
   }
-  .note-title-slash { display: none; }
   .note-header-folder { flex: 0 0 100px; min-width: 72px; max-width: 100px; }
   .note-header-folder-select { max-width: 78px; font-size: 9px; }
   .note-header-tags { width: auto; }
@@ -4199,29 +2731,8 @@
     flex: 0 0 auto;
     margin-left: 0;
     gap: 2px;
-  }
-  .note-header-actions .statusbar-icon-button,
-  .note-more-actions-trigger { width: 27px; height: 27px; flex-basis: 27px; }
-  .note-more-actions { flex-basis: 27px; }
+  }.note-header-actions .statusbar-icon-button{ width: 27px; height: 27px; flex-basis: 27px; }
   .note-header-actions .statusbar-save-button { width: 28px; height: 28px; flex-basis: 28px; }
-  .note-title-utility-actions .mobile-note-info-button {
-    display: inline-grid;
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    flex: 0 0 28px;
-    place-items: center;
-    padding: 0;
-    border: 1px solid #e0e9de;
-    border-radius: 8px;
-    background: #fff;
-    color: #708674;
-  }
-  .note-title-utility-actions .mobile-note-info-button[aria-expanded="true"] {
-    border-color: #cbdcc8;
-    background: #edf5ea;
-    color: #456d4c;
-  }
   .note-title-utility-actions .mobile-navigation-toggle,
   .note-title-utility-actions .mobile-notes-open-button {
     display: inline-flex;
@@ -4236,18 +2747,6 @@
   }
   .note-title-utility-actions .mobile-navigation-toggle > span,
   .note-title-utility-actions .mobile-notes-open-button > span { display: none; }
-  .note-editor > .note-statusbar:not(.mobile-note-info-open) { display: none; }
-  .note-editor > .note-statusbar.mobile-note-info-open {
-    display: flex;
-    width: calc(100% + 24px);
-    height: 30px;
-    min-height: 30px;
-    flex-basis: 30px;
-    margin: 0 -12px 7px;
-    padding-inline: 12px;
-    border-bottom: 1px solid #edf1eb;
-  }
-  .note-editor.mobile-note-info-visible { --note-statusbar-height: 30px; }
   .note-editor > .tiptap-toolbar {
     top: calc(var(--note-title-row-height) + var(--note-statusbar-height));
     height: 38px;
@@ -4262,11 +2761,9 @@
   .note-editor { --note-title-row-height: 76px; }
   .note-editor > .note-title-row { padding-inline: 8px; gap: 4px 5px; }
   .note-title-row .note-heading-input { font-size: 18px; }
-  .note-title-utility-actions { gap: 3px; }
-  .note-title-utility-actions .mobile-navigation-toggle,
+  .note-title-utility-actions { gap: 3px; }.note-title-utility-actions .mobile-navigation-toggle,
   .note-title-utility-actions .mobile-notes-open-button,
-  .note-title-utility-actions .mobile-note-info-button,
-  .note-title-utility-actions .editor-expand-button {
+  .note-title-utility-actions .editor-expand-button{
     width: 26px;
     min-width: 26px;
     height: 26px;
@@ -4277,16 +2774,12 @@
   .note-header-tag-list .tag-chip { font-size: 8px; }
   .note-header-tag-input { flex-basis: 36px; width: 36px; min-width: 36px; max-width: 36px; }
 }
-@media (max-width: 760px) {
-  .note-editor > .note-title-row,
-  .note-editor > .note-statusbar,
-  .note-editor > .tiptap-toolbar {
+@media (max-width: 760px) {.note-editor > .note-title-row,
+  .note-editor > .tiptap-toolbar{
     width: calc(100% + 24px);
     margin-inline: -12px;
-  }
-  .note-editor.editor-expanded > .note-title-row,
-  .note-editor.editor-expanded > .note-statusbar,
-  .note-editor.editor-expanded > .tiptap-toolbar {
+  }.note-editor.editor-expanded > .note-title-row,
+  .note-editor.editor-expanded > .tiptap-toolbar{
     width: 100%;
     margin-inline: 0;
     padding-inline: var(--expanded-editor-gutter, 10px);
@@ -4354,7 +2847,6 @@
   gap: 8px;
   overflow: hidden;
 }
-.note-title-slash { display: none; }
 .note-header-folder {
   display: inline-flex;
   align-items: center;
@@ -4442,9 +2934,7 @@
   flex: 0 0 auto;
   gap: 4px;
 }
-.note-header-actions { margin-left: 0; }
-.note-header-actions .statusbar-icon-button,
-.note-more-actions-trigger {
+.note-header-actions { margin-left: 0; }.note-header-actions .statusbar-icon-button{
   display: inline-grid;
   width: 29px;
   height: 29px;
@@ -4456,35 +2946,18 @@
   background: transparent;
   color: #77897b;
   cursor: pointer;
-}
-.note-header-actions .statusbar-icon-button:hover,
-.note-more-actions-trigger:hover,
-.note-more-actions[open] .note-more-actions-trigger {
+}.note-header-actions .statusbar-icon-button:hover{
   border-color: #e1e9df;
   background: #f1f6ef;
   color: #476b50;
 }
 .note-header-actions .favorite-active { color: #b58a43; }
-.note-more-actions { position: relative; flex: 0 0 29px; }
-.note-more-actions > summary { list-style: none; }
-.note-more-actions > summary::-webkit-details-marker { display: none; }
 .note-header-actions .statusbar-save-button {
   width: 29px;
   height: 29px;
   flex: 0 0 29px;
   border-radius: 8px;
 }
-.note-title-utility-actions .note-title-list-button {
-  display: inline-grid;
-  width: 27px;
-  height: 27px;
-  min-width: 27px;
-  flex: 0 0 27px;
-  place-items: center;
-  padding: 0;
-}
-.note-title-utility-actions .mobile-note-info-button { display: none; }
-.note-editor > .note-statusbar { display: none; }
 .note-editor > .tiptap-toolbar {
   top: var(--note-title-row-height);
 }
@@ -4596,14 +3069,11 @@
   }
   .note-title-tools { gap: 4px; }
   .note-header-actions,
-  .note-title-utility-actions { gap: 3px; }
-  .note-header-actions .statusbar-icon-button,
-  .note-more-actions-trigger {
+  .note-title-utility-actions { gap: 3px; }.note-header-actions .statusbar-icon-button{
     width: 27px;
     height: 27px;
     flex-basis: 27px;
   }
-  .note-more-actions { flex-basis: 27px; }
   .note-header-actions .statusbar-save-button {
     width: 27px;
     height: 27px;
@@ -4624,7 +3094,6 @@
   }
   .note-title-utility-actions .mobile-navigation-toggle > span,
   .note-title-utility-actions .mobile-notes-open-button > span { display: none; }
-  .note-title-utility-actions .note-title-list-button { display: none; }
   .note-title-utility-actions .editor-expand-button {
     width: 27px;
     height: 27px;
@@ -4683,18 +3152,15 @@
   }
   .note-title-tools,
   .note-header-actions,
-  .note-title-utility-actions { gap: 2px; }
-  .note-header-actions .statusbar-icon-button,
-  .note-more-actions-trigger,
+  .note-title-utility-actions { gap: 2px; }.note-header-actions .statusbar-icon-button,
   .note-title-utility-actions .mobile-navigation-toggle,
   .note-title-utility-actions .mobile-notes-open-button,
-  .note-title-utility-actions .editor-expand-button {
+  .note-title-utility-actions .editor-expand-button{
     width: 24px;
     height: 24px;
     min-width: 24px;
     flex-basis: 24px;
   }
-  .note-more-actions { flex-basis: 24px; }
   .note-header-actions .statusbar-save-button { width: 25px; height: 25px; flex-basis: 25px; }
   .knowledge-footnote-right { gap: 4px 7px; }
   .knowledge-footnote-status .statusbar-meta { gap: 7px; }
@@ -4744,48 +3210,6 @@
   gap: 5px;
 }
 .note-header-tag-list { flex: 0 1 auto; min-width: 0; }
-.note-more-actions { z-index: 41; }
-.note-more-actions:not([open]) > .note-more-actions-menu { display: none; }
-.note-more-actions[open] > .note-more-actions-menu { display: grid; }
-.note-more-actions-menu {
-  z-index: 60;
-  min-width: 164px;
-  overflow: visible;
-}
-.note-more-actions-menu > .note-more-actions-item {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 36px;
-  gap: 9px;
-  padding: 0 10px;
-  text-align: left;
-  white-space: nowrap;
-}
-.note-more-actions-item > svg { flex: 0 0 14px; color: #7c8d7f; }
-.note-more-actions-item.danger > svg { color: #b45d55; }
-.note-title-utility-actions .note-title-list-button {
-  display: inline-flex;
-  width: auto;
-  min-width: 0;
-  height: 26px;
-  flex: 0 0 auto;
-  place-items: initial;
-  padding: 0 7px;
-  gap: 4px;
-  border: 1px solid #e5ece3;
-  border-radius: 7px;
-  background: #fff;
-  color: #6d876f;
-  font-size: 9px;
-  white-space: nowrap;
-}
-.note-title-utility-actions .note-title-list-button:hover,
-.note-title-utility-actions .note-title-list-button:focus-visible {
-  border-color: #d4e2d1;
-  background: #f4f8f2;
-  color: #4f7355;
-}
 @media (max-width: 760px) {
   .note-header-folder {
     flex: 0 1 88px;
@@ -4800,15 +3224,6 @@
   .note-property-separator { margin-inline: 0; font-size: 13px; }
   .note-header-tags { flex: 1 1 0; min-width: 0; }
   .note-header-tag-list { flex: 1 1 0; min-width: 0; }
-  .note-title-utility-actions .note-title-list-button {
-    display: inline-flex;
-    width: auto;
-    min-width: 0;
-    height: 26px;
-    flex-basis: auto;
-    padding-inline: 6px;
-    gap: 3px;
-  }
 }
 @media (max-width: 420px) {
   .note-header-folder {
@@ -4819,11 +3234,6 @@
   .note-header-folder-select { max-width: 52px; font-size: 8px; }
   .note-header-tags { flex: 1 1 0; min-width: 0; }
   .note-header-tag-list .tag-chip { font-size: 8px; }
-  .note-title-utility-actions .note-title-list-button {
-    height: 24px;
-    padding-inline: 5px;
-    font-size: 8px;
-  }
 }
 
 
@@ -4865,45 +3275,8 @@
   grid-column: 1 / -1;
   grid-row: 2;
   overflow: visible;
-}
-.note-title-tools,
-.note-header-actions,
-.note-more-actions { position: relative; overflow: visible; }
-.note-more-actions { z-index: 90; }
-.note-more-actions[open] { z-index: 100; }
-.note-more-actions-menu {
-  position: absolute;
-  top: calc(100% + 7px);
-  right: 0;
-  display: none;
-  grid-auto-flow: row;
-  gap: 2px;
-  min-width: 176px;
-  padding: 6px;
-  border: 1px solid #e2e9df;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 10px 28px rgba(35, 52, 38, .16);
-  z-index: 120;
-}
-.note-more-actions[open] > .note-more-actions-menu { display: grid; }
-.note-more-actions-menu > button[role="menuitem"] {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 36px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #435347;
-  text-align: left;
-  cursor: pointer;
-}
-.note-more-actions-menu > button[role="menuitem"]:hover,
-.note-more-actions-menu > button[role="menuitem"]:focus-visible { background: #f1f6ef; }
-.note-more-actions-menu > button[role="menuitem"].danger { color: #b44f49; }
-.note-more-actions-menu > button[role="menuitem"].danger:hover { background: #fff1ef; }
+}.note-title-tools,
+.note-header-actions{ position: relative; overflow: visible; }
 @media (max-width: 760px) {
   .note-editor > .note-title-row {
     grid-template-columns: 26px minmax(0, 1fr);
@@ -4914,11 +3287,8 @@
     height: 24px;
     min-width: 20px;
   }
-  .note-editor > .note-title-row > .note-controls-row { grid-column: 1 / -1; }
-  .note-title-tools,
-  .note-header-actions,
-  .note-more-actions { overflow: visible; }
-  .note-more-actions-menu { min-width: 168px; }
+  .note-editor > .note-title-row > .note-controls-row { grid-column: 1 / -1; }.note-title-tools,
+  .note-header-actions{ overflow: visible; }
 }
 @media (max-width: 420px) {
   .note-editor > .note-title-row {

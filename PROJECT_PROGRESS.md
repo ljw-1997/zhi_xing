@@ -670,3 +670,17 @@
 - [x] 修正桌面、移动端和 420px 以下窄屏的标题栅格列定义，避免列表展开时残留空白占位。
 - [x] 仅调整 KnowledgeWorkspace JSX、工作台 CSS 与项目记录；不涉及 Supabase、数据库 schema/RLS、Storage、备份格式或笔记数据。
 - [ ] 需真实浏览器验收桌面/移动端列表展开与折叠、常驻归档和删除按钮点击、长标签挤压及 320/360/390px 窄屏可见性。
+
+
+## Stage 57 — 全量工程审查、残余 CSS 清理与生产数据库只读复核（2026-12-18）
+
+- [x] 以 5f3ea4e6d752610db8d6096bee18e6ac3b68ee2b 为审计基线盘点 Git tree（67 项：55 文件、12 目录），核对 React/TypeScript 入口、组件、service、测试、依赖锁文件、Vite/TypeScript、Actions/Dependabot、静态资源、文档及 13 份 migrations。
+- [x] import graph 未发现孤立的应用源码、service、测试或静态资源；未删除无证据可判定为冗余的文件/依赖。package.json 与 package-lock.json 根依赖清单一致；保留 Tiptap peer dependency @tiptap/pm。
+- [x] 删除 src/styles.css 中 2 个失效规则块/2 个选择器分支，减少 210 字符。
+- [x] 删除 workspace-layout.css 中 291 个失效规则块/321 个过期选择器分支，清除 14 个空 at-rule，并移除 7 个旧标题按钮祖先层级选择器；减少 39,605 字符。
+- [x] 两份 CSS 合计减少 39,815 字符（约 39.8 KB）；清理后确认旧状态栏、手机 note-info、更多菜单及旧 folder/status selector 无残留，保留共享状态类、编辑器/附件/工具栏与响应式样式。
+- [x] 更新 README、PROJECT_OVERVIEW、HANDOFF、PROJECT_PROGRESS 与 ENGINEERING_AUDIT，统一记录当前标题/属性栏、页脚状态、直接归档/删除操作与清理审计。
+- [x] 只读核对 Supabase：生产 migration history 与仓库 13 份 migration 一致；profiles / knowledge_folders / knowledge_documents 和 Storage 表启用 RLS，业务行按 auth.uid() 隔离。
+- [x] 记录外部 public.keepalive（RLS disabled critical）及 public.cleanup_keepalive()（mutable search_path warning）；两者不在 repo migration 中，未执行数据库写入或自动整改。
+- [ ] 项目所有者需确认 keepalive 表/函数是否仍有保活用途，并决定 RLS 与服务端访问策略；建议 SQL 与审计详情见 ENGINEERING_AUDIT.md。
+- [ ] 新审计提交的 GitHub Actions build/deploy 结果待本次 commit 对应 run 验证；真实浏览器桌面/手机回归、附件/备份/离线 E2E 仍待人工验收。

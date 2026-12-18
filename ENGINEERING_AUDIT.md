@@ -378,3 +378,42 @@ alter default privileges for role postgres
 ### 本轮结论
 
 清理范围限定为有明确证据未被当前 JSX/DOM 使用的旧 CSS。全部业务代码与数据库迁移均保留；后续样式整理应以浏览器视觉基线为前提。
+
+
+## 2026-12-18 — 全量工程复审与残余清理（第四次复核）
+
+### 审计基线与源码结论
+
+- 以 main commit 5f3ea4e6d752610db8d6096bee18e6ac3b68ee2b 为审计基线；Git tree 67 个条目（55 个文件、12 个目录），覆盖应用入口、5 个知识库组件、10 个 service、3 个 Node 测试、两份 CSS、依赖锁文件、Vite/TypeScript 配置、GitHub Actions、Dependabot、favicon、文档与 13 份 Supabase migrations。
+- 从 src/main.tsx 开始核对本地 import 关系，所有应用源码均可沿入口或业务调用链到达；测试文件由 npm test 的 tests/*.test.ts 脚本加载。未发现可以确认孤立的业务组件、service、测试或静态资源，因此没有删除源码文件。
+- package.json 与 package-lock.json 根包依赖和版本逐项一致。没有删除任何依赖；@tiptap/pm 虽无业务文件直接 import，仍作为 Tiptap peer/dependency 保留。严格 TypeScript 的未使用检查保持开启。
+- TypeScript/TSX 与测试中未发现 TODO、FIXME、XXX、HACK、debugger 或调试用 console.log/debug/info。Auth session 恢复失败的 console.error 是必要错误日志，予以保留。
+- 未发现应清理的真实环境文件、构建产物或用户数据文件；远端 Git tree 仅能审计已跟踪文件，不代表开发者本机未提交文件。
+
+### 已执行的残余清理
+
+- src/styles.css 删除 2 个已失效规则块及 2 个选择器分支，减少 210 个字符（67,074 → 66,864）。
+- src/modules/knowledge/workspace-layout.css 删除 291 个已失效规则块、321 个过期选择器分支，并清除 14 个已变为空的 media/container at-rule；额外清理 7 个仍引用旧 DOM 层级的标题列表按钮选择器分支。文件从 115,523 字符 / 5,018 行降至 75,918 字符 / 3,388 行，减少 39,605 个字符。
+- 两份 CSS 合计减少 39,815 个字符（约 39.8 KB）。对象包括旧顶部状态栏/分组、已撤下的手机 note-info 控件、已移除的三点菜单、旧文件夹箭头/选择器、旧状态列表及标题按钮旧祖先选择器。混合 selector 组仅删除过期分支，保留仍被当前页脚、属性区、编辑器和工具栏使用的分支。
+- 清理后重新扫描，前述过期 CSS class/selector 无残留；保留仍被 Tiptap/ProseMirror 动态 DOM 使用的规则、当前工具栏、附件、页脚状态与响应式/容器查询样式。
+- 没有删除源码、service、测试、生产依赖、配置、静态资源或 Supabase migration；没有对 SQL、schema、RLS、Storage、备份格式或用户数据执行写操作。
+
+### 生产 Supabase 只读核对
+
+- 项目 nmaljzkxfaqnmwkdhscg 为 ACTIVE_HEALTHY，PostgreSQL 17.12。生产 migration history 与仓库中 13 份 migration 的版本/名称完全一致；未发现迁移漂移。
+- public.profiles、public.knowledge_folders、public.knowledge_documents 均启用 RLS，按 auth.uid() 限定本人行；knowledge tables 的 UPDATE policy 同时具有 USING 与 WITH CHECK。anon 对三张业务表均无 CRUD 权限；storage.buckets 与 storage.objects 也启用 RLS。
+- Supabase advisor 发现一张不在仓库 migration 中的 public.keepalive 表：RLS disabled（critical），当前行数为 0，且只读权限查询显示 anon / authenticated 当前均无 SELECT/INSERT/UPDATE/DELETE 权限。它还对应一个仓库外的 public.cleanup_keepalive() 函数，函数不是 SECURITY DEFINER、客户端角色没有 EXECUTE 权限，但 search_path 未固定；两者用途与建立来源尚未由工程文档确认。
+- 不在本轮擅自启用 RLS、添加策略、修改函数或删除 keepalive 对象。供项目所有者评估的最小 RLS 开关语句为：
+  ALTER TABLE public.keepalive ENABLE ROW LEVEL SECURITY;
+  执行前应先确认保活表是否需要任何客户端读写及其业务来源；若仅供服务端使用，应继续保持客户端无授权并由受控服务端角色操作。
+- Advisor 另报告 auth_leaked_password_protection disabled（此前已记录为项目所有者接受的 Free 方案选择）；public.cleanup_keepalive() mutable search_path warning；以及 idx_keepalive_pinged_at 与 knowledge_documents_tags_idx 的 idx_scan=0。未据此删除索引：短运行窗口/低访问量的 0 scan 不足以证明索引无用，keepalive 也属于未纳入仓库的外部对象。
+
+### 验证边界与待办
+
+- 审计基线提交 5f3ea4e6d752610db8d6096bee18e6ac3b68ee2b 对应 Actions Run 50262670931 已成功完成 audit、unit tests、Supabase 前端配置校验、TypeScript/Vite build、Pages artifact upload 与 deploy。清理提交仍需按新 head SHA 验证其自身 CI。
+- 本轮生产 Supabase 检查只读；没有改 migration、schema、RLS、Storage policy、数据库函数、表或用户数据。真实浏览器桌面/移动端视觉回归、附件生命周期、ZIP 恢复、离线及多设备冲突仍需人工验收；CI 不能替代 E2E。
+- 需项目所有者处理：确认 public.keepalive 与 public.cleanup_keepalive() 的来源/用途，并决定 RLS、权限策略和函数 search_path 的后续整改；本审计未代为执行。
+
+### 本轮结论
+
+没有安全证据支持删除独立源码文件、service、测试、依赖或数据库迁移。清理仅针对当前 DOM 已不再使用或与 DOM 层级不匹配的旧 CSS；生产数据库仅做只读审查，发现的外部 keepalive 安全项已明确记录并保留给项目所有者决策。
