@@ -410,7 +410,7 @@ alter default privileges for role postgres
 
 ### 验证边界与待办
 
-- 审计基线提交 5f3ea4e6d752610db8d6096bee18e6ac3b68ee2b 对应 Actions Run 50262670931 已成功完成 audit、unit tests、Supabase 前端配置校验、TypeScript/Vite build、Pages artifact upload 与 deploy。清理提交仍需按新 head SHA 验证其自身 CI。
+- 审计基线提交 5f3ea4e6d752610db8d6096bee18e6ac3b68ee2b 对应 Actions Run 50262670931 已成功完成 audit、unit tests、Supabase 前端配置校验、TypeScript/Vite build、Pages artifact upload 与 deploy。实际清理提交 29d400a2a8ce356323ba97de13480811acde244e 对应 Run 50264383169 也已全部成功：npm audit、单元测试、Supabase 前端配置校验、TypeScript/Vite build、Pages artifact upload 和 GitHub Pages deploy。该 run 的 build 与 deploy job 均为 success。
 - 本轮生产 Supabase 检查只读；没有改 migration、schema、RLS、Storage policy、数据库函数、表或用户数据。真实浏览器桌面/移动端视觉回归、附件生命周期、ZIP 恢复、离线及多设备冲突仍需人工验收；CI 不能替代 E2E。
 - 需项目所有者处理：确认 public.keepalive 与 public.cleanup_keepalive() 的来源/用途，并决定 RLS、权限策略和函数 search_path 的后续整改；本审计未代为执行。
 

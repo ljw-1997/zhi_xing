@@ -683,4 +683,5 @@
 - [x] 只读核对 Supabase：生产 migration history 与仓库 13 份 migration 一致；profiles / knowledge_folders / knowledge_documents 和 Storage 表启用 RLS，业务行按 auth.uid() 隔离。
 - [x] 记录外部 public.keepalive（RLS disabled critical）及 public.cleanup_keepalive()（mutable search_path warning）；两者不在 repo migration 中，未执行数据库写入或自动整改。
 - [ ] 项目所有者需确认 keepalive 表/函数是否仍有保活用途，并决定 RLS 与服务端访问策略；建议 SQL 与审计详情见 ENGINEERING_AUDIT.md。
-- [ ] 新审计提交的 GitHub Actions build/deploy 结果待本次 commit 对应 run 验证；真实浏览器桌面/手机回归、附件/备份/离线 E2E 仍待人工验收。
+- [x] 清理提交 29d400a2a8ce356323ba97de13480811acde244e 对应 GitHub Actions Run 50264383169：npm audit、单元测试、Supabase 前端配置、TypeScript/Vite build、Pages artifact upload 与 deploy 全部成功。
+- [ ] 真实浏览器桌面/手机回归、附件/备份/离线 E2E 仍待人工验收。
