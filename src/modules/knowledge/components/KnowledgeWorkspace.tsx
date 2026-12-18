@@ -691,13 +691,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, applyDocumentRecord, setDocumentConflict, setDocumentRecoveryPending])
 
   useEffect(() => {
-    if (!activeDocument || !hasChanges || conflict || recoveryPending) return
+    if (!activeDocument || !hasChanges || conflict || recoveryPending || bulkDeleting) return
     const timer = window.setTimeout(() => { void persistDraft() }, 900)
     return () => window.clearTimeout(timer)
-  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, conflict, recoveryPending, persistDraft])
+  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, conflict, recoveryPending, bulkDeleting, persistDraft])
 
   useEffect(() => {
-    if (!activeDocument || !hasChanges) return
+    if (!activeDocument || !hasChanges || bulkDeleting) return
     let cancelled = false
     setLocalDraftSaving(true)
     const timer = window.setTimeout(() => {
@@ -711,7 +711,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       window.clearTimeout(timer)
       setLocalDraftSaving(false)
     }
-  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, userId])
+  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, userId, bulkDeleting])
 
   useEffect(() => {
     function onOnline() {
@@ -1042,7 +1042,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setBulkDeleting(true)
     setError('')
     try {
-      if (targets.some((document) => document.id === selectedDocumentIdRef.current)) {
+      if (targets.some((document) => document.id === selectedDocumentIdRef.current) && hasChanges && title.trim()) {
         const saved = await persistDraft(true)
         if (!saved) {
           setError('当前笔记仍有未完成的保存或恢复冲突，批量删除已取消。请先处理后重试。')
