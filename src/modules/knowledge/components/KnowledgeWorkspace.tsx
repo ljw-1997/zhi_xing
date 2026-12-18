@@ -1042,12 +1042,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setBulkDeleting(true)
     setError('')
     try {
-      if (targets.some((document) => document.id === selectedDocumentIdRef.current) && hasChanges && title.trim()) {
-        const saved = await persistDraft(true)
-        if (!saved) {
-          setError('当前笔记仍有未完成的保存或恢复冲突，批量删除已取消。请先处理后重试。')
-          return
-        }
+      const activeDocumentId = selectedDocumentIdRef.current
+      if (activeDocumentId && targetIds.includes(activeDocumentId)) {
+        const inFlightSave = savingPromisesRef.current.get(activeDocumentId)
+        if (inFlightSave) await inFlightSave
       }
 
       await removeKnowledgeDocuments(client, userId, targetIds)
@@ -1099,6 +1097,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       setSelectedNoteIds([])
       setShowBulkDeleteDialog(false)
       setNotice('已永久删除 ' + targets.length + ' 篇笔记')
+      setError('')
       const cleanupWarnings: string[] = []
       if (attachmentCleanupFailures.length > 0) {
         cleanupWarnings.push(attachmentCleanupFailures.length + ' 篇笔记的云端附件未能清理')
