@@ -4008,3 +4008,26 @@
 .notes-panel .note-item-row .note-pin-button:disabled {
   opacity: .55;
 }
+
+
+/* An empty selected folder has no note list or list-navigation controls. */
+.knowledge-workarea.empty-folder-selection {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.knowledge-workarea.empty-folder-selection > .notes-panel {
+  display: none;
+}
+
+.knowledge-workarea.empty-folder-selection > .editor-panel {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .knowledge-workarea.empty-folder-selection {
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
