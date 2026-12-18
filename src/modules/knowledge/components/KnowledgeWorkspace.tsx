@@ -1323,6 +1323,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               <Folder size={16}/><span>未分类</span>
               <small>{documents.filter((item) => item.folder_id === null && !item.is_archived).length}</small>
             </button>
+            <div className="folder-actions folder-actions-placeholder" aria-hidden="true"/>
           </div>
           {folders.map((folder) => <div className="folder-row" key={folder.id}>
             <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null) }}>
