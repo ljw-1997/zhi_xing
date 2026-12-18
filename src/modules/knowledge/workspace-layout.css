@@ -4261,3 +4261,66 @@
     transition: none;
   }
 }
+
+
+/* Expanded editor: seal the title, metadata and formatting toolbars to the modal top.
+   Keep the body gutter separate so the writing canvas retains its reading width. */
+.note-editor.editor-expanded {
+  --expanded-editor-gutter: clamp(18px, 3vw, 48px);
+  padding: 0 0 22px;
+}
+
+.note-editor.editor-expanded > .note-title-row {
+  width: 100%;
+  margin: 0;
+  padding-inline: var(--expanded-editor-gutter);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.note-editor.editor-expanded > .note-statusbar {
+  width: 100%;
+  margin: 0;
+  padding-inline: var(--expanded-editor-gutter);
+}
+
+.note-editor.editor-expanded > .tiptap-toolbar {
+  width: 100%;
+  margin: 0 0 12px;
+  padding-inline: var(--expanded-editor-gutter);
+  border: 0;
+  border-bottom: 1px solid #e5ece2;
+  border-radius: 0;
+  background: #f5f8f2;
+  box-shadow: none;
+}
+
+.note-editor.editor-expanded > .tiptap-content-host {
+  box-sizing: border-box;
+  padding-inline: var(--expanded-editor-gutter);
+}
+
+.note-editor.editor-expanded > .attachments-panel {
+  margin-inline: var(--expanded-editor-gutter);
+}
+
+@media (max-width: 760px) {
+  .note-editor.editor-expanded {
+    --expanded-editor-gutter: 10px;
+    padding: 0 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .note-editor.editor-expanded > .note-title-row,
+  .note-editor.editor-expanded > .note-statusbar,
+  .note-editor.editor-expanded > .tiptap-toolbar {
+    width: 100%;
+    margin-inline: 0;
+    padding-inline: var(--expanded-editor-gutter);
+  }
+
+  .note-editor.editor-expanded > .tiptap-toolbar {
+    margin-bottom: 8px;
+  }
+}
