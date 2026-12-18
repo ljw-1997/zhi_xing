@@ -124,56 +124,62 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     <section className="data-manager-dialog" role="dialog" aria-modal="true" aria-labelledby="data-manager-title">
       <header className="data-manager-header">
         <div className="data-manager-symbol"><ShieldCheck size={20}/></div>
-        <div><h2 id="data-manager-title">数据与备份</h2><p>保护你的知识库，检查个人空间使用情况。</p></div>
+        <div><h2 id="data-manager-title">数据与备份</h2><p>备份、恢复与个人空间管理。</p></div>
         <button className="data-manager-close" onClick={onClose} disabled={busy} aria-label="关闭"><X size={18}/></button>
       </header>
 
       <div className="data-manager-body">
-        <div className="data-manager-section">
-          <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
-          <p>导出文件夹、笔记正文与元数据、个人资料，以及当前账号私有附件。ZIP 内含文件清单和 SHA-256 校验值。</p>
-          <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy}>
-            <Download size={16}/>{busy ? '正在处理…' : '下载完整 ZIP 备份'}
-          </button>
-        </div>
+        <div className="data-manager-grid">
+          <div className="data-manager-backup-column">
+            <div className="data-manager-section data-manager-backup-section">
+              <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
+              <p>导出文件夹、笔记、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
+              <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy}>
+                <Download size={16}/>{busy ? '正在处理…' : '下载完整 ZIP 备份'}
+              </button>
+            </div>
 
-        <div className="data-manager-section">
-          <div className="data-manager-section-title"><Upload size={16}/><b>恢复备份</b></div>
-          <p>选择 ZIP 后，系统会校验账号归属、文件路径、记录关系和 SHA-256，并暂存备份附件。恢复时先清空当前知识库，再导入备份；不会合并或保留现有笔记。</p>
-          <label className="data-manager-file">
-            <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
-            <input type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => void chooseBackup(event)}/>
-          </label>
-          {prepared && <div className="backup-preview">
-            <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
-            <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.attachments.length} 个附件</span>
-            <div className="backup-preview-actions">
-              <button className="backup-replace" onClick={() => void runRestore()} disabled={busy}>覆盖恢复</button>
+            <div className="data-manager-section data-manager-restore-section">
+              <div className="data-manager-section-title"><Upload size={16}/><b>恢复备份</b></div>
+              <p>校验账号、文件关系和 SHA-256 后覆盖当前知识库，不与现有数据合并。</p>
+              <label className="data-manager-file">
+                <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
+                <input type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => void chooseBackup(event)}/>
+              </label>
+              {prepared && <div className="backup-preview">
+                <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
+                <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.attachments.length} 个附件</span>
+                <div className="backup-preview-actions">
+                  <button className="backup-replace" onClick={() => void runRestore()} disabled={busy}>覆盖恢复</button>
+                </div>
+              </div>}
             </div>
-          </div>}
-        </div>
+          </div>
 
-        <div className="data-manager-section">
-          <div className="data-manager-section-title"><HardDrive size={16}/><b>空间用量</b><button className="usage-refresh" onClick={() => void refreshUsage()} disabled={usageLoading || busy} aria-label="刷新用量"><RefreshCw size={13}/></button></div>
-          {usageLoading ? <div className="usage-loading">正在统计个人空间…</div> : usage ? <>
-            <div className="usage-row">
-              <div><span><Database size={14}/>数据库</span><small>{databaseSource}</small></div>
-              <b>{hasProjectDatabaseUsage ? formatBytes(databaseValue) + ' / 500 MB' : formatBytes(databaseValue) + '（估算）'}</b>
+          <div className="data-manager-usage-column">
+            <div className="data-manager-section data-manager-usage-section">
+              <div className="data-manager-section-title"><HardDrive size={16}/><b>空间用量</b><button className="usage-refresh" onClick={() => void refreshUsage()} disabled={usageLoading || busy} aria-label="刷新用量"><RefreshCw size={13}/></button></div>
+              {usageLoading ? <div className="usage-loading">正在统计个人空间…</div> : usage ? <>
+                <div className="usage-row">
+                  <div><span><Database size={14}/>数据库</span><small>{databaseSource}</small></div>
+                  <b>{hasProjectDatabaseUsage ? formatBytes(databaseValue) + ' / 500 MB' : formatBytes(databaseValue) + '（估算）'}</b>
+                </div>
+                {hasProjectDatabaseUsage
+                  ? <div className="usage-track"><i className={'usage-fill ' + databaseState} style={{ width: Math.min(100, databaseValue / databaseQuota * 100) + '%' }}/></div>
+                  : <p className="usage-estimate">个人 JSON 数据载荷估算，不代表项目配额占比。</p>}
+                <div className="usage-row">
+                  <div><span><Archive size={14}/>私有附件</span><small>{usage.attachmentCount} 个文件 · 当前账号附件</small></div>
+                  <b>{formatBytes(usage.attachmentBytes)} / 1 GB 参考</b>
+                </div>
+                <div className="usage-track"><i className={'usage-fill ' + storageState} style={{ width: Math.min(100, usage.attachmentBytes / storageQuota * 100) + '%' }}/></div>
+                <p className="usage-footnote">包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记。附件仅统计本账号对象；70% / 85% / 95% 为提醒阈值，实际额度和计费以 Supabase Usage 为准。</p>
+              </> : <div className="usage-loading">暂时无法读取用量，请刷新重试。</div>}
             </div>
-            {hasProjectDatabaseUsage
-              ? <div className="usage-track"><i className={'usage-fill ' + databaseState} style={{ width: Math.min(100, databaseValue / databaseQuota * 100) + '%' }}/></div>
-              : <p className="usage-estimate">当前为个人 JSON 数据载荷估算，不作为数据库配额百分比。</p>}
-            <div className="usage-row">
-              <div><span><Archive size={14}/>私有附件</span><small>{usage.attachmentCount} 个文件 · 当前账号的附件对象</small></div>
-              <b>{formatBytes(usage.attachmentBytes)} / 1 GB 参考</b>
-            </div>
-            <div className="usage-track"><i className={'usage-fill ' + storageState} style={{ width: Math.min(100, usage.attachmentBytes / storageQuota * 100) + '%' }}/></div>
-            <p className="usage-footnote">知识库包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记。数据库显示项目实际大小；若无法读取则降级为个人数据载荷估算。附件统计只覆盖本账号的 knowledge-attachments 桶。以上按 Supabase Free 计划额度作提示参考；70% / 85% / 95% 为提醒阈值，Usage 页面才是实际额度与计费依据。</p>
-          </> : <div className="usage-loading">暂时无法读取用量，请稍后刷新。</div>}
+          </div>
         </div>
 
         <div className="data-manager-danger">
-          <div><b>重置个人数据</b><span>仅清空笔记、文件夹和当前账号附件；不会删除登录账号。</span></div>
+          <div><b>重置个人数据</b><span>永久清空笔记、文件夹和当前账号附件；不会删除登录账号。</span></div>
           <button onClick={() => void resetData()} disabled={busy}>清空数据</button>
         </div>
         {busy && restoreProgress && <div className="data-manager-progress" role="status" aria-live="polite">
@@ -184,7 +190,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
           <div className="data-manager-progress-track"><i style={{ width: restoreProgress.percent + '%' }}/></div>
           <small>{formatBytes(restoreProgress.uploadedBytes)} / {formatBytes(restoreProgress.totalBytes)}</small>
         </div>}
-        {busy && <div className="data-manager-busy">{restoreProgress ? '正在分块上传附件并恢复数据，请勿关闭此窗口或刷新页面…' : '正在处理数据，请勿关闭此窗口或刷新页面…'}</div>}
+        {busy && <div className="data-manager-busy">{restoreProgress ? '正在分块上传附件并恢复数据，请勿关闭窗口或刷新页面…' : '正在处理数据，请勿关闭窗口或刷新页面…'}</div>}
         <footer className="data-manager-footer">
           <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">打开 Supabase Usage 页面</a>
           <button onClick={onClose} disabled={busy}>完成</button>
