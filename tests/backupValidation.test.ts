@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize, remapEmbeddedMediaPaths } from '../src/modules/knowledge/services/backupValidation.ts'
+import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePath, isValidUncompressedSize } from '../src/modules/knowledge/services/backupValidation.ts'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from '../src/modules/knowledge/services/attachmentLimits.ts'
 import { ALLOWED_ATTACHMENT_MIME_TYPES, encodeStorageFileName, getStoredAttachmentDisplayName, resolveAttachmentContentType } from '../src/modules/knowledge/services/attachmentValidation.ts'
 
@@ -47,28 +47,6 @@ test('Storage object names are ASCII-safe and preserve Unicode display names', (
   assert.match(keySuffix, /^[A-Za-z0-9_-]+$/)
   assert.equal(getStoredAttachmentDisplayName('1797478974318-123e4567-e89b-42d3-a456-426614174000-' + keySuffix), original)
   assert.equal(getStoredAttachmentDisplayName('1797478974318-123e4567-e89b-42d3-a456-426614174000-old-file.pdf'), 'old-file.pdf')
-})
-
-test('embedded paths are remapped deeply and only for owned media nodes', () => {
-  const from = 'user/source/embedded-media/', to = 'user/target/embedded-media/'
-  const original = { type:'doc', content:[
-    { type:'embeddedImage', attrs:{path:from+'image.png'} },
-    { type:'paragraph', attrs:{path:from+'untouched.txt'} },
-    { type:'embeddedAttachment', attrs:{path:'other/doc/embedded-media/file.pdf'} },
-    { type:'blockquote', content:[{type:'embeddedAttachment',attrs:{path:from+'file.pdf'}}] },
-  ]}
-  const result = remapEmbeddedMediaPaths(original,from,to)
-  assert.equal(result.changed,true)
-  assert.equal((result.value as typeof original).content[0].attrs.path,to+'image.png')
-  assert.equal((result.value as typeof original).content[1].attrs.path,from+'untouched.txt')
-  assert.equal((result.value as typeof original).content[2].attrs.path,'other/doc/embedded-media/file.pdf')
-  assert.equal((result.value as typeof original).content[3].content[0].attrs.path,to+'file.pdf')
-  assert.equal(original.content[0].attrs.path,from+'image.png')
-})
-
-test('documents without embedded media are returned unchanged', () => {
-  const result = remapEmbeddedMediaPaths({type:'doc',content:[{type:'paragraph'}]},'user/a/','user/b/')
-  assert.equal(result.changed,false)
 })
 
 test('attachment upload and restore limit matches Supabase Free maximum (50 MiB)', () => {

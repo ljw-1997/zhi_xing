@@ -9,29 +9,3 @@ export function isSafeRelativePath(path: string): boolean {
 export function isValidUncompressedSize(value: unknown, maximumBytes: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= maximumBytes
 }
-export function remapEmbeddedMediaPaths(value: unknown, sourcePrefix: string, targetPrefix: string): { value: unknown; changed: boolean } {
-  if (Array.isArray(value)) {
-    let changed = false
-    const next = value.map((item) => { const result = remapEmbeddedMediaPaths(item, sourcePrefix, targetPrefix); changed ||= result.changed; return result.value })
-    return { value: next, changed }
-  }
-  if (!value || typeof value !== 'object') return { value, changed: false }
-  const record = value as Record<string, unknown>
-  const next: Record<string, unknown> = {}
-  let changed = false
-  for (const [key, item] of Object.entries(record)) {
-    const result = remapEmbeddedMediaPaths(item, sourcePrefix, targetPrefix)
-    next[key] = result.value
-    changed ||= result.changed
-  }
-  if ((record.type === 'embeddedImage' || record.type === 'embeddedAttachment') && record.attrs &&
-      typeof record.attrs === 'object' && !Array.isArray(record.attrs)) {
-    const attrs = next.attrs as Record<string, unknown>
-    const path = attrs.path
-    if (typeof path === 'string' && path.startsWith(sourcePrefix)) {
-      attrs.path = targetPrefix + path.slice(sourcePrefix.length)
-      changed = true
-    }
-  }
-  return { value: next, changed }
-}
