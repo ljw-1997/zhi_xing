@@ -18,6 +18,8 @@
 
 **空集合导航规则：**「全部笔记」「我的收藏」「归档笔记」在底层集合真实笔记数量为 0 时，编辑区不显示「导航」「打开笔记列表」和列表展开入口；仅搜索结果为空时不得隐藏这些控件。空文件夹沿用相同的无列表导航规则。
 
+**数据与备份布局：** 桌面端采用双栏仪表盘（左侧备份/恢复，右侧空间用量），重置与底部操作独立排列；标题和关闭按钮固定在顶部，弹窗不显示纵向滚动条。窄屏使用紧凑响应式布局。恢复校验、覆盖确认、进度和容量数据语义保持不变；真实浏览器尺寸回归待完成。
+
 ### 编辑器生命周期不变量（必须遵守）
 
 - KnowledgeEditor 持有一个长期存在的 React host（`.tiptap-content-host`）。在文档 ID 或 `editorReloadKey` 变化时，通过 effect 显式创建新的 Tiptap Core Editor；清理时销毁旧实例并清空 host。不要给 host 按文档添加 React key，也不要恢复曾造成 DOM 累积的 useEditor 依赖重建或手动替换 React host 的旧方案。
@@ -488,3 +490,8 @@ The note title is now a standalone prominent heading row above the metadata and 
 ## Current handoff — Stage 46
 
 Color and paragraph-spacing popovers are rendered as viewport-positioned floating layers so the single-row horizontally scrollable toolbar cannot clip them. They close on outside interaction, scroll, or viewport resize. Their editor commands and selection restoration behavior are unchanged. Frontend-only; no backend or user data changes.
+
+
+## Current handoff — Stage 48 — Data management dashboard
+
+The “数据与备份” dialog uses a compact two-column dashboard on desktop: complete backup and restore are grouped in the left column; database and private-attachment usage are shown in the right column. Personal-data reset is isolated in a danger row, with Supabase Usage and Done actions at the bottom. The title/close header remains outside the content layout. The dialog and body no longer create vertical scrollbars; narrow screens use a compact responsive arrangement, with a short-viewport density adjustment. Backup validation, overwrite confirmation, restore progress, usage-source caveats and quota warning thresholds remain. Frontend-only; no backup format, Supabase schema, Storage policy, or user data changes. Browser visual regression remains pending.
