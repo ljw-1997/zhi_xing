@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type ChangeEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type ChangeEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Editor, Extension, Mark, mergeAttributes } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -209,6 +210,21 @@ function ToolButton({ title, active = false, disabled = false, onClick, children
   >{children}</button>
 }
 
+
+type FloatingMenuPosition = { top: number; left: number }
+
+function getFloatingMenuPosition(anchor: HTMLElement, width: number, height: number): FloatingMenuPosition {
+  const rect = anchor.getBoundingClientRect()
+  const safeWidth = Math.min(width, window.innerWidth - 16)
+  const safeHeight = Math.min(height, window.innerHeight - 16)
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - safeWidth - 8))
+  const below = rect.bottom + 8
+  const top = below + safeHeight <= window.innerHeight - 8
+    ? below
+    : Math.max(8, rect.top - safeHeight - 8)
+  return { top, left }
+}
+
 function ColorMenu({
   kind, active, runCommand,
 }: {
@@ -217,29 +233,64 @@ function ColorMenu({
   runCommand: (command: (chain: EditorChain) => void) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [menuPosition, setMenuPosition] = useState<FloatingMenuPosition | null>(null)
+  const triggerRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const colors = kind === 'textColor' ? TEXT_COLORS : HIGHLIGHT_COLORS
   const label = kind === 'textColor' ? '字体颜色' : '高亮颜色'
   const Icon = kind === 'textColor' ? Palette : Highlighter
 
-  return <div className="tool-color-menu">
-    <ToolButton title={label} active={active} onClick={() => setOpen((value) => !value)}>
+  useEffect(() => {
+    if (!open) return
+    const dismiss = () => setOpen(false)
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return
+      dismiss()
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('scroll', dismiss, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('resize', dismiss)
+    }
+  }, [open])
+
+  function toggleMenu() {
+    if (open) {
+      setOpen(false)
+      return
+    }
+    if (triggerRef.current) setMenuPosition(getFloatingMenuPosition(triggerRef.current, 150, 136))
+    setOpen(true)
+  }
+
+  return <div className="tool-color-menu" ref={triggerRef}>
+    <ToolButton title={label} active={active} onClick={toggleMenu}>
       <Icon size={16}/>
     </ToolButton>
-    {open && <div className="tool-color-palette" role="group" aria-label={label}>
-      {colors.map((color) => <button key={color} type="button" className="tool-color-swatch"
-        style={{ backgroundColor: color }} title={color} aria-label={label + ' ' + color}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          runCommand((chain) => { chain.setMark(kind, { color }) })
-          setOpen(false)
-        }}/>)}
-      <button type="button" className="tool-color-clear" title="清除颜色"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          runCommand((chain) => { chain.unsetMark(kind) })
-          setOpen(false)
-        }}>清除</button>
-    </div>}
+    {open && menuPosition && createPortal(
+      <div ref={menuRef} className="tool-color-palette" role="group" aria-label={label}
+        style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, zIndex: 1200 }}>
+        {colors.map((color) => <button key={color} type="button" className="tool-color-swatch"
+          style={{ backgroundColor: color }} title={color} aria-label={label + ' ' + color}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            runCommand((chain) => { chain.setMark(kind, { color }) })
+            setOpen(false)
+          }}/>)}
+        <button type="button" className="tool-color-clear" title="清除颜色"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            runCommand((chain) => { chain.unsetMark(kind) })
+            setOpen(false)
+          }}>清除</button>
+      </div>,
+      document.body,
+    )}
   </div>
 }
 
@@ -337,7 +388,38 @@ export function KnowledgeToolbar({
   const imageInputRef = useRef<HTMLInputElement>(null)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const savedSelectionRef = useRef<SavedEditorSelection | null>(null)
+  const spacingTriggerRef = useRef<HTMLDivElement>(null)
+  const spacingMenuRef = useRef<HTMLDivElement>(null)
   const [paragraphSpacingOpen, setParagraphSpacingOpen] = useState(false)
+  const [paragraphSpacingPosition, setParagraphSpacingPosition] = useState<FloatingMenuPosition | null>(null)
+
+  useEffect(() => {
+    if (!paragraphSpacingOpen) return
+    const dismiss = () => setParagraphSpacingOpen(false)
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (spacingTriggerRef.current?.contains(target) || spacingMenuRef.current?.contains(target)) return
+      dismiss()
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('scroll', dismiss, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('resize', dismiss)
+    }
+  }, [paragraphSpacingOpen])
+
+  function toggleParagraphSpacing() {
+    if (paragraphSpacingOpen) {
+      setParagraphSpacingOpen(false)
+      return
+    }
+    if (spacingTriggerRef.current) setParagraphSpacingPosition(getFloatingMenuPosition(spacingTriggerRef.current, 180, 240))
+    setParagraphSpacingOpen(true)
+  }
 
   // Capture ProseMirror's selection before focus moves to a toolbar control,
   // then restore it in the same command chain.
@@ -447,21 +529,25 @@ export function KnowledgeToolbar({
     <ToolButton title="二级标题" active={state.heading2} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 2 }) })}><Heading2 size={17}/></ToolButton>
     <ToolButton title="三级标题" active={state.heading3} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 3 }) })}><Heading3 size={17}/></ToolButton>
 
-    <div className="tool-paragraph-spacing">
+    <div className="tool-paragraph-spacing" ref={spacingTriggerRef}>
       <ToolButton title="段间距" active={paragraphSpacingOpen} disabled={!state.paragraph}
-        onClick={() => setParagraphSpacingOpen((value) => !value)}><Rows3 size={16}/></ToolButton>
-      {paragraphSpacingOpen && <div className="tool-spacing-menu" role="group" aria-label="段间距">
-        {PARAGRAPH_SPACING_OPTIONS.map((option) => <button key={option.value} type="button"
-          className={state.paragraphSpacing === option.value ? 'tool-spacing-option active' : 'tool-spacing-option'}
-          aria-pressed={state.paragraphSpacing === option.value}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            runToolbarCommand((chain) => { chain.updateAttributes('paragraph', { paragraphSpacing: option.value }) })
-            setParagraphSpacingOpen(false)
-          }}>
-          <span>{option.label}</span><small>{option.value} px</small>
-        </button>)}
-      </div>}
+        onClick={toggleParagraphSpacing}><Rows3 size={16}/></ToolButton>
+      {paragraphSpacingOpen && paragraphSpacingPosition && createPortal(
+        <div ref={spacingMenuRef} className="tool-spacing-menu" role="group" aria-label="段间距"
+          style={{ position: 'fixed', top: paragraphSpacingPosition.top, left: paragraphSpacingPosition.left, zIndex: 1200 }}>
+          {PARAGRAPH_SPACING_OPTIONS.map((option) => <button key={option.value} type="button"
+            className={state.paragraphSpacing === option.value ? 'tool-spacing-option active' : 'tool-spacing-option'}
+            aria-pressed={state.paragraphSpacing === option.value}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              runToolbarCommand((chain) => { chain.updateAttributes('paragraph', { paragraphSpacing: option.value }) })
+              setParagraphSpacingOpen(false)
+            }}>
+            <span>{option.label}</span><small>{option.value} px</small>
+          </button>)}
+        </div>,
+        document.body,
+      )}
     </div>
 
     <span className="tool-divider" aria-hidden="true"/>

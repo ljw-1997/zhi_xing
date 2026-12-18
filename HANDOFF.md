@@ -465,3 +465,8 @@ The page heading band above the two-column notes/editor work area has been remov
 ## Current handoff — Stage 45
 
 The note title is now a standalone prominent heading row above the metadata and formatting controls. The status row starts with folder context and continues with tags, updated time/sync state, and note actions. The formatting toolbar remains one horizontal line, visually organized by light separators and a soft sage surface; it keeps every existing command and uses horizontal scrolling when the editor column is too narrow. Tiptap selection restoration, color and spacing menus, paragraph formatting, media insertion, undo/redo, auto-save, cloud-conflict handling, offline draft recovery, and the four resizable status groups remain intact. The local status-bar layout preference key is versioned to v2 to start with proportions suited to the new group structure. Frontend-only; no Supabase or user data changes.
+
+
+## Current handoff — Stage 46
+
+Color and paragraph-spacing popovers are rendered as viewport-positioned floating layers so the single-row horizontally scrollable toolbar cannot clip them. They close on outside interaction, scroll, or viewport resize. Their editor commands and selection restoration behavior are unchanged. Frontend-only; no backend or user data changes.
