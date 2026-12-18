@@ -115,6 +115,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
+  const workspaceRef = useRef<HTMLDivElement>(null)
   const documentsRef = useRef<KnowledgeDocument[]>([])
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
@@ -765,7 +766,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   useEffect(() => {
     function onFullscreenChange() {
-      const isNativeFullscreen = document.fullscreenElement === noteEditorRef.current
+      const isNativeFullscreen = document.fullscreenElement === workspaceRef.current
       if (isNativeFullscreen) {
         setCssFullscreenFallback(false)
         setIsEditorFullscreen(true)
@@ -1138,7 +1139,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }
 
   async function toggleEditorFullscreen() {
-    const target = noteEditorRef.current
+    const target = workspaceRef.current
     if (!target) return
 
     if (isEditorFullscreen) {
@@ -1169,7 +1170,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
-  return <div className={cssFullscreenFallback ? 'knowledge-shell editor-fullscreen-fallback' : 'knowledge-shell'}>
+  return <div ref={workspaceRef} className={cssFullscreenFallback ? 'knowledge-shell editor-fullscreen-fallback' : 'knowledge-shell'}>
     <aside className="knowledge-sidebar">
       <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
       <div className="sidebar-label">知识空间</div>
