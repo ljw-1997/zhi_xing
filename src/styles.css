@@ -23,8 +23,8 @@
 
 
 /* Knowledge workspace */
-.knowledge-shell{width:min(1480px,calc(100% - 40px));min-height:100vh;margin:0 auto;display:grid;grid-template-columns:228px minmax(0,1fr);background:#f7f9f6}
-.knowledge-sidebar{position:relative;min-height:100vh;display:flex;flex-direction:column;padding:25px 17px 17px;border-right:1px solid var(--line);background:#fbfcfa}
+.knowledge-shell{width:min(1480px,calc(100% - 40px));min-height:100vh;margin:0 auto;display:grid;grid-template-columns:200px minmax(0,1fr);background:#f7f9f6}
+.knowledge-sidebar{position:relative;min-height:100vh;display:flex;flex-direction:column;padding:25px 15px 17px;border-right:1px solid var(--line);background:#fbfcfa}
 .knowledge-brand{display:flex;align-items:center;gap:11px;padding:0 5px 26px}
 .knowledge-brand b{display:block;font-size:16px;line-height:1.2;letter-spacing:.08em}
 .new-note-button{height:42px;display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:28px;border:0;border-radius:11px;background:var(--dark);color:#f5f8f3;font-size:12px;font-weight:600;box-shadow:0 8px 18px #1e3a3418;transition:.2s}
@@ -57,7 +57,7 @@
 .create-note-action{height:40px;display:flex;align-items:center;gap:9px;padding:0 15px;border:0;border-radius:10px;background:var(--dark);color:#f6f8f4;font-size:11px;font-weight:600;transition:.2s}
 .knowledge-alert{display:flex;align-items:center;gap:8px;margin:-8px 0 15px;padding:11px 13px;border-radius:9px;font-size:11px;line-height:1.6}
 .error-alert{border:1px solid #f0d8d4;background:#fff6f4;color:#a84f48}.success-alert{border:1px solid #e2ece1;background:#f5faf3;color:#64816a}
-.knowledge-workarea{min-height:580px;display:grid;grid-template-columns:minmax(245px,.72fr) minmax(0,1.55fr);gap:14px}
+.knowledge-workarea{min-height:580px;display:grid;grid-template-columns:minmax(245px,.68fr) minmax(0,1.7fr);gap:14px}
 .notes-panel,.editor-panel{min-width:0;border:1px solid #e8eee7;border-radius:16px;background:#ffffffd9;box-shadow:0 10px 34px #233e5108}
 .notes-panel{display:flex;flex-direction:column;overflow:hidden}.panel-heading{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 17px;border-bottom:1px solid #edf1ec;color:#7f8f83}
 .panel-heading>div{display:flex;align-items:center;gap:9px}.panel-heading b{color:#52675a;font-size:11px}.panel-heading span{padding:3px 7px;border-radius:6px;background:#f0f4ef;color:#98a59b;font-size:9px}
@@ -108,7 +108,7 @@
 .folder-dialog input:focus{border-color:#91ae94;box-shadow:0 0 0 3px #739b7920}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:21px}
 .dialog-actions button{height:36px;padding:0 13px;border-radius:8px;font-size:10px;font-weight:600}.dialog-cancel{border:1px solid #e2e9e1;background:white;color:#75867a}
 .dialog-confirm{border:0;background:#2e5144;color:white}.dialog-confirm:disabled{opacity:.55;cursor:not-allowed}
-@media(max-width:1100px){.knowledge-shell{width:100%;grid-template-columns:210px minmax(0,1fr)}.knowledge-content{width:calc(100% - 42px)}.knowledge-topbar{padding:0 22px}.knowledge-workarea{grid-template-columns:minmax(220px,.78fr) minmax(0,1.35fr)}.note-editor{padding:22px 21px 16px}}
+@media(max-width:1100px){.knowledge-shell{width:100%;grid-template-columns:190px minmax(0,1fr)}.knowledge-content{width:calc(100% - 42px)}.knowledge-topbar{padding:0 22px}.knowledge-workarea{grid-template-columns:minmax(210px,.68fr) minmax(0,1.55fr)}.note-editor{padding:22px 21px 16px}}
 @media(max-width:760px){.knowledge-shell{display:flex;flex-direction:column}.knowledge-sidebar{min-height:0;padding:14px 17px 10px;border-right:0;border-bottom:1px solid var(--line)}.knowledge-brand{padding:0 3px 13px}.knowledge-brand .brand-mark{width:34px;height:34px}
 .new-note-button{position:absolute;top:14px;right:17px;width:132px;height:34px;margin:0;font-size:10px}.sidebar-label{display:none}.knowledge-nav{display:flex;gap:6px}.nav-item{width:auto;flex:1;height:34px;justify-content:center;padding:0 8px;font-size:10px}.nav-item small{display:none}
 .folder-section{margin-top:12px}.folder-section-heading{padding-bottom:6px}.folder-row{display:inline-flex;width:auto;margin-right:5px}.folder-row .folder-item{width:auto;max-width:180px;height:29px;padding:0 8px;font-size:10px}.folder-row .folder-item small,.folder-delete{display:none}.folder-empty{display:inline-block;margin:3px 8px}
