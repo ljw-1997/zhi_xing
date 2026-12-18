@@ -348,3 +348,32 @@ alter default privileges for role postgres
 - 保留桌面双栏、移动端紧凑布局及短视口的间距收紧，不新增常态滚动条。
 - 仅追加前端 CSS 覆盖规则；无 JSX 业务逻辑、备份格式、Supabase、数据库、Storage 或个人数据改动。
 - 标准布局已完成源码/级联检查；不同屏幕高度以及恢复校验/恢复进度状态仍需真实浏览器视觉回归。
+
+
+## 2026-12-18 — 全量工程复审与残余代码清理（三次复核）
+
+### 审计基线与覆盖范围
+
+- 以回退提交 `2093536f5cfcb308f33150d5bdf107e3bab3d492` 为应用代码基线；清理提交只调整两份 CSS，未继续叠加任何产品功能或主题改动。
+- 当前 Git tree 为 67 个条目（55 个受跟踪文件、12 个目录）；复核 React/TypeScript 入口、5 个知识库组件、10 个 service 模块、3 个 Node 测试、两份 CSS、Vite/TypeScript 配置、package/lock、GitHub Actions、静态 favicon、文档及 13 个 Supabase migration。
+- 从 `src/main.tsx` 及三份测试入口核对 import graph：业务组件、service 和测试均有入口/调用链；`index.html` 引用 favicon，tsconfig/Vite/Pages 配置均有实际构建用途。未发现可确认孤立的业务代码文件、测试文件或静态资源。
+- `package.json` 与 lockfile 根依赖版本一致。没有删除依赖：`@tiptap/pm` 虽无业务源码直接 import，但它是当前 `@tiptap/core` / `@tiptap/react` 的 peer dependency，并由 Starter Kit 依赖，不能视为多余包。
+- 全部 TypeScript/TSX 和测试文件重新扫描，未发现 `TODO`、`FIXME`、`XXX`、`debugger` 或 `console.log`。Auth session 恢复失败的 `console.error` 是必要错误日志，予以保留。
+
+### 已执行的清理
+
+- `src/styles.css`：删除 78 个无引用规则块、90 个失效选择器分支，文件从 74,167 字符降至 58,173 字符。
+- `src/modules/knowledge/workspace-layout.css`：删除 47 个无引用规则块/选择器分支，文件从 92,006 字符降至 85,244 字符。
+- 合计清除 125 个规则块及 137 个旧选择器分支，减少约 22.8 KB 样式文本。清理内容包括已撤下的旧页面模块、旧笔记属性/摘要行、旧提示横幅、旧编辑器外框/底栏、旧标签编辑器和旧状态栏分组/版本控件等。
+- 选择器以当前 JSX/DOM 类名与动态状态类交叉核验；保留 Tiptap/ProseMirror 生成的编辑器类、使用状态变量组合的用量告警/批量选择状态、移动端和短视口布局、sticky 与媒体查询覆盖。没有按重复选择器机械合并 CSS。
+- 没有删除任何源码、service、测试、配置、静态资源或 migration；没有更改 SQL、数据库 schema、RLS、Storage、备份格式、用户数据或依赖版本。
+
+### 自动检查与验收边界
+
+- 目标 CI 工作流包含依赖安装与 `npm audit --audit-level=high`、Node 单元测试（15 项）、Supabase 前端配置校验、严格 TypeScript/Vite build、Pages artifact upload 和 GitHub Pages deploy；本轮最终提交的 Actions 结果应以其 head SHA 与 run conclusion 核验。
+- 当前源码审查属于远端静态审查；没有执行真实浏览器视觉回归。桌面/平板/窄屏手机、短视口、弹窗恢复校验/上传进度、编辑器顶部吸附和附件上传/下载/删除仍需手工验收。
+- 本轮未访问 Supabase Dashboard 查询实时 migration history 或 RLS 状态，也没有执行任何云端数据写入。
+
+### 本轮结论
+
+清理范围限定为有明确证据未被当前 JSX/DOM 使用的旧 CSS。全部业务代码与数据库迁移均保留；后续样式整理应以浏览器视觉基线为前提。

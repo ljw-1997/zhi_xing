@@ -599,3 +599,14 @@
 - [x] 保留屏幕高度上限和短视口紧凑间距，不引入常态滚动条。
 - [x] 仅修改前端 CSS，不涉及备份逻辑、Supabase、数据库、Storage 或用户数据。
 - [ ] 需真实浏览器检查不同视口、恢复校验结果与恢复进度状态下的内容完整可见性。
+
+
+## Stage 50 — 全量工程复审与残余代码清理（2026-12-18）
+
+- [x] 以回退基线 `2093536f5cfcb308f33150d5bdf107e3bab3d492` 重新盘点 Git tree、入口依赖关系、组件/service、测试、配置、部署工作流和 Supabase migrations。
+- [x] 对照当前 JSX/DOM 类名清理两份 CSS 中已无引用的旧版 UI 选择器：`src/styles.css` 移除 90 个选择器分支；`workspace-layout.css` 移除 47 个选择器分支。保留动态状态、Tiptap/ProseMirror、媒体查询、sticky 和当前布局样式。
+- [x] 全部 TypeScript/TSX 模块均处于入口或测试引用链中；未发现可确认孤立的业务源码、service、测试或静态资源文件。
+- [x] 保留全部 13 个 Supabase migrations；不重写历史迁移，不更改 schema、RLS、Storage policy 或云端用户数据。
+- [x] 核对 package.json / package-lock.json 根依赖一致；所有直接依赖均有运行时/peer 用途，`@tiptap/pm` 保留为 Tiptap peer dependency。
+- [x] 全部 TypeScript/TSX 和测试文件扫描未发现 TODO、FIXME、XXX、debugger 或 console.log；Auth session 恢复失败的 console.error 保留为必要错误日志。
+- [ ] 真实浏览器桌面/平板/手机视觉回归、短视口、编辑器吸附、弹窗恢复进度和媒体上传 E2E 仍需手工验收；CI 不替代该项。

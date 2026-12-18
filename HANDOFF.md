@@ -5,8 +5,8 @@
 ### 仓库与代码审计基线
 
 - 仓库：`ljw-1997/zhi_xing`，分支：`main`。
-- 本次源码审计基线：`02ce4d88264b7484c7965fd9784e16d6d133c4be`；本轮随后提交的文档同步只修改 Markdown，不改应用代码。
-- 对应 GitHub Actions Run `50239307944` 已完成 success：`npm ci`、`npm audit --audit-level=high`、15/15 Node 单元测试、Supabase 前端配置校验、TypeScript、Vite build、Pages artifact 与 Deploy 全部通过。
+- 本轮应用基线：`2093536f5cfcb308f33150d5bdf107e3bab3d492`；本次后续只执行经当前 JSX/DOM 引用核对确认的 CSS 残余清理（提交 `a444a0c725708371b718d6da16c7048ed5195148`、`f333f6f66bebc944e9f9e379568698e507efa15d`），未改动 JSX/TSX 业务逻辑、数据模型、依赖版本或 Supabase。
+- 本轮 CI 验证范围：`npm ci`、`npm audit --audit-level=high`、15 项 Node 单元测试、Supabase 前端配置校验、TypeScript/Vite build、Pages artifact upload 与 Deploy；请以当前 `main` 最新 head SHA 对应的 GitHub Actions conclusion 为准。
 - 线上地址：https://ljw-1997.github.io/zhi_xing/。
 - 技术边界：GitHub Pages 静态前端 + Supabase；不使用 Cloudflare 或自建服务器。纯前端调整不得触碰 Supabase schema、迁移或用户数据。
 
@@ -33,7 +33,7 @@
 - 大屏弹窗的工作区覆盖层是 `.knowledge-workarea.editor-expanded-workarea`；关闭遮罩按钮 `.editor-expanded-backdrop` 必须作为 workarea 直接子节点，位于 `.editor-panel` 外部，避免被弹窗裁切。
 - 展开状态下正文容器宽度不依赖 `.notes-collapsed`；笔记列表展开/折叠进入大屏编辑时，使用同一正文宽度规则。手机端取消桌面弹窗外边距与圆角。
 - 状态栏与工具栏的 CSS 由 `src/modules/knowledge/workspace-layout.css` 和 `src/styles.css` 共同决定；按 `src/main.tsx` 导入顺序加载。调整 sticky 或横向工具栏前必须检查级联覆盖。
-- 两份 CSS 已清理确认未被当前 JSX 使用的旧规则，但仍有历史覆盖和断点规则。不要仅因选择器重复就机械删除；先验证桌面/移动端级联结果。
+- 两份 CSS 已于 2026-12-18 按当前 JSX/DOM 引用再次清理：全局样式移除 90 个旧选择器分支，工作台样式移除 47 个旧选择器分支。仍保留动态状态、Tiptap/ProseMirror 类、响应式断点、sticky 与当前布局覆盖；禁止仅因规则重复就机械合并。
 
 ### 目录与模块边界
 
@@ -500,3 +500,8 @@ The “数据与备份” dialog uses a compact two-column dashboard on desktop:
 ## Current handoff — Stage 49 — Content-sized data management dialog
 
 The data-management dialog is now content-sized instead of being forced to a tall fixed height. The backup and restore cards stack naturally in the left column; the usage card takes only the height its content needs in the right column. The dashboard remains two-column on desktop and uses compact responsive cards on mobile. The viewport maximum and short-height density rules remain. No dialog/body scrollbars are introduced for the standard layout. Browser visual regression for short viewports and restore-progress states remains pending.
+
+
+## Current handoff — Stage 50 — Full repository review and residual cleanup
+
+The rollback application baseline is commit `2093536f5cfcb308f33150d5bdf107e3bab3d492`. Follow-up cleanup only removed stale CSS selectors in `src/styles.css` and `src/modules/knowledge/workspace-layout.css`; the React/TypeScript implementation, test suite, package versions, Supabase migrations, database schema, RLS, Storage policies, backup format, and user data were not changed. Every tracked source module and test remains reachable from the app or test entry points. All 13 migrations and all declared dependencies remain; `@tiptap/pm` is retained because it is a Tiptap peer dependency. A fresh source scan found no TODO/FIXME/XXX/debugger/console.log. Browser-based responsive and interaction regression is still pending and must not be inferred from CI success.
