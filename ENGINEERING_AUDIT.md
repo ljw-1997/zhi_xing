@@ -291,3 +291,20 @@ alter default privileges for role postgres
 - 颜色选择面板和段间距菜单采用独立视口浮层，避免父级单行横向滚动工具栏裁切。
 - 浮层在点击外部、滚动和窗口缩放时关闭，命令执行与 Tiptap 选区恢复保持不变。
 - 纯前端调整，不修改云端数据或后端权限。
+
+
+## 2026-12-18 — 仓库残余代码、文件与文档复核
+
+### 范围与结果
+
+- 盘点 main 分支 53 个文件，覆盖 React/TypeScript、两份主要 CSS、服务层、测试、依赖清单、Vite/TypeScript 配置、GitHub Actions、Supabase migrations 与 Markdown 文档。
+- 核对最新 main HEAD 与发布工作流：HEAD `18242c0894237fdf951c21a80d16a550c40d2462`；Run #224（50202142090）Build 和 Deploy 均成功。
+- TypeScript 配置启用 `strict`、`noUnusedLocals` 与 `noUnusedParameters`；关键业务模块未发现 TODO/FIXME、debugger 或调试 console 残留。
+- GitHub 代码搜索未发现全屏编辑功能残留；全屏功能的按钮、状态与布局已移除。
+- 修正 HANDOFF.md 中已过期的发布 HEAD、Run ID、阶段号和功能状态；明确全屏编辑已移除，并补充当前生命周期不变量及验收边界。
+- 未发现足以证明可安全删除的业务源码文件或生产依赖。Supabase migration 属于已应用的数据库演进历史，不应删除或改写。
+- 两份 CSS 含有历史阶段覆盖规则。由于 CSS 级联、响应式断点和 sticky 布局相互依赖，在缺少浏览器视觉回归的情况下不做机械合并/去重，避免改变现有功能与布局。
+
+### 本轮处理原则
+
+只清理确认过期的交接文档信息；没有删除业务模块、依赖、测试、迁移或静态资源。后续若要压缩 CSS，应先建立桌面/移动端视觉基线，再逐组迁移规则并对照截图和交互回归。
