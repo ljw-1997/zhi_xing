@@ -116,12 +116,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [notesCollapsed, setNotesCollapsed] = useState(false)
   const [mobileNotesDrawerOpen, setMobileNotesDrawerOpen] = useState(false)
-  const [mobileNoteInfoOpen, setMobileNoteInfoOpen] = useState(false)
   const [mobileNavigationCollapsed, setMobileNavigationCollapsed] = useState(false)
-  useEffect(() => {
-    setMobileNoteInfoOpen(false)
-  }, [selectedDocumentId])
-
   useEffect(() => {
     if (!expandedEditorOpen) return
     const previousOverflow = document.body.style.overflow
@@ -1366,69 +1361,55 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <section className="editor-panel">
             {activeDocument ? <>
               <div
-                className={['note-editor', mobileNoteInfoOpen && 'mobile-note-info-visible', expandedEditorOpen && 'editor-expanded'].filter(Boolean).join(' ')}
+                className={['note-editor', expandedEditorOpen && 'editor-expanded'].filter(Boolean).join(' ')}
                 ref={noteEditorRef}
                 role={expandedEditorOpen ? 'dialog' : undefined}
                 aria-modal={expandedEditorOpen ? true : undefined}
                 aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
               >
-                <div className="note-title-row" role="group" aria-label="笔记标题与属性">
-                  {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                <div className="note-title-row" role="group" aria-label="笔记标题、分类、标签与操作">
                   <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
-                  <div className="note-title-properties" aria-label="分类与标签">
-                    <span className="note-title-slash" aria-hidden="true">/</span>
-                    <label className="statusbar-folder note-header-folder" title="笔记分类">
-                      <Folder size={13} aria-hidden="true"/>
-                      <select className="note-header-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
-                        <option value="">未分类</option>
-                        {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
-                      </select>
-                      <ChevronDown size={12} aria-hidden="true"/>
-                    </label>
-                    <div className={statusbarTagsExpanded ? 'note-header-tags statusbar-tags expanded' : 'note-header-tags statusbar-tags'} aria-label="笔记标签">
-                      <Tag size={13} aria-hidden="true"/>
-                      <div className="note-header-tag-list" aria-label="标签列表">
-                        {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                  <div className="note-controls-row">
+                    <div className="note-title-properties" aria-label="分类与标签">
+                      <label className="statusbar-folder note-header-folder" title="笔记分类">
+                        <Folder size={13} aria-hidden="true"/>
+                        <select className="note-header-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
+                          <option value="">未分类</option>
+                          {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
+                        </select>
+                        <ChevronDown size={12} aria-hidden="true"/>
+                      </label>
+                      <div className={statusbarTagsExpanded ? 'note-header-tags statusbar-tags expanded' : 'note-header-tags statusbar-tags'} aria-label="笔记标签">
+                        <Tag size={13} aria-hidden="true"/>
+                        <div className="note-header-tag-list" aria-label="标签列表">
+                          {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
+                        </div>
+                        {statusbarTagDisplay.canExpand && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={statusbarTagsExpanded} aria-label={statusbarTagsExpanded ? '收起其余标签' : '查看其余 ' + statusbarTagDisplay.remainingCount + ' 个标签'} title={statusbarTagsExpanded ? '收起标签' : '还有 ' + statusbarTagDisplay.remainingCount + ' 个标签'}>{statusbarTagsExpanded ? '收起' : '+' + statusbarTagDisplay.remainingCount}</button>}
+                        <input className="note-header-tag-input" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                       </div>
-                      {statusbarTagDisplay.canExpand && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={statusbarTagsExpanded} aria-label={statusbarTagsExpanded ? '收起其余标签' : '查看其余 ' + statusbarTagDisplay.remainingCount + ' 个标签'} title={statusbarTagsExpanded ? '收起标签' : '还有 ' + statusbarTagDisplay.remainingCount + ' 个标签'}>{statusbarTagsExpanded ? '收起' : '+' + statusbarTagDisplay.remainingCount}</button>}
-                      <input className="note-header-tag-input" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
                     </div>
-                  </div>
-                  <div className="note-header-actions" aria-label="笔记操作">
-                    <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} type="button" onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={15} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
-                    <details className="note-more-actions">
-                      <summary className="note-more-actions-trigger" aria-label="更多操作" title="更多操作"><MoreHorizontal size={17}/></summary>
-                      <div className="note-more-actions-menu" role="menu" aria-label="更多笔记操作">
-                        {localDraftAvailable && !showLocalDraftToast && <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); restoreLocalDraft() }}>恢复本机草稿</button>}
-                        <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void toggleArchive() }}>{activeDocument.is_archived ? '恢复笔记' : '归档笔记'}</button>
-                        <button type="button" role="menuitem" className="danger" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteDocument() }}>删除笔记</button>
+                    <div className="note-title-tools">
+                      <div className="note-header-actions" aria-label="笔记操作">
+                        <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} type="button" onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={15} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
+                        <details className="note-more-actions">
+                          <summary className="note-more-actions-trigger" aria-label="更多操作" title="更多操作"><MoreHorizontal size={17}/></summary>
+                          <div className="note-more-actions-menu" role="menu" aria-label="更多笔记操作">
+                            {localDraftAvailable && !showLocalDraftToast && <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); restoreLocalDraft() }}>恢复本机草稿</button>}
+                            <button type="button" role="menuitem" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void toggleArchive() }}>{activeDocument.is_archived ? '恢复笔记' : '归档笔记'}</button>
+                            <button type="button" role="menuitem" className="danger" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void deleteDocument() }}>删除笔记</button>
+                          </div>
+                        </details>
+                        {conflict
+                          ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={15}/></button>
+                          : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
                       </div>
-                    </details>
-                    {conflict
-                      ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={15}/></button>
-                      : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
-                  </div>
-                  <div className="note-title-utility-actions">
-                    {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? '展开顶部与分类导航' : '收起顶部与分类导航'} title={mobileNavigationCollapsed ? '展开导航' : '收起导航'}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
-                    {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表" title="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
-                    <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
-                    <button type="button" className="mobile-note-info-button" onClick={() => setMobileNoteInfoOpen((open) => !open)} aria-controls="mobile-note-properties" aria-expanded={mobileNoteInfoOpen} aria-label={mobileNoteInfoOpen ? '收起笔记元信息' : '显示笔记元信息'} title={mobileNoteInfoOpen ? '收起元信息' : '笔记元信息'}><Info size={15}/></button>
-                  </div>
-                </div>
-                <div
-                  id="mobile-note-properties"
-                  className={['note-statusbar', mobileNoteInfoOpen && 'mobile-note-info-open'].filter(Boolean).join(' ')}
-                  role="group"
-                  aria-label="笔记更新时间与同步状态"
-                >
-                  <div className="statusbar-meta">
-                    <span className="statusbar-updated" title="最后更新时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
-                    <span className="statusbar-meta-divider" aria-hidden="true"/>
-                    <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
-                      title={saving ? '正在保存到云端' : mediaUploading ? (mediaUploadProgress?.fileName ?? '正在上传媒体') + (mediaUploadProgress?.progress.stage === 'retrying' ? ' · 网络波动，正在自动重试' : '') : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
-                      {saving ? '保存中' : mediaUploading ? (mediaUploadProgress?.progress.stage === 'retrying' ? '重试 ' : '上传 ') + (mediaUploadProgress?.progress.percent ?? 0) + '%' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
-                      {mediaUploading && mediaUploadProgress && <progress className="statusbar-upload-progress" max={100} value={mediaUploadProgress.progress.percent} aria-label="媒体上传进度"/>}
-                    </span>
+                      <div className="note-title-utility-actions" aria-label="编辑器工具">
+                        {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                        {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? '展开顶部与分类导航' : '收起顶部与分类导航'} title={mobileNavigationCollapsed ? '展开导航' : '收起导航'}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
+                        {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表" title="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
+                        <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <KnowledgeEditor
@@ -1445,7 +1426,22 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             </> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}{!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle mobile-navigation-toggle-empty" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>} {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button mobile-notes-open-empty" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen}><FileText size={14}/><span>打开笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
-        <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
+        <div className="knowledge-footnote">
+          <span className="knowledge-footnote-storage"><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span>
+          <div className="knowledge-footnote-right">
+            {activeDocument && <div className="knowledge-footnote-status" role="group" aria-label="笔记修改时间与同步状态">
+              <div className="statusbar-meta">
+                <span className="statusbar-updated" title="最后修改时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
+                <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
+                  title={saving ? '正在保存到云端' : mediaUploading ? (mediaUploadProgress?.fileName ?? '正在上传媒体') + (mediaUploadProgress?.progress.stage === 'retrying' ? ' · 网络波动，正在自动重试' : '') : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
+                  {saving ? '保存中' : mediaUploading ? (mediaUploadProgress?.progress.stage === 'retrying' ? '重试 ' : '上传 ') + (mediaUploadProgress?.progress.percent ?? 0) + '%' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
+                  {mediaUploading && mediaUploadProgress && <progress className="statusbar-upload-progress" max={100} value={mediaUploadProgress.progress.percent} aria-label="媒体上传进度"/>}
+                </span>
+              </div>
+            </div>}
+            <span className="knowledge-footnote-shortcuts">Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span>
+          </div>
+        </div>
       </div>
     </main>
 
