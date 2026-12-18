@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type UIEvent as ReactUIEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type UIEvent as ReactUIEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
@@ -131,8 +131,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       return
     }
     const scrollDelta = nextScrollTop - mobileLastScrollTopRef.current
-    if (nextScrollTop <= 10 || scrollDelta < -5) setMobileTopbarHidden(false)
-    else if (scrollDelta > 6) setMobileTopbarHidden(true)
+    // Use a wider hysteresis band and avoid hiding near the top to prevent direction flicker.
+    if (nextScrollTop <= 10 || scrollDelta < -18) setMobileTopbarHidden(false)
+    else if (nextScrollTop > 80 && scrollDelta > 12) setMobileTopbarHidden(true)
     mobileLastScrollTopRef.current = nextScrollTop
   }, [])
   const documentsRef = useRef<KnowledgeDocument[]>([])
@@ -152,6 +153,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setMobileTopbarHidden(false)
     mobileLastScrollTopRef.current = 0
   }, [selectedDocumentId])
+  useLayoutEffect(() => {
+    // A sidebar/topbar visibility change changes the scrollport height once.
+    // Rebase before paint so that the resulting scrollTop correction is not
+    // mistaken for a real upward gesture and does not immediately reverse it.
+    mobileLastScrollTopRef.current = noteEditorRef.current?.scrollTop ?? 0
+  }, [mobileTopbarHidden])
   useEffect(() => {
     const mobileViewport = window.matchMedia('(max-width: 760px)')
     const handleViewportChange = () => {

@@ -3523,7 +3523,7 @@
     justify-content: flex-end;
     padding: 0 10px;
     overflow: hidden;
-    transition: height .2s ease, min-height .2s ease, flex-basis .2s ease, opacity .16s ease, padding .2s ease, border-color .2s ease;
+    transition: opacity .14s ease, transform .14s ease;
   }
 
   .knowledge-topbar > .breadcrumbs,
@@ -3558,6 +3558,7 @@
     padding-bottom: 0;
     border-bottom-width: 0;
     opacity: 0;
+    transform: translateY(-6px);
     pointer-events: none;
   }
 
@@ -3694,7 +3695,8 @@
 /* The mobile folder/category navigator follows the same scroll-away behavior as the app topbar. */
 @media (max-width: 760px) {
   .knowledge-sidebar {
-    transition: max-height .22s ease, flex-basis .22s ease, padding .22s ease, opacity .16s ease, border-color .22s ease;
+    /* Collapse geometry immediately; animate only paint properties to avoid scrollport feedback. */
+    transition: opacity .14s ease, transform .14s ease;
   }
 
   .knowledge-shell.mobile-topbar-hidden > .knowledge-sidebar {
@@ -3706,6 +3708,7 @@
     padding-bottom: 0;
     border-bottom-width: 0;
     opacity: 0;
+    transform: translateY(-8px);
     overflow: hidden;
     pointer-events: none;
   }
