@@ -322,10 +322,17 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
 
   const attachments: PreparedBackup['attachments'] = []
   for (const record of manifest.files.filter((item) => item.path.startsWith('attachments/'))) {
+    const contentType = attachmentMimeTypes.get(record.path)!
+    const sourceBlob = loaded.get(record.path)!
+    // JSZip may label extracted blobs as application/octet-stream; set the
+    // canonical type on the Blob itself as well as the Storage upload metadata.
+    const blob = sourceBlob.type === contentType
+      ? sourceBlob
+      : new Blob([sourceBlob], { type: contentType })
     attachments.push({
       relativePath: record.path.slice('attachments/'.length),
-      blob: loaded.get(record.path)!,
-      contentType: attachmentMimeTypes.get(record.path)!,
+      blob,
+      contentType,
     })
   }
   if (attachments.length !== manifest.counts.attachments) throw new Error('附件数量与清单不一致。')
