@@ -225,13 +225,6 @@ function getFloatingMenuPosition(anchor: HTMLElement, width: number, height: num
   return { top, left }
 }
 
-function getEditorPopoverContainer(anchor: HTMLElement | null): Element {
-  const fullscreenElement = document.fullscreenElement
-  return fullscreenElement && anchor && fullscreenElement.contains(anchor)
-    ? fullscreenElement
-    : document.body
-}
-
 function ColorMenu({
   kind, active, runCommand,
 }: {
@@ -296,7 +289,7 @@ function ColorMenu({
             setOpen(false)
           }}>清除</button>
       </div>,
-      getEditorPopoverContainer(triggerRef.current),
+      document.body,
     )}
   </div>
 }
@@ -553,7 +546,7 @@ export function KnowledgeToolbar({
             <span>{option.label}</span><small>{option.value} px</small>
           </button>)}
         </div>,
-        getEditorPopoverContainer(spacingTriggerRef.current),
+        document.body,
       )}
     </div>
 
