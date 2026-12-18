@@ -5,7 +5,7 @@ import {
   type KnowledgeFolder,
 } from '../types'
 
-const DOCUMENT_COLUMNS = 'id,user_id,folder_id,title,content_json,summary,tags,is_favorite,is_archived,version,created_at,updated_at'
+const DOCUMENT_COLUMNS = 'id,user_id,folder_id,title,content_json,summary,tags,is_favorite,is_archived,is_pinned,version,created_at,updated_at'
 
 export async function listKnowledgeFolders(client: SupabaseClient): Promise<KnowledgeFolder[]> {
   const { data, error } = await client
@@ -20,6 +20,7 @@ export async function listKnowledgeDocuments(client: SupabaseClient): Promise<Kn
   const { data, error } = await client
     .from('knowledge_documents')
     .select(DOCUMENT_COLUMNS)
+    .order('is_pinned', { ascending: false })
     .order('updated_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as KnowledgeDocument[]
@@ -80,7 +81,7 @@ export async function updateKnowledgeDocument(
   client: SupabaseClient,
   userId: string,
   document: Pick<KnowledgeDocument, 'id' | 'version'>,
-  patch: Partial<Pick<KnowledgeDocument, 'title' | 'content_json' | 'folder_id' | 'tags' | 'is_favorite' | 'is_archived'>>,
+  patch: Partial<Pick<KnowledgeDocument, 'title' | 'content_json' | 'folder_id' | 'tags' | 'is_favorite' | 'is_archived' | 'is_pinned'>>,
 ): Promise<KnowledgeDocument | null> {
   const { data, error } = await client
     .from('knowledge_documents')

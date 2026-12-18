@@ -22,6 +22,7 @@ type DocumentRow = {
   tags: string[]
   is_favorite: boolean
   is_archived: boolean
+  is_pinned: boolean
   version: number
   created_at: string
   updated_at: string
@@ -283,10 +284,13 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
         !document.title.trim() || document.title.length > 180 || !document.content_json ||
         document.content_json.type !== 'doc' || !Array.isArray(document.tags) ||
         typeof document.is_favorite !== 'boolean' || typeof document.is_archived !== 'boolean' ||
+        (document.is_pinned !== undefined && typeof document.is_pinned !== 'boolean') ||
         documentIds.has(document.id) ||
         (document.folder_id !== null && !folderIds.has(document.folder_id))) {
       throw new Error('备份中存在无效笔记或文件夹关联。')
     }
+    // Backups created before pinning was introduced restore as unpinned.
+    document.is_pinned = document.is_pinned === true
     documentIds.add(document.id)
   }
 

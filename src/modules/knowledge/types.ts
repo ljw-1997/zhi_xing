@@ -23,6 +23,7 @@ export interface KnowledgeDocument {
   tags: string[]
   is_favorite: boolean
   is_archived: boolean
+  is_pinned: boolean
   version: number
   created_at: string
   updated_at: string

@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, ArchiveRestore, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Pencil, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, LogOut, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -56,6 +56,14 @@ function formatStatusbarDateTime(value: string) {
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
+}
+
+function sortKnowledgeDocuments(items: KnowledgeDocument[]): KnowledgeDocument[] {
+  return [...items].sort((a, b) => {
+    const pinOrder = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+    if (pinOrder !== 0) return pinOrder
+    return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+  })
 }
 
 function normalizeTags(value: string): string[] {
@@ -116,6 +124,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
   const documentsRef = useRef<KnowledgeDocument[]>([])
+  const pinningDocumentIdsRef = useRef(new Set<string>())
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
   const refreshPromiseRef = useRef<Promise<boolean> | null>(null)
@@ -129,6 +138,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [showAllStatusTags, setShowAllStatusTags] = useState(false)
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
+  const [pinningDocumentIds, setPinningDocumentIds] = useState<string[]>([])
   const [mediaUploading, setMediaUploading] = useState(false)
   const [mediaUploadProgress, setMediaUploadProgress] = useState<{ fileName: string; progress: StorageUploadProgress } | null>(null)
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
@@ -295,11 +305,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const applyDocumentRecord = useCallback((updated: KnowledgeDocument) => {
     const current = documentsRef.current
-    if (current.some((item) => item.id === updated.id)) documentsRef.current = current.map((item) => item.id === updated.id ? updated : item)
-    else documentsRef.current = [updated, ...current]
-    setDocuments((state) => state.some((item) => item.id === updated.id)
-      ? state.map((item) => item.id === updated.id ? updated : item)
-      : [updated, ...state])
+    const next = sortKnowledgeDocuments(current.some((item) => item.id === updated.id)
+      ? current.map((item) => item.id === updated.id ? updated : item)
+      : [...current, updated])
+    documentsRef.current = next
+    setDocuments(next)
   }, [])
 
   const activeDocument = useMemo(
@@ -1069,6 +1079,38 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }
 
+  async function togglePinned(documentId: string) {
+    if (pinningDocumentIdsRef.current.has(documentId)) return
+    const source = documentsRef.current.find((item) => item.id === documentId)
+    if (!source) return
+
+    pinningDocumentIdsRef.current.add(documentId)
+    setPinningDocumentIds((current) => [...current, documentId])
+    setError('')
+    try {
+      if (selectedDocumentIdRef.current === documentId) {
+        const saved = await persistDraft()
+        if (!saved) return
+      }
+      const latest = documentsRef.current.find((item) => item.id === documentId) ?? source
+      const updated = await updateKnowledgeDocument(client, userId, latest, {
+        is_pinned: !latest.is_pinned,
+      })
+      if (!updated) {
+        setDocumentConflict(documentId, true)
+        setError('笔记刚刚在其他窗口更新，已暂停置顶操作。请载入云端版本后继续。')
+        return
+      }
+      applyDocumentRecord(updated)
+      setNotice(updated.is_pinned ? '笔记已置顶' : '已取消置顶')
+    } catch (pinError) {
+      setError('更新置顶状态失败：' + getErrorMessage(pinError))
+    } finally {
+      pinningDocumentIdsRef.current.delete(documentId)
+      setPinningDocumentIds((current) => current.filter((id) => id !== documentId))
+    }
+  }
+
   async function moveDocument(folderId: string) {
     if (!activeDocument) return
     const saved = await persistDraft()
@@ -1197,13 +1239,25 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
                 <div className="notes-list">{visibleDocuments.map((document) => {
                   const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
-                  return <button className={selectedDocumentId === document.id ? 'note-item active' : 'note-item'} key={document.id} onClick={() => void selectDocument(document.id)}>
-                    <b className="note-item-title">{document.title || '未命名笔记'}</b>
-                    <div className="note-item-meta">
-                      <span className="note-item-folder" title={folderName}>{folderName}</span>
-                      <time dateTime={document.updated_at}>{formatDate(document.updated_at)}</time>
-                    </div>
-                  </button>
+                  return <div className="note-item-row" key={document.id}>
+                    <button className={selectedDocumentId === document.id ? 'note-item active' : 'note-item'} onClick={() => void selectDocument(document.id)}>
+                      <b className="note-item-title">{document.title || '未命名笔记'}</b>
+                      <div className="note-item-meta">
+                        <span className="note-item-folder" title={folderName}>{folderName}</span>
+                        <time dateTime={document.updated_at}>{formatDate(document.updated_at)}</time>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      className={document.is_pinned ? 'note-pin-button is-pinned' : 'note-pin-button'}
+                      onClick={() => void togglePinned(document.id)}
+                      disabled={pinningDocumentIds.includes(document.id)}
+                      aria-label={document.is_pinned ? '取消置顶笔记：' + document.title : '置顶笔记：' + document.title}
+                      title={document.is_pinned ? '取消置顶' : '置顶笔记'}
+                    >
+                      <Pin size={14} fill={document.is_pinned ? 'currentColor' : 'none'}/>
+                    </button>
+                  </div>
                 })}</div>}
           </section>
 
