@@ -98,7 +98,7 @@
 .empty-orbit{width:80px;height:80px;display:grid;place-items:center;margin-bottom:19px;border:1px solid #e3ece2;border-radius:50%;background:#f6f9f4;color:#7d9b80;box-shadow:0 0 0 12px #f6f9f45c}
 .editor-empty h2{margin:0;color:#51695a;font-size:17px;letter-spacing:-.03em}.editor-empty p{margin:9px 0 17px;color:#9aa79d;font-size:11px}
 .knowledge-footnote{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 2px 0;color:#a3aea5;font-size:9px}.knowledge-footnote span{display:flex;align-items:center;gap:6px}
-.dialog-backdrop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#17291f55;backdrop-filter:blur(5px)}
+.dialog-backdrop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:#17291f55;backdrop-filter:blur(5px)}
 .folder-dialog{width:min(420px,100%);padding:25px;border:1px solid #ffffff;border-radius:17px;background:#fbfcfa;box-shadow:0 25px 90px #14261b2e;animation:rise .2s ease both}
 .dialog-heading{display:flex;align-items:center;justify-content:space-between}.dialog-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:12px;background:#eaf1e8;color:#55775c}
 .dialog-heading>button{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#8b9a8e}
