@@ -128,7 +128,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
         <button className="data-manager-close" onClick={onClose} disabled={busy} aria-label="关闭"><X size={18}/></button>
       </header>
 
-
+      <div className="data-manager-body">
       <div className="data-manager-section">
         <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
         <p>导出文件夹、笔记正文与元数据、个人资料，以及当前账号私有附件。ZIP 内含文件清单和 SHA-256 校验值。</p>
@@ -189,6 +189,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
         <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">打开 Supabase Usage 页面</a>
         <button onClick={onClose} disabled={busy}>完成</button>
       </footer>
+      </div>
     </section>
   </div>
 }
