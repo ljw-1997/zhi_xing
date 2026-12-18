@@ -1317,8 +1317,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </div>}
       <div className="folder-section">
         <div className="folder-section-heading"><span>文件夹</span><button onClick={() => openFolderDialog()} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
-        {folders.length === 0 ? <p className="folder-empty">还没有文件夹</p> :
-          <div className="folder-list">{folders.map((folder) => <div className="folder-row" key={folder.id}>
+        <div className="folder-list">
+          <div className="folder-row">
+            <button className={filterMode === 'folder' && activeFolderId === null ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(null); setActiveTag(null) }}>
+              <Folder size={16}/><span>未分类</span>
+              <small>{documents.filter((item) => item.folder_id === null && !item.is_archived).length}</small>
+            </button>
+          </div>
+          {folders.map((folder) => <div className="folder-row" key={folder.id}>
             <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null) }}>
               <Folder size={16}/><span>{folder.name}</span>
               <small>{documents.filter((item) => item.folder_id === folder.id && !item.is_archived).length}</small>
@@ -1327,7 +1333,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               <button className="folder-rename" onClick={() => openFolderDialog(folder)} aria-label={'重命名文件夹 ' + folder.name} title="重命名文件夹"><Pencil size={13}/></button>
               <button className="folder-delete" onClick={() => void deleteFolder(folder)} aria-label={'删除文件夹 ' + folder.name} title="删除文件夹"><Trash2 size={13}/></button>
             </div>
-          </div>)}</div>}
+          </div>)}
+        </div>
       </div>
       <div className="sidebar-bottom">
         <div className="sidebar-account"><span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span><span className="account-email">{session.user.email}</span><button onClick={() => void signOut()} aria-label="退出登录" title="退出登录"><LogOut size={16}/></button></div>
