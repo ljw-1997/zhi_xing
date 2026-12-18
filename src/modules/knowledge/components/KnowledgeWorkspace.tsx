@@ -779,7 +779,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
-  }, [persistDraft]
+  }, [persistDraft])
 
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) {
