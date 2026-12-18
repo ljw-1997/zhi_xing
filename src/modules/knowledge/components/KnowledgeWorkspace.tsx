@@ -1202,7 +1202,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   return <div className={mobileNavigationCollapsed ? "knowledge-shell mobile-navigation-collapsed" : "knowledge-shell"}>
     <aside className="knowledge-sidebar">
-      <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
+      <div className="knowledge-brand" aria-label="知行">
+        <span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span>
+        <div className="mobile-brand-actions" aria-label="账号与数据管理">
+          <button className="data-manager-trigger mobile-brand-data-trigger" onClick={() => { void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/></button>
+          <button className="mobile-signout" onClick={() => void signOut()} aria-label="退出登录" title="退出登录"><LogOut size={17}/></button>
+        </div>
+      </div>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">
         <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null) }}>
@@ -1250,8 +1256,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       <header className="knowledge-topbar">
         <div className="breadcrumbs"><span>知识库</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
         <label className="knowledge-search"><Search size={16}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
-        <button className="data-manager-trigger" onClick={() => { void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/><span>数据与备份</span></button>
-        <button className="mobile-signout" onClick={() => void signOut()} aria-label="退出登录"><LogOut size={17}/></button>
+        <button className="data-manager-trigger desktop-data-manager-trigger" onClick={() => { void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/><span>数据与备份</span></button>
       </header>
 
       <div className="knowledge-content">

@@ -3464,3 +3464,82 @@
   flex: 0 0 auto;
   margin-left: auto;
 }
+
+
+/* Stage 60: move mobile account actions into the brand row and inline folder taxonomy. */
+.mobile-brand-actions {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .knowledge-sidebar .knowledge-brand {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .mobile-brand-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    gap: 5px;
+    margin-left: auto;
+  }
+
+  .mobile-brand-actions .data-manager-trigger,
+  .mobile-brand-actions .mobile-signout {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    flex: 0 0 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 9px;
+  }
+
+  .mobile-brand-actions .data-manager-trigger {
+    justify-content: center;
+  }
+
+  .knowledge-topbar {
+    display: none;
+  }
+
+  .knowledge-sidebar > .sidebar-bottom {
+    display: none;
+  }
+
+  .folder-section {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin-top: 10px;
+  }
+
+  .folder-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex: 0 0 auto;
+    gap: 3px;
+    height: 30px;
+    padding: 0;
+    white-space: nowrap;
+  }
+
+  .folder-section-heading button {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+  }
+
+  .folder-list {
+    width: 0;
+    min-width: 0;
+    flex: 1 1 0;
+    margin: 0;
+  }
+}

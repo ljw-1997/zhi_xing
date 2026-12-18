@@ -553,3 +553,8 @@ On viewports up to 760px, the folder selector, separator, full tag list, overflo
 ## Current handoff — Stage 59 — Footer status alignment
 
 Removed the bottom-right keyboard/autosave hint text. The last-modified timestamp and live sync state remain visible as a single footer group and are explicitly pushed to the far right; the storage-location note remains on the left. Keyboard shortcut handling, the 0.9-second autosave debounce, manual save, and persistence behavior are unchanged. No database, Supabase, Storage, or user-data changes. Real-browser visual acceptance remains pending.
+
+
+## Current handoff — Stage 60 — Mobile sidebar header
+
+On mobile viewports (<=760px), the Data & Backup and Sign Out controls now sit together at the far right of the sidebar's top brand row. The now-redundant mobile topbar action strip is hidden; desktop keeps the existing topbar Data & Backup button and sidebar account Sign Out control. The mobile “文件夹” label and create-folder control now share one row with the horizontally scrollable folder categories; the label remains fixed while the category strip scrolls. Authentication, save/backup behavior, Supabase, and user data are unchanged. Verify at 320/360/390px on a real mobile browser; CI alone does not complete visual/touch acceptance.

@@ -226,3 +226,8 @@ public schema 新建对象默认不给 anon、authenticated、service_role 权�
 `src/modules/knowledge/services/storageUpload.ts` 是附件与备份恢复共用的上传入口：文件不超过 6 MiB 使用 supabase-js 标准上传，超过 6 MiB 使用 `tus-js-client@4.3.1` 和 Supabase TUS endpoint。TUS 固定 6 MiB chunk、使用托管项目的 `<project-ref>.storage.supabase.co` 直连域名、当前登录用户 access token 与 publishable key；不使用 service-role/secret key。网络错误、408、409、423、429 与 5xx 按 0/3/5/10/20 秒间隔自动重试。成功时清理 fingerprint；上传中断后，重新选择同一文件可按当前 bucket/用户/笔记目录作用域查找并恢复已存在的 upload URL。TUS URL 最长有效 24 小时，404/410 失效记录会清理，之后用户重试会创建新会话。
 
 上传进度已接入附件面板、编辑器媒体插入状态栏和备份恢复弹窗。进度以 TUS 服务端确认的字节偏移为准。50 MiB bucket limit、MIME allow-list、私有访问策略和路径隔离保持不变。
+
+
+## 手机端侧栏顶部操作与文件夹分类布局（Stage 60）
+
+在 760px 及以下视口，品牌 Logo 行右侧并排显示「数据与备份」和「退出登录」两个入口；移动端独立顶栏操作条隐藏，避免重复和额外占高。桌面端数据与备份入口仍在顶栏，退出入口仍在侧栏底部。文件夹区标题「文件夹」及新建入口固定在分类列表左侧，与未分类/自定义文件夹按钮同处一行；分类按钮区域独立横向滚动。此布局不改变认证、备份/恢复、文件夹数据或权限逻辑。
