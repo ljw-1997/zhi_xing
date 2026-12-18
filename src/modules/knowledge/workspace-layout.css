@@ -3047,3 +3047,46 @@
     height: 34px;
   }
 }
+
+
+/* Keep the selected-note highlight around both its title and pin action. */
+.note-item-row {
+  overflow: hidden;
+  gap: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  transition: background .18s, border-color .18s, box-shadow .18s;
+}
+
+.note-item-row:hover {
+  background: #f8faf7;
+}
+
+.note-item-row.active {
+  border-color: #e1eadf;
+  background: #f1f6ef;
+  box-shadow: inset 2px 0 #739477;
+}
+
+.note-item-row > .note-item {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.note-item-row > .note-item:hover {
+  background: transparent;
+}
+
+.note-item-row.active > .note-item {
+  color: inherit;
+}
+
+.note-item-row .note-pin-button {
+  margin: 0 5px 0 0;
+}
+
+.note-item-row.active .note-pin-button:not(.is-pinned):hover {
+  background: #e8f0e5;
+}

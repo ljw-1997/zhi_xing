@@ -1239,8 +1239,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
                 <div className="notes-list">{visibleDocuments.map((document) => {
                   const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
-                  return <div className="note-item-row" key={document.id}>
-                    <button className={selectedDocumentId === document.id ? 'note-item active' : 'note-item'} onClick={() => void selectDocument(document.id)}>
+                  return <div className={selectedDocumentId === document.id ? 'note-item-row active' : 'note-item-row'} key={document.id}>
+                    <button className="note-item" onClick={() => void selectDocument(document.id)}>
                       <b className="note-item-title">{document.title || '未命名笔记'}</b>
                       <div className="note-item-meta">
                         <span className="note-item-folder" title={folderName}>{folderName}</span>
