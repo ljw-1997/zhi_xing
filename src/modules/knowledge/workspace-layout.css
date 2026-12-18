@@ -3719,3 +3719,107 @@
     transition: none;
   }
 }
+
+
+/* Mobile navigation is now controlled explicitly from the editor toolbar. */
+.mobile-navigation-toggle {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .knowledge-topbar,
+  .knowledge-sidebar {
+    transition: opacity .16s ease, transform .16s ease;
+  }
+
+  .knowledge-shell.mobile-navigation-collapsed > .knowledge-sidebar {
+    height: 0;
+    min-height: 0;
+    max-height: 0;
+    flex: 0 0 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-width: 0;
+    opacity: 0;
+    transform: translateY(-8px);
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .knowledge-shell.mobile-navigation-collapsed > .knowledge-main > .knowledge-topbar {
+    height: 0;
+    min-height: 0;
+    flex: 0 0 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom-width: 0;
+    opacity: 0;
+    transform: translateY(-6px);
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .mobile-navigation-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 50px;
+    height: 28px;
+    flex: 0 0 auto;
+    padding: 0 7px;
+    border: 1px solid #dce8db;
+    border-radius: 8px;
+    background: #f4f8f2;
+    color: #54775a;
+    font-size: 9px;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+  }
+
+  .mobile-navigation-toggle:hover {
+    border-color: #cbdcc8;
+    background: #edf5ea;
+    color: #456d4c;
+  }
+
+  .mobile-navigation-toggle:active {
+    background: #e5efe1;
+  }
+
+  .mobile-navigation-toggle:focus-visible {
+    outline: 2px solid #83a588;
+    outline-offset: 2px;
+  }
+
+  .note-title-row > .mobile-navigation-toggle {
+    margin-left: 1px;
+  }
+
+  .editor-empty > .mobile-navigation-toggle-empty {
+    align-self: center;
+    min-height: 32px;
+    margin: 0 0 8px;
+    padding-inline: 11px;
+  }
+}
+
+@media (max-width: 420px) {
+  .mobile-navigation-toggle {
+    min-width: 46px;
+    gap: 3px;
+    padding-inline: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-topbar,
+  .knowledge-sidebar,
+  .mobile-navigation-toggle {
+    transition: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type UIEvent as ReactUIEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
@@ -123,19 +123,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
-  const handleNoteEditorScroll = useCallback((event: ReactUIEvent<HTMLDivElement>) => {
-    const nextScrollTop = event.currentTarget.scrollTop
-    if (!window.matchMedia('(max-width: 760px)').matches) {
-      mobileLastScrollTopRef.current = nextScrollTop
-      setMobileTopbarHidden(false)
-      return
-    }
-    const scrollDelta = nextScrollTop - mobileLastScrollTopRef.current
-    // Use a wider hysteresis band and avoid hiding near the top to prevent direction flicker.
-    if (nextScrollTop <= 10 || scrollDelta < -18) setMobileTopbarHidden(false)
-    else if (nextScrollTop > 80 && scrollDelta > 12) setMobileTopbarHidden(true)
-    mobileLastScrollTopRef.current = nextScrollTop
-  }, [])
   const documentsRef = useRef<KnowledgeDocument[]>([])
   const pinningDocumentIdsRef = useRef(new Set<string>())
   const selectionRequestRef = useRef(0)
@@ -146,29 +133,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [notesCollapsed, setNotesCollapsed] = useState(false)
   const [mobileNotesDrawerOpen, setMobileNotesDrawerOpen] = useState(false)
   const [mobileNoteInfoOpen, setMobileNoteInfoOpen] = useState(false)
-  const [mobileTopbarHidden, setMobileTopbarHidden] = useState(false)
-  const mobileLastScrollTopRef = useRef(0)
+  const [mobileNavigationCollapsed, setMobileNavigationCollapsed] = useState(false)
   useEffect(() => {
     setMobileNoteInfoOpen(false)
-    setMobileTopbarHidden(false)
-    mobileLastScrollTopRef.current = 0
   }, [selectedDocumentId])
-  useLayoutEffect(() => {
-    // A sidebar/topbar visibility change changes the scrollport height once.
-    // Rebase before paint so that the resulting scrollTop correction is not
-    // mistaken for a real upward gesture and does not immediately reverse it.
-    mobileLastScrollTopRef.current = noteEditorRef.current?.scrollTop ?? 0
-  }, [mobileTopbarHidden])
-  useEffect(() => {
-    const mobileViewport = window.matchMedia('(max-width: 760px)')
-    const handleViewportChange = () => {
-      if (mobileViewport.matches) return
-      setMobileTopbarHidden(false)
-      mobileLastScrollTopRef.current = noteEditorRef.current?.scrollTop ?? 0
-    }
-    mobileViewport.addEventListener('change', handleViewportChange)
-    return () => mobileViewport.removeEventListener('change', handleViewportChange)
-  }, [])
   const [noteSelectionMode, setNoteSelectionMode] = useState(false)
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([])
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false)
@@ -1323,8 +1291,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
-  return <div className={mobileTopbarHidden ? "knowledge-shell mobile-topbar-hidden" : "knowledge-shell"}>
-    <aside className="knowledge-sidebar" aria-hidden={mobileTopbarHidden || undefined} inert={mobileTopbarHidden}>
+  return <div className={mobileNavigationCollapsed ? "knowledge-shell mobile-navigation-collapsed" : "knowledge-shell"}>
+    <aside className="knowledge-sidebar">
       <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">
@@ -1362,7 +1330,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </div>
     </aside>
 
-    <main className={mobileTopbarHidden ? "knowledge-main mobile-topbar-hidden" : "knowledge-main"}>
+    <main className="knowledge-main">
       <header className="knowledge-topbar">
         <div className="breadcrumbs"><span>知识库</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
         <label className="knowledge-search"><Search size={16}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
@@ -1474,10 +1442,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
           <section className="editor-panel">
             {activeDocument ? <>
-              <div className={mobileNoteInfoOpen ? "note-editor mobile-note-info-visible" : "note-editor"} ref={noteEditorRef} onScroll={handleNoteEditorScroll}>
+              <div className={mobileNoteInfoOpen ? "note-editor mobile-note-info-visible" : "note-editor"} ref={noteEditorRef}>
                 <div className="note-title-row" role="group" aria-label="笔记标题">
                 {notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
                 <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
+                <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>
                 <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表"><FileText size={14}/><span>列表</span></button>
                 <button type="button" className="mobile-note-info-button" onClick={() => setMobileNoteInfoOpen((open) => !open)} aria-controls="mobile-note-properties" aria-expanded={mobileNoteInfoOpen} aria-label={mobileNoteInfoOpen ? "收起笔记属性" : "展开笔记属性"} title={mobileNoteInfoOpen ? "收起属性" : "笔记属性"}><Info size={15}/></button>
               </div>
@@ -1597,7 +1566,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               </div>
-            </> : <div className="editor-empty">{notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<button type="button" className="mobile-notes-open-button mobile-notes-open-empty" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen}><FileText size={14}/><span>打开笔记列表</span></button><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
+            </> : <div className="editor-empty">{notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<button type="button" className="mobile-navigation-toggle mobile-navigation-toggle-empty" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button><button type="button" className="mobile-notes-open-button mobile-notes-open-empty" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen}><FileText size={14}/><span>打开笔记列表</span></button><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>
