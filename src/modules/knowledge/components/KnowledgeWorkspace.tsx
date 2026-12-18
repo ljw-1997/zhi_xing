@@ -505,6 +505,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const activeFolder = folders.find((folder) => folder.id === activeFolderId) ?? null
   const activeFolderNoteCount = documents.filter((document) => document.folder_id === activeFolderId && !document.is_archived).length
   const isEmptyFolderSelection = filterMode === 'folder' && !loading && activeFolderNoteCount === 0
+  const activePrimaryCollectionNoteCount = filterMode === 'all'
+    ? documents.filter((document) => !document.is_archived).length
+    : filterMode === 'favorites'
+      ? documents.filter((document) => document.is_favorite && !document.is_archived).length
+      : filterMode === 'archived'
+        ? documents.filter((document) => document.is_archived).length
+        : null
+  const isEmptyPrimaryCollectionSelection = !loading && activePrimaryCollectionNoteCount === 0
+  const hideEmptyListNavigation = isEmptyFolderSelection || isEmptyPrimaryCollectionSelection
   const saving = Boolean(activeDocument && savingDocumentIds.includes(activeDocument.id))
   const hasChanges = Boolean(activeDocument && (
     title.trim() !== activeDocument.title ||
@@ -1491,10 +1500,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
               >
                 <div className="note-title-row" role="group" aria-label="笔记标题">
-                {!isEmptyFolderSelection && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
+                {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="statusbar-list-button note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={14}/></button>}
                 <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
-                {!isEmptyFolderSelection && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
-                {!isEmptyFolderSelection && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
+                {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
+                {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
                 <button
                   ref={expandEditorButtonRef}
                   type="button"
@@ -1621,7 +1630,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               </div>
-            </> : <div className="editor-empty">{!isEmptyFolderSelection && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}{!isEmptyFolderSelection && <button type="button" className="mobile-navigation-toggle mobile-navigation-toggle-empty" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>} {!isEmptyFolderSelection && <button type="button" className="mobile-notes-open-button mobile-notes-open-empty" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen}><FileText size={14}/><span>打开笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
+            </> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}{!isEmptyFolderSelection && <button type="button" className="mobile-navigation-toggle mobile-navigation-toggle-empty" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>} {!isEmptyFolderSelection && <button type="button" className="mobile-notes-open-button mobile-notes-open-empty" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen}><FileText size={14}/><span>打开笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote"><span><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span><span>Ctrl / ⌘ + S 立即保存 · 自动保存约 0.9 秒后触发</span></div>

@@ -4190,6 +4190,15 @@
   max-width: 1280px;
 }
 
+/* Use the collapsed-list canvas as the canonical layout in expanded mode.
+   The visible note-list state must not change the modal's writing width. */
+.knowledge-workarea.editor-expanded-workarea .note-editor.editor-expanded > .tiptap-content-host > .tiptap-content {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
 .editor-expand-button {
   display: inline-grid;
   width: 30px;
