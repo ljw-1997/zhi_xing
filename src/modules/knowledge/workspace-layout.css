@@ -3542,3 +3542,52 @@
     border-radius: 10px;
   }
 }
+
+/* Stage 59: center the fullscreen editor frame itself, not only the main column. */
+.knowledge-shell:fullscreen > .knowledge-main,
+.knowledge-shell.editor-fullscreen-fallback > .knowledge-main {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  width: 100vw !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+
+.knowledge-shell:fullscreen .knowledge-content,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-content {
+  flex: 1 1 auto;
+  width: min(calc(100% - clamp(32px, 4.9vw, 80px)), 1600px) !important;
+  max-width: 1600px !important;
+  min-width: 0;
+  height: 100%;
+  margin-inline: auto !important;
+  padding: 0 18px 18px !important;
+  box-sizing: border-box;
+}
+
+.knowledge-shell:fullscreen .knowledge-content > .knowledge-workarea,
+.knowledge-shell.editor-fullscreen-fallback .knowledge-content > .knowledge-workarea {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+  .knowledge-shell:fullscreen > .knowledge-main,
+  .knowledge-shell.editor-fullscreen-fallback > .knowledge-main {
+    width: 100vw !important;
+  }
+
+  .knowledge-shell:fullscreen .knowledge-content,
+  .knowledge-shell.editor-fullscreen-fallback .knowledge-content {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 8px 8px !important;
+  }
+}
