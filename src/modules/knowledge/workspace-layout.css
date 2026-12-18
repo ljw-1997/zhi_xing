@@ -3969,3 +3969,42 @@
     transition: none;
   }
 }
+
+
+/* Refine note-list category labels and compact green pin actions. */
+.notes-panel .note-item-meta > .note-item-folder {
+  width: fit-content;
+  max-width: 70%;
+  flex: 0 1 auto;
+  align-self: flex-start;
+}
+
+.notes-panel .note-item-row .note-pin-button {
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  flex: 0 0 26px;
+  margin: 0 7px 0 0;
+  padding: 0;
+  border: 1px solid #e0eadc;
+  border-radius: 7px;
+  background: #f7faf5;
+  color: #6b916f;
+}
+
+.notes-panel .note-item-row .note-pin-button:hover {
+  border-color: #cbdcc8;
+  background: #edf5ea;
+  color: #4f7d57;
+}
+
+.notes-panel .note-item-row .note-pin-button.is-pinned {
+  border-color: #cfe1ca;
+  background: #eaf4e7;
+  color: #4f8058;
+}
+
+.notes-panel .note-item-row .note-pin-button:disabled {
+  opacity: .55;
+}
