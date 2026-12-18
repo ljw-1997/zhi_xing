@@ -3591,3 +3591,148 @@
     padding: 0 8px 8px !important;
   }
 }
+
+/* Stage 60: drive fullscreen layout from React state and center the editor against the true viewport. */
+.knowledge-shell.editor-fullscreen-active {
+  position: fixed !important;
+  inset: 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  display: block !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active > .knowledge-sidebar,
+.knowledge-shell.editor-fullscreen-active .knowledge-topbar,
+.knowledge-shell.editor-fullscreen-active .knowledge-heading,
+.knowledge-shell.editor-fullscreen-active .notes-panel,
+.knowledge-shell.editor-fullscreen-active .knowledge-footnote {
+  display: none !important;
+}
+
+.knowledge-shell.editor-fullscreen-active > .knowledge-main {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .knowledge-content {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  width: min(calc(100% - 90px), 1600px) !important;
+  max-width: 1600px !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 auto !important;
+  padding: 0 18px 18px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .knowledge-content > .knowledge-workarea {
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .editor-panel {
+  display: flex !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: 1px solid #e8eee7 !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .note-editor {
+  position: relative !important;
+  inset: auto !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  transform: none !important;
+  translate: none !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .note-editor > .tiptap-content-host {
+  display: flex !important;
+  flex: 1 0 0% !important;
+  flex-direction: column !important;
+  align-self: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .note-editor > .tiptap-content-host > .tiptap-content {
+  display: block !important;
+  flex: 1 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.knowledge-shell.editor-fullscreen-active .note-title-list-button {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  .knowledge-shell.editor-fullscreen-active .knowledge-content {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 8px 8px !important;
+  }
+
+  .knowledge-shell.editor-fullscreen-active .editor-panel {
+    border-radius: 10px !important;
+  }
+}
