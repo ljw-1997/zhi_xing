@@ -1298,7 +1298,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   return <div className={mobileNavigationCollapsed ? "knowledge-shell mobile-navigation-collapsed" : "knowledge-shell"}>
     <aside className="knowledge-sidebar">
-      <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b></span></div>
+      <div className="knowledge-brand" aria-label="知行"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span></div>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">
         <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null) }}>
