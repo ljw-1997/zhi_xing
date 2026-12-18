@@ -55,7 +55,7 @@ function formatStatusbarDateTime(value: string) {
 }
 
 function getDocumentPreviewText(document: KnowledgeDocument): string {
-  const content = documentToPlainText(document.content_json).replace(/\\s+/g, ' ').trim()
+  const content = documentToPlainText(document.content_json).replace(/\s+/g, ' ').trim()
   return content || '这篇笔记暂时没有文字内容'
 }
 
