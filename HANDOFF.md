@@ -5,7 +5,7 @@
 ### 仓库与代码审计基线
 
 - 仓库：`ljw-1997/zhi_xing`，分支：`main`。
-- 本轮应用基线：`2093536f5cfcb308f33150d5bdf107e3bab3d492`；本次后续只执行经当前 JSX/DOM 引用核对确认的 CSS 残余清理（提交 `a444a0c725708371b718d6da16c7048ed5195148`、`f333f6f66bebc944e9f9e379568698e507efa15d`），未改动 JSX/TSX 业务逻辑、数据模型、依赖版本或 Supabase。
+- 本轮应用基线：`2093536f5cfcb308f33150d5bdf107e3bab3d492`；本次后续只执行经当前 JSX/DOM 引用核对确认的 CSS 残余清理（提交 `6177eb4cbce1b2fdecb699849f2372787bbd6b74`、`3b6a1125f43e7cd2114e224108d44a95c5695cb4`），未改动 JSX/TSX 业务逻辑、数据模型、依赖版本或 Supabase。
 - 本轮 CI 验证范围：`npm ci`、`npm audit --audit-level=high`、15 项 Node 单元测试、Supabase 前端配置校验、TypeScript/Vite build、Pages artifact upload 与 Deploy；请以当前 `main` 最新 head SHA 对应的 GitHub Actions conclusion 为准。
 - 线上地址：https://ljw-1997.github.io/zhi_xing/。
 - 技术边界：GitHub Pages 静态前端 + Supabase；不使用 Cloudflare 或自建服务器。纯前端调整不得触碰 Supabase schema、迁移或用户数据。

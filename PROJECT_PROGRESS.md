@@ -605,6 +605,7 @@
 
 - [x] 以回退基线 `2093536f5cfcb308f33150d5bdf107e3bab3d492` 重新盘点 Git tree、入口依赖关系、组件/service、测试、配置、部署工作流和 Supabase migrations。
 - [x] 对照当前 JSX/DOM 类名清理两份 CSS 中已无引用的旧版 UI 选择器：`src/styles.css` 移除 90 个选择器分支；`workspace-layout.css` 移除 47 个选择器分支。保留动态状态、Tiptap/ProseMirror、媒体查询、sticky 和当前布局样式。
+- [x] 两份 CSS 均从回退基线重生；最终内容逐字匹配安全清理结果，保留规则内的声明未被删改。合计删除 123 个规则块、137 个失效选择器分支，减少 11,786 个字符。
 - [x] 全部 TypeScript/TSX 模块均处于入口或测试引用链中；未发现可确认孤立的业务源码、service、测试或静态资源文件。
 - [x] 保留全部 13 个 Supabase migrations；不重写历史迁移，不更改 schema、RLS、Storage policy 或云端用户数据。
 - [x] 核对 package.json / package-lock.json 根依赖一致；所有直接依赖均有运行时/peer 用途，`@tiptap/pm` 保留为 Tiptap peer dependency。
