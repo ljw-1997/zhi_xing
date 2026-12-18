@@ -2805,25 +2805,25 @@
 }
 
 
-/* Stage 48: tighten both left navigation columns while preserving the editor as the primary workspace. */
+/* Stage 48: tighten the navigation rail and return the released width to the editor. */
 @media (min-width: 1101px) {
   .knowledge-shell {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 190px minmax(0, 1fr);
   }
 
   .knowledge-workarea {
-    grid-template-columns: minmax(0, clamp(220px, 22vw, 290px)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, clamp(220px, 19vw, 255px)) minmax(0, 1fr);
     column-gap: 14px;
   }
 }
 
 @media (min-width: 761px) and (max-width: 1100px) {
   .knowledge-shell {
-    grid-template-columns: minmax(184px, clamp(184px, 19vw, 210px)) minmax(0, 1fr);
+    grid-template-columns: minmax(184px, clamp(184px, 18vw, 190px)) minmax(0, 1fr);
   }
 
   .knowledge-workarea {
-    grid-template-columns: minmax(0, clamp(205px, 23vw, 245px)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, clamp(195px, 21vw, 230px)) minmax(0, 1fr);
     column-gap: 12px;
   }
 }
