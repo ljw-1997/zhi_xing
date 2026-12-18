@@ -4303,6 +4303,7 @@
 }
 
 .note-editor.editor-expanded > .attachments-panel {
+  width: auto;
   margin-inline: var(--expanded-editor-gutter);
 }
 
