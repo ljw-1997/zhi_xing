@@ -3151,3 +3151,79 @@
     margin-right: 0;
   }
 }
+
+/* Stage 53: make the fullscreen frame and editable canvas occupy the viewport cleanly. */
+/* The fullscreen note editor is the page frame: anchor it to both viewport edges. */
+.note-editor:fullscreen,
+.knowledge-shell.editor-fullscreen-fallback .note-editor {
+  position: fixed !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  transform: none !important;
+  translate: none !important;
+  box-sizing: border-box !important;
+  align-items: stretch;
+}
+
+.knowledge-shell.editor-fullscreen-fallback {
+  position: fixed !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  transform: none !important;
+  translate: none !important;
+  box-sizing: border-box !important;
+}
+
+/* Fill the space below the title, metadata and toolbar; let long notes grow vertically. */
+.note-editor:fullscreen > .tiptap-content-host,
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host {
+  display: flex !important;
+  flex: 1 0 auto !important;
+  flex-direction: column;
+  align-self: stretch;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.note-editor:fullscreen > .tiptap-content-host > .tiptap-content,
+.knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content {
+  display: block;
+  flex: 1 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 100%;
+  height: auto;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+  .note-editor:fullscreen > .tiptap-content-host > .tiptap-content,
+  .knowledge-shell.editor-fullscreen-fallback .note-editor > .tiptap-content-host > .tiptap-content {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+}
