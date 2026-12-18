@@ -1392,7 +1392,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>}
         </div>
 
-        <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileNotesDrawerOpen && !isEmptyFolderSelection && 'mobile-notes-drawer-open', isEmptyFolderSelection && 'empty-folder-selection'].filter(Boolean).join(' ')}>
+        <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileNotesDrawerOpen && !isEmptyFolderSelection && 'mobile-notes-drawer-open', isEmptyFolderSelection && 'empty-folder-selection', expandedEditorOpen && 'editor-expanded-workarea'].filter(Boolean).join(' ')}>
           {mobileNotesDrawerOpen && !isEmptyFolderSelection && <button type="button" className="mobile-notes-drawer-backdrop" onClick={() => setMobileNotesDrawerOpen(false)} aria-label="关闭笔记列表"/>}
           {!isEmptyFolderSelection && <section className="notes-panel" id="mobile-notes-drawer" aria-label="笔记列表">
             <div className="panel-heading">
