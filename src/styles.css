@@ -1274,3 +1274,491 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+
+/* Data management dashboard: fit all actions and usage details without scrolling. */
+.data-manager-backdrop {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 18px;
+}
+
+.data-manager-dialog {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  height: min(640px, calc(100dvh - 36px));
+  max-height: calc(100dvh - 36px);
+  min-height: 0;
+  overflow: hidden;
+  padding: 20px;
+}
+
+.data-manager-header {
+  flex: 0 0 auto;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.data-manager-symbol {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.data-manager-header h2 {
+  font-size: 18px;
+}
+
+.data-manager-header p {
+  margin-top: 3px;
+  font-size: 9px;
+}
+
+.data-manager-close {
+  flex: 0 0 32px;
+}
+
+.data-manager-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.data-manager-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  gap: 14px;
+  min-height: 0;
+}
+
+.data-manager-backup-column {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.data-manager-usage-column {
+  min-width: 0;
+  min-height: 0;
+}
+
+.data-manager-section {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid #e6ede4;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.data-manager-section-title {
+  gap: 7px;
+  font-size: 11px;
+}
+
+.data-manager-section > p {
+  margin: 6px 0 9px;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.data-manager-primary {
+  width: 100%;
+  height: 34px;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 9px;
+}
+
+.data-manager-file {
+  min-height: 36px;
+  padding: 0 9px;
+  font-size: 9px;
+}
+
+.backup-preview {
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 8px;
+  padding: 7px 8px;
+}
+
+.backup-preview > b {
+  max-width: 100%;
+  font-size: 9px;
+}
+
+.backup-preview > span {
+  font-size: 9px;
+}
+
+.backup-preview-actions button {
+  height: 29px;
+  font-size: 9px;
+}
+
+.data-manager-usage-section {
+  height: 100%;
+}
+
+.usage-loading {
+  padding: 14px 0;
+  font-size: 9px;
+}
+
+.usage-row {
+  margin-top: 11px;
+}
+
+.usage-row > div > span {
+  gap: 6px;
+  font-size: 9px;
+}
+
+.usage-row small {
+  font-size: 8px;
+}
+
+.usage-row > b {
+  font-size: 9px;
+}
+
+.usage-track {
+  height: 6px;
+  margin-top: 6px;
+}
+
+.usage-footnote {
+  margin-top: 10px;
+  font-size: 8px;
+  line-height: 1.55;
+}
+
+.usage-estimate {
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.data-manager-danger {
+  margin: 0;
+  padding: 9px 11px;
+  gap: 10px;
+}
+
+.data-manager-danger b {
+  font-size: 9px;
+}
+
+.data-manager-danger span {
+  font-size: 8px;
+}
+
+.data-manager-danger > button {
+  height: 29px;
+  font-size: 9px;
+}
+
+.data-manager-progress {
+  gap: 4px;
+  padding: 6px 8px;
+}
+
+.data-manager-busy {
+  margin: 0;
+  font-size: 9px;
+}
+
+.data-manager-footer {
+  min-height: 30px;
+  margin: 0;
+  padding-top: 1px;
+}
+
+.data-manager-footer > a {
+  font-size: 9px;
+}
+
+.data-manager-footer > button {
+  height: 30px;
+  font-size: 9px;
+}
+
+@media (max-width: 760px) {
+  .data-manager-backdrop {
+    padding: 8px;
+  }
+
+  .data-manager-dialog {
+    width: min(620px, 100%);
+    height: min(680px, calc(100dvh - 16px));
+    max-height: calc(100dvh - 16px);
+    padding: 14px 12px;
+    border-radius: 14px;
+  }
+
+  .data-manager-header {
+    gap: 8px;
+    padding-bottom: 9px;
+  }
+
+  .data-manager-symbol {
+    width: 34px;
+    height: 34px;
+  }
+
+  .data-manager-header h2 {
+    font-size: 16px;
+  }
+
+  .data-manager-body {
+    gap: 7px;
+  }
+
+  .data-manager-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .data-manager-backup-column {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .data-manager-section {
+    padding: 9px;
+    border-radius: 10px;
+  }
+
+  .data-manager-section-title {
+    gap: 5px;
+    font-size: 10px;
+  }
+
+  .data-manager-section-title > svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+  }
+
+  .data-manager-section > p {
+    margin: 5px 0 7px;
+    font-size: 8px;
+    line-height: 1.45;
+  }
+
+  .data-manager-primary {
+    min-height: 32px;
+    height: auto;
+    padding: 6px;
+    gap: 5px;
+    font-size: 8px;
+  }
+
+  .data-manager-file {
+    min-height: 34px;
+    height: auto;
+    gap: 5px;
+    padding: 5px 6px;
+    font-size: 8px;
+  }
+
+  .data-manager-file > svg {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 13px;
+  }
+
+  .backup-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin-top: 6px;
+    padding: 6px;
+  }
+
+  .backup-preview > b,
+  .backup-preview > span {
+    max-width: 100%;
+    font-size: 8px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .backup-preview-actions {
+    width: 100%;
+    margin: 0;
+  }
+
+  .backup-preview-actions button {
+    width: 100%;
+    height: 27px;
+    padding: 0 6px;
+    font-size: 8px;
+  }
+
+  .data-manager-usage-section {
+    height: 100%;
+    padding: 9px 11px;
+  }
+
+  .usage-row {
+    align-items: center;
+    margin-top: 7px;
+  }
+
+  .usage-row > div {
+    gap: 2px;
+  }
+
+  .usage-row > div > span {
+    font-size: 8px;
+  }
+
+  .usage-row small,
+  .usage-row > b {
+    font-size: 8px;
+  }
+
+  .usage-track {
+    height: 5px;
+    margin-top: 4px;
+  }
+
+  .usage-footnote {
+    margin-top: 6px;
+    font-size: 7px;
+    line-height: 1.4;
+  }
+
+  .usage-estimate {
+    margin-top: 4px;
+    font-size: 7px;
+  }
+
+  .data-manager-danger {
+    padding: 7px 9px;
+  }
+
+  .data-manager-danger b {
+    font-size: 8px;
+  }
+
+  .data-manager-danger span {
+    font-size: 7px;
+  }
+
+  .data-manager-danger > button {
+    height: 27px;
+    padding: 0 8px;
+    font-size: 8px;
+  }
+
+  .data-manager-footer {
+    min-height: 27px;
+  }
+
+  .data-manager-footer > a,
+  .data-manager-footer > button {
+    font-size: 8px;
+  }
+
+  .data-manager-footer > button {
+    height: 27px;
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .data-manager-dialog {
+    padding: 11px 9px;
+  }
+
+  .data-manager-header {
+    padding-bottom: 7px;
+  }
+
+  .data-manager-header h2 {
+    font-size: 15px;
+  }
+
+  .data-manager-header p {
+    font-size: 8px;
+  }
+
+  .data-manager-body,
+  .data-manager-grid,
+  .data-manager-backup-column {
+    gap: 6px;
+  }
+
+  .data-manager-section {
+    padding: 7px;
+  }
+
+  .data-manager-section > p {
+    font-size: 7px;
+  }
+
+  .data-manager-usage-section {
+    padding: 8px;
+  }
+
+  .data-manager-footer > a {
+    font-size: 7px;
+  }
+}
+
+@media (max-height: 620px) {
+  .data-manager-dialog {
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+
+  .data-manager-header {
+    padding-bottom: 6px;
+  }
+
+  .data-manager-body {
+    gap: 6px;
+  }
+
+  .data-manager-backup-column {
+    gap: 6px;
+  }
+
+  .data-manager-section {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .data-manager-section > p {
+    margin-top: 4px;
+    margin-bottom: 6px;
+    line-height: 1.35;
+  }
+
+  .usage-row {
+    margin-top: 6px;
+  }
+
+  .usage-footnote {
+    margin-top: 6px;
+    line-height: 1.35;
+  }
+}
