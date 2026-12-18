@@ -1563,12 +1563,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <button type="button" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting} aria-label="关闭"><X size={18}/></button>
         </div>
         <h2 id="bulk-delete-title">永久删除 {selectedNotesForDeletion.length} 篇笔记？</h2>
-        <p id="bulk-delete-description">笔记正文、云端附件和本机草稿都会一并清理。删除后无法恢复，请确认选择无误。</p>
-        <div className="bulk-delete-preview">
-          {selectedNotesForDeletion.slice(0, 3).map((document) => <span key={document.id}>{document.title || '未命名笔记'}</span>)}
-          {selectedNotesForDeletion.length > 3 && <small>以及另外 {selectedNotesForDeletion.length - 3} 篇笔记</small>}
-        </div>
-        {selectedNotesForDeletion.some((document) => document.id === selectedDocumentId) && <p className="bulk-delete-current-warning">当前打开的笔记及其未保存修改也会一并删除。</p>}
+        <p id="bulk-delete-description">所选笔记、云端附件和本机草稿将一并删除，且无法恢复。</p>
+        {selectedNotesForDeletion.some((document) => document.id === selectedDocumentId) && <p className="bulk-delete-current-warning">包含当前打开的笔记，其未保存修改也会一并删除。</p>}
         <div className="dialog-actions">
           <button type="button" className="dialog-cancel" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting}>再检查一下</button>
           <button type="button" className="bulk-delete-confirm" onClick={() => void confirmDeleteSelectedNotes()} disabled={bulkDeleting || selectedNotesForDeletion.length === 0}>

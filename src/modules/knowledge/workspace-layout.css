@@ -3208,38 +3208,34 @@
 .bulk-delete-backdrop {
   z-index: 42;
 }
+.bulk-delete-dialog {
+  width: min(380px, 100%);
+  padding: 22px;
+}
 .bulk-delete-dialog .bulk-delete-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   background: #fff0ee;
   color: #b7655c;
 }
 .bulk-delete-dialog > h2 {
-  margin-top: 18px;
+  margin: 15px 0 6px;
+  font-size: 17px;
 }
-.bulk-delete-preview {
-  display: grid;
-  gap: 5px;
-  max-height: 116px;
-  overflow: auto;
-  padding: 10px 11px;
-  border: 1px solid #e8ede6;
-  border-radius: 9px;
-  background: #fff;
-}
-.bulk-delete-preview > span {
-  overflow: hidden;
-  color: #64766a;
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bulk-delete-preview > small {
-  color: #9aa69d;
-  font-size: 9px;
+.bulk-delete-dialog > p {
+  margin: 0;
+  color: #89978d;
+  font-size: 11px;
+  line-height: 1.65;
 }
 .bulk-delete-dialog > .bulk-delete-current-warning {
-  margin: 10px 0 0;
+  margin: 9px 0 0;
   color: #a86d52;
   font-size: 10px;
+}
+.bulk-delete-dialog .dialog-actions {
+  margin-top: 18px;
 }
 .bulk-delete-confirm {
   height: 36px;
@@ -3335,4 +3331,43 @@
   .notes-panel > .panel-heading > .notes-heading-label > span {
     font-size: 8px;
   }
+}
+ 
+/* Keep the note-list controls fixed while the note items scroll independently. */
+.notes-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.notes-panel > .panel-heading,
+.notes-panel > .notes-bulk-toolbar {
+  flex: 0 0 auto;
+}
+.notes-panel > .notes-list {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d6c6 transparent;
+}
+.notes-panel > .notes-list::-webkit-scrollbar {
+  width: 7px;
+}
+.notes-panel > .notes-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.notes-panel > .notes-list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #c7d6c6;
+  background-clip: padding-box;
+}
+.notes-panel > .notes-list > .note-item-row {
+  flex: 0 0 auto;
 }
