@@ -1394,6 +1394,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
         <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileNotesDrawerOpen && !isEmptyFolderSelection && 'mobile-notes-drawer-open', isEmptyFolderSelection && 'empty-folder-selection', expandedEditorOpen && 'editor-expanded-workarea'].filter(Boolean).join(' ')}>
           {mobileNotesDrawerOpen && !isEmptyFolderSelection && <button type="button" className="mobile-notes-drawer-backdrop" onClick={() => setMobileNotesDrawerOpen(false)} aria-label="关闭笔记列表"/>}
+          {expandedEditorOpen && <button type="button" className="editor-expanded-backdrop" onClick={() => setExpandedEditorOpen(false)} aria-label="关闭大屏编辑" />}
           {!isEmptyFolderSelection && <section className="notes-panel" id="mobile-notes-drawer" aria-label="笔记列表">
             <div className="panel-heading">
               <div className="notes-heading-label"><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
@@ -1482,7 +1483,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
           <section className="editor-panel">
             {activeDocument ? <>
-              {expandedEditorOpen && <button type="button" className="editor-expanded-backdrop" onClick={() => setExpandedEditorOpen(false)} aria-label="关闭大屏编辑" />}
               <div
                 className={['note-editor', mobileNoteInfoOpen && 'mobile-note-info-visible', expandedEditorOpen && 'editor-expanded'].filter(Boolean).join(' ')}
                 ref={noteEditorRef}
