@@ -1278,13 +1278,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     })
   }
 
-  function openMobileArchive() {
-    setFilterMode('archived')
-    setActiveFolderId(null)
-    setActiveTag(null)
-    openMobileList()
-  }
-
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
   return <div
@@ -1374,7 +1367,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
         <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileListView && 'mobile-list-view', isEmptyFolderSelection && 'empty-folder-selection', expandedEditorOpen && 'editor-expanded-workarea'].filter(Boolean).join(' ')}>
           {expandedEditorOpen && <button type="button" className="editor-expanded-backdrop" onClick={() => setExpandedEditorOpen(false)} aria-label="关闭大屏编辑" />}
-          {(!isEmptyFolderSelection || mobileListView) && <section className="notes-panel" id="mobile-notes-drawer" aria-label="笔记列表">
+          {(!isEmptyFolderSelection || mobileListView) && <section className="notes-panel" aria-label="笔记列表">
             <div className="panel-heading">
               <div className="notes-heading-label"><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
               <div className="panel-heading-actions">
@@ -1546,7 +1539,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span>
           <div><strong>{session.user.email}</strong><small>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</small></div>
         </div>
-        <button type="button" className="mobile-more-action" onClick={openMobileArchive}><Archive size={18}/><span>归档笔记</span></button>
         <button type="button" className="mobile-more-action" onClick={() => { setMobileMoreOpen(false); void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }}><ShieldCheck size={18}/><span>数据与备份</span></button>
         <button type="button" className="mobile-more-action danger" onClick={() => { setMobileMoreOpen(false); void signOut() }}><LogOut size={18}/><span>退出账号</span></button>
       </section>

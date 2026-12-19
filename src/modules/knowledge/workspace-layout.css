@@ -1630,12 +1630,7 @@
   flex: 0 0 auto;
 }
 
-/* Mobile reading mode: full-height editor with the note navigator in a slide-in drawer. */
-.mobile-notes-open-button,
-.mobile-notes-drawer-backdrop {
-  display: none;
-}
-
+/* Mobile notes use a full-height list view; the file taxonomy remains in its own drawer. */
 @media (max-width: 760px) {
   .knowledge-workarea {
     position: relative;
@@ -1647,127 +1642,17 @@
     display: none;
   }
 
-  .knowledge-workarea > .mobile-notes-drawer-backdrop {
-    position: absolute;
-    inset: 0;
-    z-index: 28;
-    display: block;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: rgba(23, 39, 28, .34);
-    animation: mobile-notes-backdrop-in .16s ease both;
-  }
-
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel {
-    position: absolute;
-    inset: 0 auto 0 0;
-    z-index: 29;
-    display: flex;
-    flex-direction: column;
-    width: min(88vw, 380px);
-    height: auto;
-    min-height: 0;
-    max-height: none;
-    overflow: hidden;
-    border-radius: 0 14px 14px 0;
-    background: #fbfcfa;
-    box-shadow: 14px 0 36px rgba(24, 42, 29, .16);
-    animation: mobile-notes-drawer-in .2s ease both;
-  }
-
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .panel-heading {
-    height: 54px;
-    flex: 0 0 54px;
-  }
-
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .notes-bulk-toolbar {
-    flex: 0 0 auto;
-  }
-
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .notes-list {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    max-height: none;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: #c7d6c6 transparent;
-  }
-
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .notes-empty,
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .panel-placeholder {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
   .note-title-row > .note-title-list-button {
     display: none;
-  }
-
-  .mobile-notes-open-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-width: 54px;
-    height: 30px;
-    flex: 0 0 auto;
-    padding: 0 8px;
-    border: 1px solid #dce8db;
-    border-radius: 8px;
-    background: #f4f8f2;
-    color: #54775a;
-    font-size: 10px;
-    font-weight: 650;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .mobile-notes-open-button:active {
-    background: #eaf3e7;
   }
 
   .note-title-row > .note-heading-input {
     min-width: 0;
     flex: 1 1 auto;
   }
-
-  .editor-empty > .mobile-notes-open-empty {
-    align-self: center;
-    min-height: 32px;
-    margin: 0 0 10px;
-    padding-inline: 11px;
-  }
 }
 
-@keyframes mobile-notes-backdrop-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes mobile-notes-drawer-in {
-  from { opacity: .85; transform: translateX(-12px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .knowledge-workarea > .mobile-notes-drawer-backdrop,
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel {
-    animation: none;
-  }
-}/* Mobile focus mode: keep the editor dominant and progressively reveal secondary controls. */
-.mobile-notes-search{
-  display: none;
-}
-
+/* Mobile focus mode: keep the editor dominant and progressively reveal secondary controls. */
 @media (max-width: 760px) {
   .knowledge-topbar {
     height: 42px;
@@ -1796,14 +1681,6 @@
     display: none;
   }
 
-  .knowledge-topbar > .mobile-signout {
-    display: grid;
-    width: 32px;
-    height: 32px;
-    flex: 0 0 32px;
-    place-items: center;
-  }
-
   .knowledge-content {
     min-height: 0;
     padding-top: 5px;
@@ -1819,21 +1696,6 @@
     flex: 0 0 48px;
   }
 
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .mobile-notes-search {
-    display: flex;
-    width: calc(100% - 20px);
-    height: 34px;
-    min-height: 34px;
-    flex: 0 0 34px;
-    margin: 8px 10px;
-    padding: 0 9px;
-    border-radius: 8px;
-  }
-
-  .knowledge-workarea.mobile-notes-drawer-open > .notes-panel > .mobile-notes-search input {
-    font-size: 11px;
-  }
-
   .note-editor {
     --note-title-row-height: 42px;
     --note-statusbar-height: 0px;
@@ -1847,14 +1709,6 @@
 
   .note-title-row .note-heading-input {
     font-size: 18px;
-  }
-
-  .note-title-row > .mobile-notes-open-button {
-    min-width: 46px;
-    width: 46px;
-    height: 28px;
-    padding: 0 6px;
-    font-size: 9px;
   }
 
   .note-editor > .tiptap-toolbar {
@@ -1885,110 +1739,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .knowledge-topbar {
-    transition: none;
-  }
-}
-
-
-/* Mobile navigation is now controlled explicitly from the editor toolbar. */
-.mobile-navigation-toggle {
-  display: none;
-}
-
-@media (max-width: 760px) {
-  .knowledge-topbar,
-  .knowledge-sidebar {
-    transition: opacity .16s ease, transform .16s ease;
-  }
-
-  .knowledge-shell.mobile-navigation-collapsed > .knowledge-sidebar {
-    height: 0;
-    min-height: 0;
-    max-height: 0;
-    flex: 0 0 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-bottom-width: 0;
-    opacity: 0;
-    transform: translateY(-8px);
-    overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  .knowledge-shell.mobile-navigation-collapsed > .knowledge-main > .knowledge-topbar {
-    height: 0;
-    min-height: 0;
-    flex: 0 0 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-bottom-width: 0;
-    opacity: 0;
-    transform: translateY(-6px);
-    overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  .mobile-navigation-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 50px;
-    height: 28px;
-    flex: 0 0 auto;
-    padding: 0 7px;
-    border: 1px solid #dce8db;
-    border-radius: 8px;
-    background: #f4f8f2;
-    color: #54775a;
-    font-size: 9px;
-    font-weight: 650;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
-  }
-
-  .mobile-navigation-toggle:hover {
-    border-color: #cbdcc8;
-    background: #edf5ea;
-    color: #456d4c;
-  }
-
-  .mobile-navigation-toggle:active {
-    background: #e5efe1;
-  }
-
-  .mobile-navigation-toggle:focus-visible {
-    outline: 2px solid #83a588;
-    outline-offset: 2px;
-  }
-
-  .note-title-row > .mobile-navigation-toggle {
-    margin-left: 1px;
-  }
-
-  .editor-empty > .mobile-navigation-toggle-empty {
-    align-self: center;
-    min-height: 32px;
-    margin: 0 0 8px;
-    padding-inline: 11px;
-  }
-}
-
-@media (max-width: 420px) {
-  .mobile-navigation-toggle {
-    min-width: 46px;
-    gap: 3px;
-    padding-inline: 6px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .knowledge-topbar,
-  .knowledge-sidebar,
-  .mobile-navigation-toggle {
     transition: none;
   }
 }
@@ -2733,20 +2483,6 @@
     gap: 2px;
   }.note-header-actions .statusbar-icon-button{ width: 27px; height: 27px; flex-basis: 27px; }
   .note-header-actions .statusbar-save-button { width: 28px; height: 28px; flex-basis: 28px; }
-  .note-title-utility-actions .mobile-navigation-toggle,
-  .note-title-utility-actions .mobile-notes-open-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    min-width: 28px;
-    height: 28px;
-    padding: 0;
-    gap: 0;
-    border-radius: 8px;
-  }
-  .note-title-utility-actions .mobile-navigation-toggle > span,
-  .note-title-utility-actions .mobile-notes-open-button > span { display: none; }
   .note-editor > .tiptap-toolbar {
     top: calc(var(--note-title-row-height) + var(--note-statusbar-height));
     height: 38px;
@@ -2761,9 +2497,8 @@
   .note-editor { --note-title-row-height: 76px; }
   .note-editor > .note-title-row { padding-inline: 8px; gap: 4px 5px; }
   .note-title-row .note-heading-input { font-size: 18px; }
-  .note-title-utility-actions { gap: 3px; }.note-title-utility-actions .mobile-navigation-toggle,
-  .note-title-utility-actions .mobile-notes-open-button,
-  .note-title-utility-actions .editor-expand-button{
+  .note-title-utility-actions { gap: 3px; }
+  .note-title-utility-actions .editor-expand-button {
     width: 26px;
     min-width: 26px;
     height: 26px;
@@ -3024,11 +2759,6 @@
   border-radius: 50%;
   background: currentColor;
 }
-.knowledge-footnote-shortcuts {
-  display: inline-block;
-  color: #9aa79d;
-  white-space: nowrap;
-}
 @media (max-width: 760px) {
   .note-editor {
     --note-title-row-height: 76px;
@@ -3079,21 +2809,6 @@
     height: 27px;
     flex-basis: 27px;
   }
-  .note-title-utility-actions .mobile-navigation-toggle,
-  .note-title-utility-actions .mobile-notes-open-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 27px;
-    min-width: 27px;
-    height: 27px;
-    flex: 0 0 27px;
-    padding: 0;
-    gap: 0;
-    border-radius: 8px;
-  }
-  .note-title-utility-actions .mobile-navigation-toggle > span,
-  .note-title-utility-actions .mobile-notes-open-button > span { display: none; }
   .note-title-utility-actions .editor-expand-button {
     width: 27px;
     height: 27px;
@@ -3117,10 +2832,6 @@
     gap: 5px 8px;
   }
   .knowledge-footnote-status { padding: 2px 7px; }
-  .knowledge-footnote-shortcuts {
-    flex: 1 1 100%;
-    white-space: normal;
-  }
 }
 @media (max-width: 420px) {
   .note-editor { --note-title-row-height: 74px; }
@@ -3152,10 +2863,9 @@
   }
   .note-title-tools,
   .note-header-actions,
-  .note-title-utility-actions { gap: 2px; }.note-header-actions .statusbar-icon-button,
-  .note-title-utility-actions .mobile-navigation-toggle,
-  .note-title-utility-actions .mobile-notes-open-button,
-  .note-title-utility-actions .editor-expand-button{
+  .note-title-utility-actions { gap: 2px; }
+  .note-header-actions .statusbar-icon-button,
+  .note-title-utility-actions .editor-expand-button {
     width: 24px;
     height: 24px;
     min-width: 24px;
@@ -3466,41 +3176,12 @@
 }
 
 
-/* Stage 60: move mobile account actions into the brand row and inline folder taxonomy. */
-.mobile-brand-actions {
-  display: none;
-}
-
+/* Mobile shell keeps the brand row compact and account actions in the More sheet. */
 @media (max-width: 760px) {
   .knowledge-sidebar .knowledge-brand {
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-  }
-
-  .mobile-brand-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex: 0 0 auto;
-    gap: 5px;
-    margin-left: auto;
-  }
-
-  .mobile-brand-actions .data-manager-trigger,
-  .mobile-brand-actions .mobile-signout {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    flex: 0 0 32px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border-radius: 9px;
-  }
-
-  .mobile-brand-actions .data-manager-trigger {
-    justify-content: center;
   }
 
   .knowledge-topbar {
@@ -3864,10 +3545,6 @@
     flex: 1 1 auto;
     overflow-y: auto;
     padding: 22px 15px;
-  }
-
-  .notes-panel > .mobile-notes-search {
-    display: none !important;
   }
 
   .note-editor {

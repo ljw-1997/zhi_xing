@@ -575,3 +575,9 @@ The mobile keyboard inset calculation now lives in the pure helper `src/modules/
 ## Current handoff — Stage 63 — Mobile bottom navigation removal
 
 The five-item mobile bottom navigation has been fully removed from JSX and its dedicated CSS rules have been deleted. The mobile app bar remains the primary entry point for Files, Search and More. Favorites remains inside the Files drawer; Archives, Data & Backup and Sign Out remain in More. New note creation stays available from the note-list header and empty-state action. A compact, styled “列表” pill is now shown in the mobile editor app bar; it opens the current filtered note list, whose existing back control returns to the editor. The More sheet is repositioned close to the safe-area bottom because there is no longer a bottom bar. Desktop navigation and the desktop collapsed-list control are unchanged. No database, Supabase, Storage, RLS, backup format or user data changes. Real-device visual/touch acceptance remains pending.
+
+## Current handoff — Stage 64 — More 菜单精简与失效样式清理
+
+手机端右上角「更多」面板不再显示「归档笔记」入口。归档笔记仍由左侧文件抽屉中的「归档笔记」分类访问；当前笔记的归档/恢复动作仍位于编辑器标题操作区。更多面板仅保留数据与备份、账号信息及退出登录。
+
+本阶段只清理已确认不再被任何 TSX 组件引用的旧版手机端列表抽屉/导航折叠、品牌行账号操作、页脚快捷键提示等 CSS 选择器、动画及响应式分支；移除无调用的 openMobileArchive 和过期的 mobile-notes-drawer id。当前 Stage 61 文件抽屉/全屏列表/搜索/更多面板、Stage 63 顶栏笔记列表按钮、桌面端工作区及归档数据操作均保留。无 Supabase、数据库、RLS、Storage、备份格式或用户数据变更。CI 通过不代表真实设备视觉/触控验收，仍需在 iOS Safari 和 Android Chrome 验证。
