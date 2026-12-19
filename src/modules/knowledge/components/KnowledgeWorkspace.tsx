@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -1278,13 +1278,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     })
   }
 
-  function openMobileFavorites() {
-    setFilterMode('favorites')
-    setActiveFolderId(null)
-    setActiveTag(null)
-    openMobileList()
-  }
-
   function openMobileArchive() {
     setFilterMode('archived')
     setActiveFolderId(null)
@@ -1353,6 +1346,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <strong>{mobileListView ? pageTitle : activeDocument?.title || '知行'}</strong>
           <small>{mobileListView ? visibleDocuments.length + ' 篇笔记' : activeDocument ? (saving ? '保存中' : mediaUploading ? '媒体上传中' : conflict ? '存在同步冲突' : !isOnline ? '离线编辑' : hasChanges ? '待同步' : '已同步') : '个人知识空间'}</small>
         </div>
+        {!mobileListView && <button type="button" className="mobile-note-list-trigger" onClick={openMobileList} aria-label="展开笔记列表" title="展开笔记列表"><List size={15}/><span>列表</span></button>}
         <button type="button" className="mobile-appbar-button" onClick={openMobileSearch} aria-label="搜索笔记" title="搜索"><Search size={18}/></button>
         <button type="button" className="mobile-appbar-button" onClick={() => setMobileMoreOpen(true)} aria-label="更多操作" title="更多"><MoreHorizontal size={20}/></button>
       </header>
@@ -1541,23 +1535,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>
         </div>
       </div>
-      <nav className="mobile-bottom-nav" aria-label="主导航">
-        <button type="button" className="mobile-bottom-nav-item" onClick={() => { setMobileMoreOpen(false); setMobileFileDrawerOpen(true) }} aria-expanded={mobileFileDrawerOpen} aria-label="文件">
-          <Folder size={19}/><span>文件</span>
-        </button>
-        <button type="button" className={mobileSearchOpen ? 'mobile-bottom-nav-item selected' : 'mobile-bottom-nav-item'} onClick={openMobileSearch} aria-label="搜索">
-          <Search size={19}/><span>搜索</span>
-        </button>
-        <button type="button" className="mobile-bottom-nav-item mobile-bottom-nav-create" onClick={() => { setMobileFileDrawerOpen(false); setMobileMoreOpen(false); void createDocument(true) }} aria-label="新建笔记">
-          <span className="mobile-create-icon"><Plus size={22}/></span><span>新建</span>
-        </button>
-        <button type="button" className={mobileListView && filterMode === 'favorites' ? 'mobile-bottom-nav-item selected' : 'mobile-bottom-nav-item'} onClick={openMobileFavorites} aria-label="收藏">
-          <Star size={19}/><span>收藏</span>
-        </button>
-        <button type="button" className={mobileMoreOpen ? 'mobile-bottom-nav-item selected' : 'mobile-bottom-nav-item'} onClick={() => setMobileMoreOpen((open) => !open)} aria-expanded={mobileMoreOpen} aria-label="更多">
-          <MoreHorizontal size={20}/><span>更多</span>
-        </button>
-      </nav>
+
     </main>
 
     {mobileMoreOpen && <div className="mobile-more-layer">

@@ -570,3 +570,8 @@ The mobile editor fills the available work area. Its Tiptap toolbar remains hori
 ## Current handoff — Stage 62 — Mobile viewport regression coverage
 
 The mobile keyboard inset calculation now lives in the pure helper `src/modules/knowledge/services/mobileViewport.ts` and is covered by deterministic Node tests for keyboard opening, the 120px browser-chrome threshold, visual viewport offset, negative deltas and invalid measurements. The workspace also re-evaluates the inset on both VisualViewport and window resize events. The mobile app-bar drawer trigger exposes its expanded state to assistive technology. This is automated geometry coverage only; it does not prove iOS Safari/Android Chrome keyboard behavior or device-level visual/touch acceptance. No database, Supabase, Storage, RLS, backup format or user data changes.
+
+
+## Current handoff — Stage 63 — Mobile bottom navigation removal
+
+The five-item mobile bottom navigation has been fully removed from JSX and its dedicated CSS rules have been deleted. The mobile app bar remains the primary entry point for Files, Search and More. Favorites remains inside the Files drawer; Archives, Data & Backup and Sign Out remain in More. New note creation stays available from the note-list header and empty-state action. A compact, styled “列表” pill is now shown in the mobile editor app bar; it opens the current filtered note list, whose existing back control returns to the editor. The More sheet is repositioned close to the safe-area bottom because there is no longer a bottom bar. Desktop navigation and the desktop collapsed-list control are unchanged. No database, Supabase, Storage, RLS, backup format or user data changes. Real-device visual/touch acceptance remains pending.
