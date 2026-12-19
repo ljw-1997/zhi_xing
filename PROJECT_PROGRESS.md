@@ -724,3 +724,13 @@
 - [x] 通过 VisualViewport 计算软键盘遮挡高度，适配视口缩放；保留标题、文件夹/标签、附件、媒体上传、手动保存、自动保存、离线草稿与冲突保护逻辑。
 - [x] 桌面端仍沿用原侧栏、顶栏、笔记列表与编辑区并列布局；无 Supabase、数据库、Storage、RLS 或用户数据变更。
 - [ ] 真实 iOS Safari / Android Chrome 验收 320/360/390/430px、抽屉手势/遮罩、键盘弹起/收起、长正文、附件面板、横竖屏及安全区域；CI 不能替代真实设备验收。
+
+
+## Stage 62 — 移动端视口几何回归覆盖（2026-12-19）
+
+- [x] 将软键盘遮挡高度计算抽离为纯函数 `src/modules/knowledge/services/mobileViewport.ts`，React 视口 effect 复用同一实现。
+- [x] 除 VisualViewport resize/scroll 和 orientationchange 外，增加 window resize 重新计算；在窗口尺寸变化时同步复核键盘停靠位置。
+- [x] 新增 Node 单元测试，覆盖键盘弹起、120px 浏览器工具栏噪声阈值、VisualViewport offsetTop、负差值和 NaN/Infinity 输入。
+- [x] 移动端顶部文件抽屉按钮新增 `aria-expanded`，让展开状态对辅助技术可感知。
+- [x] 仅修改移动端视口计算、抽屉按钮语义与测试；不改动笔记数据、Supabase、数据库 schema/RLS、Storage policy 或 ZIP 备份格式。
+- [ ] 真实 iOS Safari / Android Chrome 320/360/390/430px 验收仍未完成；单元测试不等于软键盘、抽屉触摸、横竖屏或安全区的真实设备验收。

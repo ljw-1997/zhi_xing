@@ -13,6 +13,7 @@ import {
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
+import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
@@ -128,16 +129,21 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setMobileKeyboardInset(0)
         return
       }
-      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
-      setMobileKeyboardInset(inset > 120 ? Math.round(inset) : 0)
+      setMobileKeyboardInset(getMobileKeyboardInset(
+        window.innerHeight,
+        viewport.height,
+        viewport.offsetTop,
+      ))
     }
     viewport.addEventListener('resize', updateKeyboardInset)
     viewport.addEventListener('scroll', updateKeyboardInset)
+    window.addEventListener('resize', updateKeyboardInset)
     window.addEventListener('orientationchange', updateKeyboardInset)
     updateKeyboardInset()
     return () => {
       viewport.removeEventListener('resize', updateKeyboardInset)
       viewport.removeEventListener('scroll', updateKeyboardInset)
+      window.removeEventListener('resize', updateKeyboardInset)
       window.removeEventListener('orientationchange', updateKeyboardInset)
     }
   }, [])
@@ -1342,7 +1348,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
     <main className="knowledge-main">
       <header className="mobile-appbar">
-        <button type="button" className="mobile-appbar-button" onClick={() => setMobileFileDrawerOpen(true)} aria-label="打开文件侧栏" title="文件"><Folder size={19}/></button>
+        <button type="button" className="mobile-appbar-button" onClick={() => setMobileFileDrawerOpen(true)} aria-expanded={mobileFileDrawerOpen} aria-label="打开文件侧栏" title="文件"><Folder size={19}/></button>
         <div className="mobile-appbar-heading">
           <strong>{mobileListView ? pageTitle : activeDocument?.title || '知行'}</strong>
           <small>{mobileListView ? visibleDocuments.length + ' 篇笔记' : activeDocument ? (saving ? '保存中' : mediaUploading ? '媒体上传中' : conflict ? '存在同步冲突' : !isOnline ? '离线编辑' : hasChanges ? '待同步' : '已同步') : '个人知识空间'}</small>
