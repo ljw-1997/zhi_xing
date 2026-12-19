@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Archive, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, Cloud, FilePlus2,
+  AlertCircle, Archive, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
   FileText, Folder, FolderPlus, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
