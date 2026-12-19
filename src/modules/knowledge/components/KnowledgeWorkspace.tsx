@@ -892,6 +892,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setMobileMoreOpen(false)
         setMobileSearchOpen(false)
         setSearchQuery('')
+        if (filterMode !== 'folder') {
+          setFilterMode('all')
+          setActiveFolderId(null)
+          setActiveTag(null)
+        }
         setMobileListView(false)
         selectDocumentState(created.id)
       }
@@ -1388,7 +1393,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <button type="button" className="panel-create-note-button" onClick={() => void createDocument()} title="新建笔记" aria-label="新建笔记">
                   <FilePlus2 size={14}/><span>新建</span>
                 </button>
-                <button type="button" className="notes-collapse-button" onClick={() => { if (window.matchMedia('(max-width: 760px)').matches) setMobileListView(false); else setNotesCollapsed(true) }} aria-label={mobileListView ? '返回笔记' : '折叠笔记列表'} title={mobileListView ? '返回笔记' : '折叠笔记列表'}>
+                <button type="button" className="notes-collapse-button" onClick={() => { if (window.matchMedia('(max-width: 760px)').matches) { setMobileListView(false); setMobileSearchOpen(false) } else setNotesCollapsed(true) }} aria-label={mobileListView ? '返回笔记' : '折叠笔记列表'} title={mobileListView ? '返回笔记' : '折叠笔记列表'}>
                   <ChevronLeft size={16}/>
                 </button>
               </div>
@@ -1409,7 +1414,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             </div>}
             {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
               visibleDocuments.length === 0 ?
-                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={15}/>新建第一篇</button>}</div> :
+                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={15}/>新建第一篇</button>}</div> :
                 <div className="notes-list">{visibleDocuments.map((document) => {
                   const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
                   const noteSelected = selectedNoteIds.includes(document.id)
@@ -1510,7 +1515,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               </div>
-            </> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
+            </> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote">

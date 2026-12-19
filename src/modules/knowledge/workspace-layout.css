@@ -3912,7 +3912,7 @@
     display: none;
   }
 
-  .note-editor:has(.tiptap-content:focus) > .tiptap-toolbar {
+  .knowledge-shell.mobile-keyboard-open .note-editor:has(.tiptap-content:focus) > .tiptap-toolbar {
     position: fixed;
     right: 0;
     bottom: var(--mobile-keyboard-inset, 0px);
@@ -3924,7 +3924,7 @@
     border-bottom: 1px solid #e2eae0;
   }
 
-  .note-editor:has(.note-heading-input:focus) > .tiptap-toolbar {
+  .knowledge-shell.mobile-keyboard-open .note-editor:has(.note-heading-input:focus) > .tiptap-toolbar {
     display: none;
   }
 
@@ -4115,5 +4115,21 @@
   .mobile-more-layer {
     transition: none;
     animation: none;
+  }
+}
+
+
+@media (max-width: 760px) {
+  .knowledge-shell.mobile-keyboard-open .note-editor {
+    padding-bottom: 64px;
+    scroll-padding-bottom: 64px;
+  }
+
+  .knowledge-shell.mobile-keyboard-open .note-editor > .tiptap-content-host {
+    padding-bottom: 64px;
+  }
+
+  .knowledge-shell.mobile-keyboard-open .mobile-more-sheet {
+    bottom: calc(var(--mobile-keyboard-inset, 0px) + 12px);
   }
 }
