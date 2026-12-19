@@ -1253,8 +1253,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setMobileFileDrawerOpen(false)
     setMobileMoreOpen(false)
     setMobileSearchOpen(false)
-    setSearchQuery('')
-    setMobileListView(window.matchMedia('(max-width: 760px)').matches)
+    const isMobile = window.matchMedia('(max-width: 760px)').matches
+    if (isMobile) setSearchQuery('')
+    setMobileListView(isMobile)
   }
 
   function openMobileSearch() {
