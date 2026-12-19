@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, BookOpenText, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, LogOut, Maximize2, Minimize2, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  FileText, Folder, FolderPlus, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
@@ -115,8 +115,32 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [notesCollapsed, setNotesCollapsed] = useState(false)
-  const [mobileNotesDrawerOpen, setMobileNotesDrawerOpen] = useState(false)
-  const [mobileNavigationCollapsed, setMobileNavigationCollapsed] = useState(false)
+  const [mobileFileDrawerOpen, setMobileFileDrawerOpen] = useState(false)
+  const [mobileListView, setMobileListView] = useState(false)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  const [mobileKeyboardInset, setMobileKeyboardInset] = useState(0)
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const updateKeyboardInset = () => {
+      if (!window.matchMedia('(max-width: 760px)').matches) {
+        setMobileKeyboardInset(0)
+        return
+      }
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+      setMobileKeyboardInset(inset > 120 ? Math.round(inset) : 0)
+    }
+    viewport.addEventListener('resize', updateKeyboardInset)
+    viewport.addEventListener('scroll', updateKeyboardInset)
+    window.addEventListener('orientationchange', updateKeyboardInset)
+    updateKeyboardInset()
+    return () => {
+      viewport.removeEventListener('resize', updateKeyboardInset)
+      viewport.removeEventListener('scroll', updateKeyboardInset)
+      window.removeEventListener('orientationchange', updateKeyboardInset)
+    }
+  }, [])
   useEffect(() => {
     if (!expandedEditorOpen) return
     const previousOverflow = document.body.style.overflow
@@ -700,9 +724,19 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setExpandedEditorOpen(false)
         return
       }
-      if (event.key === 'Escape' && mobileNotesDrawerOpen) {
+      if (event.key === 'Escape' && mobileMoreOpen) {
         event.preventDefault()
-        setMobileNotesDrawerOpen(false)
+        setMobileMoreOpen(false)
+        return
+      }
+      if (event.key === 'Escape' && mobileFileDrawerOpen) {
+        event.preventDefault()
+        setMobileFileDrawerOpen(false)
+        return
+      }
+      if (event.key === 'Escape' && mobileSearchOpen) {
+        event.preventDefault()
+        setMobileSearchOpen(false)
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -721,16 +755,21 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
-  }, [persistDraft, mobileNotesDrawerOpen, expandedEditorOpen])
+  }, [persistDraft, mobileMoreOpen, mobileFileDrawerOpen, mobileSearchOpen, expandedEditorOpen])
 
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) {
-      setMobileNotesDrawerOpen(false)
+      setMobileListView(false)
+      setMobileFileDrawerOpen(false)
+      setMobileSearchOpen(false)
       scrollSelectedNoteToTop()
       return
     }
     if (mediaUploading) { setError('媒体上传完成后再切换笔记。'); return }
-    setMobileNotesDrawerOpen(false)
+    setMobileListView(false)
+    setMobileFileDrawerOpen(false)
+    setMobileSearchOpen(false)
+    setMobileMoreOpen(false)
     // Keep the current note's snapshot/save bound to its own ID, but never block
     // navigation to the requested note on a remote save or conflict result.
     preserveActiveDraftLocally()
@@ -832,7 +871,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }
 
-  async function createDocument() {
+  async function createDocument(openAfterCreate = false) {
     const saved = await persistDraft()
     if (!saved) return
     setError('')
@@ -848,8 +887,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       setDocuments(nextDocuments)
       const targetFolder = folders.find((folder) => folder.id === targetFolderId)
       setNotice(targetFolder ? '已在「' + targetFolder.name + '」中新建笔记' : '笔记已创建')
-      // Preserve filter, folder, scroll position and current editor selection.
-      // The new note is added to the current list without navigating away.
+      if (openAfterCreate) {
+        setMobileFileDrawerOpen(false)
+        setMobileMoreOpen(false)
+        setMobileSearchOpen(false)
+        setSearchQuery('')
+        setMobileListView(false)
+        selectDocumentState(created.id)
+      }
+      // Preserve the existing note selection unless the caller explicitly requests navigation.
     } catch (createError) {
       setError('新建笔记失败：' + getErrorMessage(createError))
     }
@@ -1198,44 +1244,80 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     if (signOutError) setError('退出登录失败：' + signOutError.message)
   }
 
+  function openMobileList() {
+    setMobileFileDrawerOpen(false)
+    setMobileMoreOpen(false)
+    setMobileSearchOpen(false)
+    setSearchQuery('')
+    setMobileListView(window.matchMedia('(max-width: 760px)').matches)
+  }
+
+  function openMobileSearch() {
+    setFilterMode('all')
+    setActiveFolderId(null)
+    setActiveTag(null)
+    setSearchQuery('')
+    setMobileFileDrawerOpen(false)
+    setMobileMoreOpen(false)
+    setMobileSearchOpen(true)
+    setMobileListView(true)
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLInputElement>('.mobile-search-input')?.focus({ preventScroll: true })
+    })
+  }
+
+  function openMobileFavorites() {
+    setFilterMode('favorites')
+    setActiveFolderId(null)
+    setActiveTag(null)
+    openMobileList()
+  }
+
+  function openMobileArchive() {
+    setFilterMode('archived')
+    setActiveFolderId(null)
+    setActiveTag(null)
+    openMobileList()
+  }
+
   const pageTitle = filterMode === 'favorites' ? '收藏笔记' : filterMode === 'archived' ? '归档笔记' : filterMode === 'folder' ? activeFolder?.name ?? '未分类笔记' : filterMode === 'tag' ? '标签：' + (activeTag ?? '') : '全部笔记'
 
-  return <div className={mobileNavigationCollapsed ? "knowledge-shell mobile-navigation-collapsed" : "knowledge-shell"}>
+  return <div
+    className={['knowledge-shell', mobileFileDrawerOpen && 'mobile-file-drawer-open', mobileListView && 'mobile-list-view', mobileMoreOpen && 'mobile-more-open', mobileKeyboardInset > 120 && 'mobile-keyboard-open'].filter(Boolean).join(' ')}
+    style={{ '--mobile-keyboard-inset': mobileKeyboardInset + 'px' } as CSSProperties}
+  >
+    {mobileFileDrawerOpen && <button type="button" className="mobile-file-drawer-backdrop" onClick={() => setMobileFileDrawerOpen(false)} aria-label="关闭文件侧栏"/>}
     <aside className="knowledge-sidebar">
       <div className="knowledge-brand" aria-label="知行">
         <span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span>
-        <div className="mobile-brand-actions" aria-label="账号与数据管理">
-          <button className="data-manager-trigger mobile-brand-data-trigger" onClick={() => { void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/></button>
-          <button className="mobile-signout" onClick={() => void signOut()} aria-label="退出登录" title="退出登录"><LogOut size={17}/></button>
-        </div>
       </div>
       <div className="sidebar-label">知识空间</div>
       <nav className="knowledge-nav" aria-label="知识库导航">
-        <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null) }}>
+        <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
           <BookOpenText size={17}/><span>全部笔记</span><small>{documents.filter((item) => !item.is_archived).length}</small>
         </button>
-        <button className={filterMode === 'favorites' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('favorites'); setActiveFolderId(null); setActiveTag(null) }}>
+        <button className={filterMode === 'favorites' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('favorites'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
           <Star size={17}/><span>我的收藏</span><small>{documents.filter((item) => item.is_favorite && !item.is_archived).length}</small>
         </button>
-        <button className={filterMode === 'archived' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('archived'); setActiveFolderId(null); setActiveTag(null) }}>
+        <button className={filterMode === 'archived' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('archived'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
           <Archive size={17}/><span>归档笔记</span><small>{documents.filter((item) => item.is_archived).length}</small>
         </button>
       </nav>
       {availableTags.length > 0 && <div className="tag-section">
         <div className="folder-section-heading"><span>标签</span><Tag size={14}/></div>
-        <div className="tag-list">{availableTags.map((tag) => <button key={tag} className={filterMode === 'tag' && activeTag === tag ? 'sidebar-tag selected' : 'sidebar-tag'} onClick={() => { setFilterMode('tag'); setActiveFolderId(null); setActiveTag(tag) }}><span># {tag}</span><small>{documents.filter((item) => !item.is_archived && item.tags?.includes(tag)).length}</small></button>)}</div>
+        <div className="tag-list">{availableTags.map((tag) => <button key={tag} className={filterMode === 'tag' && activeTag === tag ? 'sidebar-tag selected' : 'sidebar-tag'} onClick={() => { setFilterMode('tag'); setActiveFolderId(null); setActiveTag(tag); openMobileList() }}><span># {tag}</span><small>{documents.filter((item) => !item.is_archived && item.tags?.includes(tag)).length}</small></button>)}</div>
       </div>}
       <div className="folder-section">
         <div className="folder-section-heading"><span>文件夹</span><button onClick={() => openFolderDialog()} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
         <div className="folder-list">
           <div className="folder-row">
-            <button className={filterMode === 'folder' && activeFolderId === null ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(null); setActiveTag(null) }}>
+            <button className={filterMode === 'folder' && activeFolderId === null ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
               <Folder size={16}/><span>未分类</span>
               <small>{documents.filter((item) => item.folder_id === null && !item.is_archived).length}</small>
             </button>
           </div>
           {folders.map((folder) => <div className="folder-row" key={folder.id}>
-            <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null) }}>
+            <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null); openMobileList() }}>
               <Folder size={16}/><span>{folder.name}</span>
               <small>{documents.filter((item) => item.folder_id === folder.id && !item.is_archived).length}</small>
             </button>
@@ -1253,6 +1335,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     </aside>
 
     <main className="knowledge-main">
+      <header className="mobile-appbar">
+        <button type="button" className="mobile-appbar-button" onClick={() => setMobileFileDrawerOpen(true)} aria-label="打开文件侧栏" title="文件"><Folder size={19}/></button>
+        <div className="mobile-appbar-heading">
+          <strong>{mobileListView ? pageTitle : activeDocument?.title || '知行'}</strong>
+          <small>{mobileListView ? visibleDocuments.length + ' 篇笔记' : activeDocument ? (saving ? '保存中' : mediaUploading ? '媒体上传中' : conflict ? '存在同步冲突' : !isOnline ? '离线编辑' : hasChanges ? '待同步' : '已同步') : '个人知识空间'}</small>
+        </div>
+        <button type="button" className="mobile-appbar-button" onClick={openMobileSearch} aria-label="搜索笔记" title="搜索"><Search size={18}/></button>
+        <button type="button" className="mobile-appbar-button" onClick={() => setMobileMoreOpen(true)} aria-label="更多操作" title="更多"><MoreHorizontal size={20}/></button>
+      </header>
+      {mobileSearchOpen && <label className="mobile-search-field"><Search size={16}/><input className="mobile-search-input" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索所有笔记…" aria-label="搜索所有笔记"/><button type="button" onClick={() => { setSearchQuery(''); setMobileSearchOpen(false) }} aria-label="关闭搜索"><X size={16}/></button></label>}
       <header className="knowledge-topbar">
         <div className="breadcrumbs"><span>知识库</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
         <label className="knowledge-search"><Search size={16}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
@@ -1274,10 +1366,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>}
         </div>
 
-        <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileNotesDrawerOpen && !isEmptyFolderSelection && 'mobile-notes-drawer-open', isEmptyFolderSelection && 'empty-folder-selection', expandedEditorOpen && 'editor-expanded-workarea'].filter(Boolean).join(' ')}>
-          {mobileNotesDrawerOpen && !isEmptyFolderSelection && <button type="button" className="mobile-notes-drawer-backdrop" onClick={() => setMobileNotesDrawerOpen(false)} aria-label="关闭笔记列表"/>}
+        <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileListView && 'mobile-list-view', isEmptyFolderSelection && 'empty-folder-selection', expandedEditorOpen && 'editor-expanded-workarea'].filter(Boolean).join(' ')}>
           {expandedEditorOpen && <button type="button" className="editor-expanded-backdrop" onClick={() => setExpandedEditorOpen(false)} aria-label="关闭大屏编辑" />}
-          {!isEmptyFolderSelection && <section className="notes-panel" id="mobile-notes-drawer" aria-label="笔记列表">
+          {(!isEmptyFolderSelection || mobileListView) && <section className="notes-panel" id="mobile-notes-drawer" aria-label="笔记列表">
             <div className="panel-heading">
               <div className="notes-heading-label"><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
               <div className="panel-heading-actions">
@@ -1297,12 +1388,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 <button type="button" className="panel-create-note-button" onClick={() => void createDocument()} title="新建笔记" aria-label="新建笔记">
                   <FilePlus2 size={14}/><span>新建</span>
                 </button>
-                <button type="button" className="notes-collapse-button" onClick={() => { if (mobileNotesDrawerOpen) setMobileNotesDrawerOpen(false); else setNotesCollapsed(true) }} aria-label={mobileNotesDrawerOpen ? '关闭笔记列表' : '折叠笔记列表'} title={mobileNotesDrawerOpen ? '关闭笔记列表' : '折叠笔记列表'}>
+                <button type="button" className="notes-collapse-button" onClick={() => { if (window.matchMedia('(max-width: 760px)').matches) setMobileListView(false); else setNotesCollapsed(true) }} aria-label={mobileListView ? '返回笔记' : '折叠笔记列表'} title={mobileListView ? '返回笔记' : '折叠笔记列表'}>
                   <ChevronLeft size={16}/>
                 </button>
               </div>
             </div>
-            <label className="knowledge-search mobile-notes-search"><Search size={15}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
             {noteSelectionMode && <div className="notes-bulk-toolbar" role="group" aria-label="批量笔记操作">
               <button type="button" className="notes-bulk-select-all" onClick={toggleVisibleNoteSelection} disabled={visibleDocuments.length === 0}>
                 {allVisibleNotesSelected ? '取消全选' : '全选当前列表'}
@@ -1404,9 +1494,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                           : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
                       </div>
                       <div className="note-title-utility-actions" aria-label="编辑器工具">
-
-                        {!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? '展开顶部与分类导航' : '收起顶部与分类导航'} title={mobileNavigationCollapsed ? '展开导航' : '收起导航'}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>}
-                        {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen} aria-label="打开笔记列表" title="打开笔记列表"><FileText size={14}/><span>列表</span></button>}
                         <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
                       </div>
                     </div>
@@ -1423,7 +1510,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               </div>
-            </> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}{!hideEmptyListNavigation && <button type="button" className="mobile-navigation-toggle mobile-navigation-toggle-empty" onClick={() => setMobileNavigationCollapsed((collapsed) => !collapsed)} aria-expanded={!mobileNavigationCollapsed} aria-label={mobileNavigationCollapsed ? "展开顶部与分类导航" : "收起顶部与分类导航"} title={mobileNavigationCollapsed ? "展开导航" : "收起导航"}>{mobileNavigationCollapsed ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}<span>导航</span></button>} {!hideEmptyListNavigation && <button type="button" className="mobile-notes-open-button mobile-notes-open-empty" onClick={() => setMobileNotesDrawerOpen(true)} aria-controls="mobile-notes-drawer" aria-expanded={mobileNotesDrawerOpen}><FileText size={14}/><span>打开笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
+            </> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument()}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote">
@@ -1442,7 +1529,38 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           </div>
         </div>
       </div>
+      <nav className="mobile-bottom-nav" aria-label="主导航">
+        <button type="button" className="mobile-bottom-nav-item" onClick={() => { setMobileMoreOpen(false); setMobileFileDrawerOpen(true) }} aria-expanded={mobileFileDrawerOpen} aria-label="文件">
+          <Folder size={19}/><span>文件</span>
+        </button>
+        <button type="button" className={mobileSearchOpen ? 'mobile-bottom-nav-item selected' : 'mobile-bottom-nav-item'} onClick={openMobileSearch} aria-label="搜索">
+          <Search size={19}/><span>搜索</span>
+        </button>
+        <button type="button" className="mobile-bottom-nav-item mobile-bottom-nav-create" onClick={() => { setMobileFileDrawerOpen(false); setMobileMoreOpen(false); void createDocument(true) }} aria-label="新建笔记">
+          <span className="mobile-create-icon"><Plus size={22}/></span><span>新建</span>
+        </button>
+        <button type="button" className={mobileListView && filterMode === 'favorites' ? 'mobile-bottom-nav-item selected' : 'mobile-bottom-nav-item'} onClick={openMobileFavorites} aria-label="收藏">
+          <Star size={19}/><span>收藏</span>
+        </button>
+        <button type="button" className={mobileMoreOpen ? 'mobile-bottom-nav-item selected' : 'mobile-bottom-nav-item'} onClick={() => setMobileMoreOpen((open) => !open)} aria-expanded={mobileMoreOpen} aria-label="更多">
+          <MoreHorizontal size={20}/><span>更多</span>
+        </button>
+      </nav>
     </main>
+
+    {mobileMoreOpen && <div className="mobile-more-layer">
+      <button type="button" className="mobile-more-backdrop" onClick={() => setMobileMoreOpen(false)} aria-label="关闭更多菜单"/>
+      <section className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="更多操作">
+        <div className="mobile-more-heading"><strong>更多</strong><button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="关闭"><X size={17}/></button></div>
+        <div className="mobile-more-account">
+          <span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span>
+          <div><strong>{session.user.email}</strong><small>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</small></div>
+        </div>
+        <button type="button" className="mobile-more-action" onClick={openMobileArchive}><Archive size={18}/><span>归档笔记</span></button>
+        <button type="button" className="mobile-more-action" onClick={() => { setMobileMoreOpen(false); void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }}><ShieldCheck size={18}/><span>数据与备份</span></button>
+        <button type="button" className="mobile-more-action danger" onClick={() => { setMobileMoreOpen(false); void signOut() }}><LogOut size={18}/><span>退出账号</span></button>
+      </section>
+    </div>}
 
     {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); clearAllDocumentDrafts(); setEditorReloadKey((current) => current + 1); clearAllDocumentStatuses(); setError(""); }}/>} 
 

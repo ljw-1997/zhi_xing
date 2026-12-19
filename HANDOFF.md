@@ -558,3 +558,10 @@ Removed the bottom-right keyboard/autosave hint text. The last-modified timestam
 ## Current handoff — Stage 60 — Mobile sidebar header
 
 On mobile viewports (<=760px), the Data & Backup and Sign Out controls now sit together at the far right of the sidebar's top brand row. The now-redundant mobile topbar action strip is hidden; desktop keeps the existing topbar Data & Backup button and sidebar account Sign Out control. The mobile “文件夹” label and create-folder control now share one row with the horizontally scrollable folder categories; the label remains fixed while the category strip scrolls. Authentication, save/backup behavior, Supabase, and user data are unchanged. Verify at 320/360/390px on a real mobile browser; CI alone does not complete visual/touch acceptance.
+
+
+## Current handoff — Stage 61 — Obsidian-inspired mobile workspace
+
+The mobile UI now uses a dedicated single-view model: the editor is the default screen; files/categories open in a left slide-out drawer; selecting a folder or tag opens a full-height note list; selecting a note returns to the editor. A five-item bottom bar provides Files, Search, New, Favorites and More. More contains Archives, Data & Backup, account information and Sign Out. The mobile app bar carries the current screen title plus file/search/more shortcuts. The existing desktop split workspace remains unchanged.
+
+The mobile editor fills the available work area. Its Tiptap toolbar remains horizontally scrollable and docks above the soft keyboard when the editor body has focus; VisualViewport measurements provide the keyboard inset and the bottom nav hides while the keyboard is open. Create/open navigation reuses the existing document selection, draft preservation and save pipeline; no schema, RLS, Supabase Storage or user data changes. Validate on real iOS Safari and Android Chrome at 320/360/390/430px, including keyboard, safe area, rotation, attachments and drawer interactions. CI is not a replacement for device-level acceptance.
