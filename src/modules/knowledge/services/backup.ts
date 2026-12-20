@@ -600,9 +600,20 @@ export async function restoreBackup(
   } catch (error) {
     const cleanupError = await cleanStaged(client, staged.map((item) => item.source))
     if (cleanupError) {
+      const cleanupRecovery: BackupStorageRecovery = {
+        version: 1,
+        userId,
+        stagePrefix,
+        files: staged.map(({ relativePath, sizeBytes }) => ({ relativePath, sizeBytes })),
+        originalPaths: [],
+        status: 'cleanup-only',
+        createdAt: Date.now(),
+      }
+      try { writeBackupStorageRecovery(cleanupRecovery) } catch { /* Report the orphan risk below. */ }
       throw new Error(
         (error instanceof Error ? error.message : '无法记录备份恢复任务。') +
-        '；暂存附件清理也未完成：' + cleanupError,
+        '；暂存附件清理也未完成：' + cleanupError +
+        '。系统已尝试保存清理任务；若本机存储不可用，请保留当前页面并重试。',
       )
     }
     throw error
