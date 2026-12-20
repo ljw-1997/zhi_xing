@@ -1,6 +1,6 @@
 # 开发交接指南
 
-## 当前权威交接摘要（2026-12-18；优先于下方历史阶段记录）
+## 当前权威交接摘要（2026-12-20；优先于下方历史阶段记录）
 
 ### 仓库与代码审计基线
 
@@ -604,3 +604,13 @@ The five-item mobile bottom navigation has been fully removed from JSX and its d
 云端账号工作区仍保留原有 Supabase Auth/Postgres/Storage 逻辑，未对生产数据库、RLS、Storage 或云端用户数据执行修改。本机与云端现在是两个独立空间，跨模式迁移通过 ZIP 完成；自动双向同步、连接账号后的合并/冲突处理尚未实现。本机 IndexedDB 不由应用加密，浏览器清理站点数据仍可能导致数据丢失，用户应定期保存 ZIP 备份。
 
 验证：commit `6e702f0139d552d60c695ce1567359160a0c7bf2` 对应 GitHub Actions Run 50581283186 已全部成功（22/22 tests、npm audit 0 vulnerabilities、严格 TypeScript/Vite build、Pages deploy）。自动化 CI 不等于设备验收；Service Worker 首次安装、离线硬刷新、附件导入重载及 iOS/Android 实机测试仍待完成。
+
+
+## 2026-12-20 本机优先架构交接补充（以当前源码为准）
+
+- 当前已部署基线：`603e64d10d07104f436dc2b8f3bb3f0ee9093ce2`；Pages：`https://ljw-1997.github.io/zhi_xing/`。本机优先功能补齐 PR #5：`local-workspace-feature-parity`，尚待 CI/合并部署验证。
+- 本机完整空间使用 IndexedDB `zhi-xing-workspace`，与云端编辑器使用的 IndexedDB 离线草稿数据库分离。当前 stores：workspaces、folders、documents、daily_records、attachments、sync_outbox（预留，尚无消费者）。
+- `LocalWorkspace.tsx` 本机 UI现支持笔记全文搜索（标题、正文和标签）、标签编辑/筛选、收藏、归档/恢复、置顶、文件夹过滤；`localDocumentFilters.ts` 为纯函数过滤层。数据保存同步写入 `is_favorite`、`is_archived`、`is_pinned`，且无变化的保存不递增文档版本。
+- 本机日常记录现使用 42 格月历，带已有记录标记、月份切换和回到今天；日期/模块切换、退出本机空间、导出备份会先刷新当前记录或笔记。日常记录在目标日期数据加载完成前禁用编辑框，避免旧日期内容误写。
+- 本机 ZIP v2 与云端格式兼容；本机附件 Blob 和 `local:<attachmentId>` 媒体路径继续只在本机数据库内解析。没有改 Supabase schema、RLS、Storage policy、migrations、云端用户数据或 ZIP v2 格式。
+- 尚未完成：本机与云端自动双向同步、outbox 消费、账号绑定、跨设备冲突合并；本机数据未加密，浏览器清理 site data 或存储回收仍可能造成数据丢失；真实桌面/移动浏览器离线 E2E 尚需手工验收。
