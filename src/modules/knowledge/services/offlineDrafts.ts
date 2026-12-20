@@ -1,8 +1,4 @@
-import type { TiptapDocument } from '../types'
-
-const DATABASE_NAME = 'zhi-xing-local'
-const DATABASE_VERSION = 1
-const STORE_NAME = 'offline-drafts'
+import { awaitLocalDraftTransaction, openLocalDraftDatabase, readLocalDraftRequest } from './localDraftDatabase'
 
 export type OfflineDraft = {
   key: string
@@ -66,9 +62,9 @@ export async function saveOfflineDraft(
   contentJson: TiptapDocument,
   tags: string[],
 ): Promise<void> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readwrite')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   const record: OfflineDraft = {
     key: keyFor(userId, documentId),
     user_id: userId,
@@ -84,22 +80,21 @@ export async function saveOfflineDraft(
 }
 
 export async function readOfflineDraft(userId: string, documentId: string): Promise<OfflineDraft | null> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readonly')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   const request = transaction.objectStore(STORE_NAME).get(keyFor(userId, documentId)) as IDBRequest<OfflineDraft | undefined>
-  const record = await new Promise<OfflineDraft | null>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result ?? null)
-    request.onerror = () => reject(request.error ?? new Error('读取本机草稿失败。'))
-  })
-  await done
-  return record
+  const [record] = await Promise.all([
+    readLocalDraftRequest(request, '读取本机草稿失败。'),
+    done,
+  ])
+  return record ?? null
 }
 
 export async function deleteOfflineDraft(userId: string, documentId: string): Promise<void> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readwrite')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   transaction.objectStore(STORE_NAME).delete(keyFor(userId, documentId))
   await done
 }
@@ -111,9 +106,9 @@ export async function deleteOfflineDraftIfMatches(
   contentJson: TiptapDocument,
   tags: string[],
 ): Promise<boolean> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readwrite')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   const store = transaction.objectStore(STORE_NAME)
   const request = store.get(keyFor(userId, documentId)) as IDBRequest<OfflineDraft | undefined>
   const removed = await new Promise<boolean>((resolve, reject) => {
