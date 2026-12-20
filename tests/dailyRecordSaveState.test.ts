@@ -55,10 +55,10 @@ test('persists the latest daily snapshot locally before waiting for an in-flight
   ])
 })
 
-test('does not silently continue when persisting the latest snapshot fails', async () => {
-  let cloudSaveFinished = false
-  const cloudSave = Promise.resolve().then(() => {
-    cloudSaveFinished = true
+test('does not wait for the cloud save when persisting the latest snapshot fails', async () => {
+  let finishCloudSave!: () => void
+  const cloudSave = new Promise<void>((resolve) => {
+    finishCloudSave = resolve
   })
 
   await assert.rejects(
@@ -68,5 +68,5 @@ test('does not silently continue when persisting the latest snapshot fails', asy
     ),
     /local draft write failed/,
   )
-  assert.equal(cloudSaveFinished, false)
+  finishCloudSave()
 })
