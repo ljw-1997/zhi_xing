@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import JSZip from 'jszip'
+import {
+  createBackupAttachmentDescriptor,
+  generateBackupArchive,
+  readBackupArchiveAttachment,
+  sha256Blob,
+} from '../src/modules/knowledge/services/backupArchive.ts'
+
+test('backup attachments are represented by verified metadata instead of retained Blobs', async () => {
+  const blob = new Blob(['sample attachment bytes'], { type: 'application/pdf' })
+  const descriptor = await createBackupAttachmentDescriptor(blob, {
+    archivePath: 'attachments/document/report.pdf',
+    relativePath: 'document/report.pdf',
+    sizeBytes: blob.size,
+    sha256: await sha256Blob(blob),
+    contentType: 'application/pdf',
+  })
+
+  assert.deepEqual(descriptor, {
+    archivePath: 'attachments/document/report.pdf',
+    relativePath: 'document/report.pdf',
+    sizeBytes: blob.size,
+    sha256: await sha256Blob(blob),
+    contentType: 'application/pdf',
+  })
+  assert.equal(Object.hasOwn(descriptor, 'blob'), false)
+  assert.equal(Object.hasOwn(descriptor, 'file'), false)
+})
+
+test('backup attachment verification rejects changed bytes and wrong sizes', async () => {
+  const blob = new Blob(['original attachment'])
+  const descriptor = {
+    archivePath: 'attachments/file.pdf',
+    relativePath: 'file.pdf',
+    sizeBytes: blob.size,
+    sha256: await sha256Blob(blob),
+    contentType: 'application/pdf',
+  }
+
+  await assert.rejects(
+    () => createBackupAttachmentDescriptor(new Blob(['tampered content']), descriptor),
+    /附件校验失败/,
+  )
+  await assert.rejects(
+    () => createBackupAttachmentDescriptor(blob, { ...descriptor, sizeBytes: blob.size + 1 }),
+    /附件校验失败/,
+  )
+})
+
+test('one backup attachment can be extracted and re-verified on demand', async () => {
+  const zip = new JSZip()
+  const content = new Blob(['archive attachment content'], { type: 'application/pdf' })
+  zip.file('attachments/notes/report.pdf', content)
+  const descriptor = {
+    archivePath: 'attachments/notes/report.pdf',
+    relativePath: 'notes/report.pdf',
+    sizeBytes: content.size,
+    sha256: await sha256Blob(content),
+    contentType: 'application/pdf',
+  }
+  const restored = await readBackupArchiveAttachment(zip, descriptor)
+
+  assert.equal(restored.type, 'application/pdf')
+  assert.equal(await restored.text(), 'archive attachment content')
+})
+
+test('streamed ZIP output writes chunks with backpressure and closes the sink', async () => {
+  const zip = new JSZip()
+  zip.file('data/example.json', JSON.stringify({ title: '知行', records: [1, 2, 3] }))
+  const chunks: Uint8Array[] = []
+  let writesInFlight = 0
+  let maximumWritesInFlight = 0
+  let closed = false
+  let aborted = false
+
+  const result = await generateBackupArchive(zip, {
+    async write(chunk) {
+      writesInFlight += 1
+      maximumWritesInFlight = Math.max(maximumWritesInFlight, writesInFlight)
+      await new Promise((resolve) => setImmediate(resolve))
+      chunks.push(chunk.slice())
+      writesInFlight -= 1
+    },
+    async close() { closed = true },
+    async abort() { aborted = true },
+  })
+
+  assert.equal(result, null)
+  assert.equal(closed, true)
+  assert.equal(aborted, false)
+  assert.equal(maximumWritesInFlight, 1)
+  const archive = new Blob(chunks, { type: 'application/zip' })
+  const reopened = await JSZip.loadAsync(archive)
+  assert.equal(
+    await reopened.file('data/example.json')!.async('string'),
+    JSON.stringify({ title: '知行', records: [1, 2, 3] }),
+  )
+})
+
+test('streamed ZIP output also supports the non-file-picker Blob fallback', async () => {
+  const zip = new JSZip()
+  zip.file('hello.txt', 'hello zip')
+  const archive = await generateBackupArchive(zip)
+
+  assert.ok(archive instanceof Blob)
+  assert.equal(archive.type, 'application/zip')
+  const reopened = await JSZip.loadAsync(archive)
+  assert.equal(await reopened.file('hello.txt')!.async('string'), 'hello zip')
+})
+
+test('streamed ZIP output aborts the sink when the archive size limit is exceeded', async () => {
+  const zip = new JSZip()
+  zip.file('large.txt', 'a'.repeat(1024))
+  let aborted = false
+  let closed = false
+
+  await assert.rejects(
+    () => generateBackupArchive(zip, {
+      async write() {},
+      async close() { closed = true },
+      async abort() { aborted = true },
+    }, 100),
+    /ZIP 文件超过安全上限/,
+  )
+  assert.equal(aborted, true)
+  assert.equal(closed, false)
+})
