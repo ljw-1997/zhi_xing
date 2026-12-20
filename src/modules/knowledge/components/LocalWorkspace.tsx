@@ -59,6 +59,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   const [contentJson, setContentJson] = useState<TiptapDocument>({ type: 'doc', content: [{ type: 'paragraph' }] })
   const contentRef = useRef(contentJson)
   const [tags, setTags] = useState<string[]>([])
+  const [tagInput, setTagInput] = useState('')
   const tagsRef = useRef<string[]>([])
   const [isFavorite, setIsFavorite] = useState(false)
   const favoriteRef = useRef(false)
@@ -119,6 +120,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     setContentJson(contentRef.current)
     tagsRef.current = [...(selected?.tags ?? [])]
     setTags(tagsRef.current)
+    setTagInput(tagsRef.current.join(', '))
     favoriteRef.current = Boolean(selected?.is_favorite)
     setIsFavorite(favoriteRef.current)
     archivedRef.current = Boolean(selected?.is_archived)
@@ -145,6 +147,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
       setContentJson(contentRef.current)
       tagsRef.current = [...(first?.tags ?? [])]
       setTags(tagsRef.current)
+      setTagInput(tagsRef.current.join(', '))
       favoriteRef.current = Boolean(first?.is_favorite)
       setIsFavorite(favoriteRef.current)
       archivedRef.current = Boolean(first?.is_archived)
@@ -333,6 +336,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     setContentJson(contentRef.current)
     tagsRef.current = [...(next?.tags ?? [])]
     setTags(tagsRef.current)
+    setTagInput(tagsRef.current.join(', '))
     favoriteRef.current = Boolean(next?.is_favorite)
     setIsFavorite(favoriteRef.current)
     archivedRef.current = Boolean(next?.is_archived)
@@ -426,6 +430,10 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   async function exportBackup() {
     setBackupBusy(true)
     try {
+      const ready = activeSection === 'daily'
+        ? await flushDailyRecord()
+        : await persistCurrentDocument()
+      if (!ready) return
       const blob = await createLocalBackupZip(workspaceId)
       downloadBlob(blob, 'zhi-xing-local-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip')
     } catch (backupError) {
@@ -462,6 +470,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   }
 
   function changeTags(value: string) {
+    setTagInput(value)
     const next = [...new Set(value.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 30)
     tagsRef.current = next
     setTags(next)
@@ -563,7 +572,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
           </div>
           <div className="local-note-tags">
             <label htmlFor="local-note-tags-input">标签</label>
-            <input id="local-note-tags-input" value={tags.join(', ')} onChange={(event) => changeTags(event.target.value)} placeholder="输入标签，使用逗号分隔" aria-label="笔记标签"/>
+            <input id="local-note-tags-input" value={tagInput} onChange={(event) => changeTags(event.target.value)} placeholder="输入标签，使用逗号分隔" aria-label="笔记标签"/>
           </div>
           <div className="local-editor-surface">
             <KnowledgeEditor
@@ -624,7 +633,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
       </div>
       <div className="local-daily-editor">
         <h2>{formatDailyDate(dailyDate)}</h2>
-        <textarea value={dailyContent} onChange={(event) => setDailyContent(event.target.value)} placeholder="今天发生了什么？写下想记录的事情、想法或值得记住的瞬间……" maxLength={100000}/>
+        <textarea value={dailyContent} onChange={(event) => setDailyContent(event.target.value)} placeholder="今天发生了什么？写下想记录的事情、想法或值得记住的瞬间……" maxLength={100000} disabled={loadedDailyDate !== dailyDate} aria-label="日常记录正文"/>
         <div className="local-daily-footer"><span>{dailySaveStatus === 'saving' ? '本机保存中…' : dailySaveStatus === 'error' ? '保存失败' : '已保存在本机'}</span><span>{dailyContent.length.toLocaleString()} / 100,000</span></div>
         {dailyError && <p className="local-error">{dailyError}</p>}
       </div>
