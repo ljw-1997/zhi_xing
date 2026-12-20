@@ -546,10 +546,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [previewRequestKey, client, userId])
 
 
-  const selectedVisibleCount = visibleDocuments.reduce(
+  const selectedVisibleCount = pagedDocuments.reduce(
     (count, document) => count + (selectedNoteIds.includes(document.id) ? 1 : 0), 0,
   )
-  const allVisibleNotesSelected = visibleDocuments.length > 0 && selectedVisibleCount === visibleDocuments.length
+  const allVisibleNotesSelected = pagedDocuments.length > 0 && selectedVisibleCount === pagedDocuments.length
   const selectedNotesForDeletion = documents.filter((document) => selectedNoteIds.includes(document.id))
 
   useEffect(() => {
@@ -1248,7 +1248,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }
 
   function toggleVisibleNoteSelection() {
-    const visibleIds = visibleDocuments.map((document) => document.id)
+    const visibleIds = pagedDocuments.map((document) => document.id)
     if (visibleIds.length === 0) return
     setSelectedNoteIds((current) => allVisibleNotesSelected
       ? current.filter((id) => !visibleIds.includes(id))
@@ -1683,7 +1683,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             </div>
             {noteSelectionMode && <div className="notes-bulk-toolbar" role="group" aria-label="批量笔记操作">
               <button type="button" className="notes-bulk-select-all" onClick={toggleVisibleNoteSelection} disabled={visibleDocuments.length === 0}>
-                {allVisibleNotesSelected ? '取消全选' : '全选当前列表'}
+                {allVisibleNotesSelected ? '取消全选本页' : '全选当前页'}
               </button>
               <span className="notes-bulk-selection-count">{selectedNoteIds.length > 0 ? '已选择 ' + selectedNoteIds.length + ' 篇' : '尚未选择笔记'}</span>
               <button
