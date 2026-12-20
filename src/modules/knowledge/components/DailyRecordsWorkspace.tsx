@@ -22,6 +22,7 @@ type Props = {
   client: SupabaseClient
   userId: string
   isOnline: boolean
+  realtimeReloadToken: number
   onOpenFileDrawer: () => void
   onOpenMore: () => void
   onOpenDataManager: () => void
@@ -34,6 +35,7 @@ export function DailyRecordsWorkspace({
   client,
   userId,
   isOnline,
+  realtimeReloadToken,
   onOpenFileDrawer,
   onOpenMore,
   onOpenDataManager,
@@ -268,7 +270,7 @@ export function DailyRecordsWorkspace({
       if (active) setDatePickerLoading(false)
     })
     return () => { active = false }
-  }, [client, datePickerMonthAnchor, datePickerOpen, datePickerReloadToken, userId])
+  }, [client, datePickerMonthAnchor, datePickerOpen, datePickerReloadToken, realtimeReloadToken, userId])
 
   useEffect(() => {
     if (!datePickerOpen) return
@@ -288,6 +290,57 @@ export function DailyRecordsWorkspace({
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [datePickerOpen])
+
+  useEffect(() => {
+    if (realtimeReloadToken === 0) return
+    let active = true
+
+    void (async () => {
+      try {
+        // Let an in-flight local save settle first. Its returned version becomes
+        // the new baseline, preventing our own Broadcast echo from looking like
+        // a remote conflict.
+        if (savePromiseRef.current) await savePromiseRef.current
+        const nextRecords = await listDailyRecords(client, userId, monthAnchor)
+        if (!active) return
+
+        recordsRef.current = nextRecords
+        setRecords(nextRecords)
+
+        const recordDate = selectedDateRef.current
+        const remoteRecord = nextRecords.find((item) => item.record_date === recordDate) ?? null
+        const remoteVersion = remoteRecord?.version ?? 0
+        if (remoteVersion === baseVersionRef.current) return
+
+        if (dirtyRef.current) {
+          setConflict(remoteRecord)
+          try {
+            await saveDailyOfflineDraft(userId, recordDate, baseVersionRef.current, contentRef.current)
+            if (active) setLocalDraftAvailable(true)
+          } catch {
+            if (active) setSaveState('error')
+          }
+          return
+        }
+
+        currentRecordRef.current = remoteRecord
+        baseVersionRef.current = remoteVersion
+        contentRef.current = remoteRecord?.content ?? ''
+        dirtyRef.current = false
+        setCurrentRecord(remoteRecord)
+        setBaseVersion(remoteVersion)
+        setContent(contentRef.current)
+        setDirty(false)
+        setLocalDraftAvailable(false)
+        setSaveState('saved')
+        clearConflict()
+      } catch {
+        if (active) setMonthError('实时更新暂时无法同步，请切换月份或重试。')
+      }
+    })()
+
+    return () => { active = false }
+  }, [client, clearConflict, monthAnchor, realtimeReloadToken, setConflict, userId])
 
   useEffect(() => {
     if (loadedMonthKey !== monthKey) return
