@@ -284,7 +284,6 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
       if (!isSafeRelativePath(relativePath) || record.size_bytes <= 0 || record.size_bytes > MAX_ATTACHMENT_BYTES) {
         throw new Error('备份中的附件路径或大小无效。')
       }
-      attachmentMimeTypes.set(record.path, resolveBackupAttachmentMime(relativePath, record.content_type))
     } else if (!['data/folders.json', 'data/documents.json', 'data/profile.json', 'data/daily_records.json'].includes(record.path) ||
         (record.path === 'data/daily_records.json' && !restoreDailyRecords)) {
       throw new Error('备份包含不支持的文件路径：' + record.path)
@@ -298,19 +297,19 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
       throw new Error('ZIP 文件声明的解压大小与清单不匹配，或超出安全上限：' + record.path)
     }
     const blob = await entry.async('blob')
-    if (blob.size !== record.size_bytes || await sha256(blob) !== record.sha256.toLowerCase()) {
-      throw new Error('文件校验失败：' + record.path + '。备份可能损坏或被修改。')
-    }
     if (record.path.startsWith('attachments/')) {
       const relativePath = record.path.slice('attachments/'.length)
-      attachments.push({
+      attachments.push(await createBackupAttachmentDescriptor(blob, {
         archivePath: record.path,
         relativePath,
         sizeBytes: record.size_bytes,
         sha256: record.sha256.toLowerCase(),
         contentType: resolveBackupAttachmentMime(relativePath, record.content_type),
-      })
+      }))
     } else {
+      if (blob.size !== record.size_bytes || await sha256Blob(blob) !== record.sha256.toLowerCase()) {
+        throw new Error('文件校验失败：' + record.path + '。备份可能损坏或被修改。')
+      }
       loaded.set(record.path, blob)
     }
   }
@@ -410,19 +409,7 @@ export async function readPreparedBackupAttachment(
     }
     inspectedArchiveCache.set(backup, zip)
   }
-  const entry = zip.file(attachment.archivePath)
-  if (!entry) throw new Error('备份附件缺失：' + attachment.relativePath)
-  let blob: Blob
-  try { blob = await entry.async('blob') }
-  catch { throw new Error('备份附件无法解压：' + attachment.relativePath) }
-  if (blob.size !== attachment.sizeBytes || await sha256(blob) !== attachment.sha256) {
-    throw new Error('恢复前附件校验失败：' + attachment.relativePath + '。备份文件可能已损坏或被修改。')
-  }
-  // JSZip may label extracted blobs as application/octet-stream; set the
-  // canonical type on the Blob itself as well as the Storage upload metadata.
-  return blob.type === attachment.contentType
-    ? blob
-    : new Blob([blob], { type: attachment.contentType })
+  return readBackupArchiveAttachment(zip, attachment)
 }
 
 async function removeStoragePaths(client: SupabaseClient, paths: string[]): Promise<string | null> {
