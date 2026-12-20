@@ -18,8 +18,7 @@ import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedM
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import {
-  collectEmbeddedMediaPaths, completeEmbeddedMediaCleanup, forgetDocumentMediaTracking,
-  stageDocumentMediaCleanup,
+  completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
 } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { KnowledgeEditor } from './KnowledgeEditor'
