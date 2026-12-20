@@ -235,7 +235,7 @@ async function listUserStorageObjects(client: SupabaseClient, userId: string): P
   return result
 }
 
-export async function createBackupZip(client: SupabaseClient, userId: string): Promise<Blob> {
+export async function createBackupZip(client: SupabaseClient, userId: string, sink?: BackupArchiveSink): Promise<Blob | null> {
   const [folders, documents, dailyRecords, storageObjects, profileResult] = await Promise.all([
     collectRows(client, 'knowledge_folders', userId),
     collectRows(client, 'knowledge_documents', userId),
@@ -284,11 +284,7 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
     files: fileRecords,
   }
   zip.file('manifest.json', JSON.stringify(manifest, null, 2))
-  const archive = await zip.generateAsync({
-    type: 'blob', mimeType: 'application/zip', compression: 'DEFLATE', compressionOptions: { level: 6 },
-  })
-  if (archive.size > MAX_ARCHIVE_BYTES) throw new Error('ZIP 文件超过 300 MB 下载安全上限。')
-  return archive
+  return generateBackupArchive(zip, sink)
 }
 
 function isUuid(value: unknown): value is string {
