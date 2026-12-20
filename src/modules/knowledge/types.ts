@@ -29,6 +29,9 @@ export interface KnowledgeDocument {
   updated_at: string
 }
 
+/** Lightweight list row. The potentially large Tiptap body is fetched separately. */
+export type KnowledgeDocumentListItem = Omit<KnowledgeDocument, 'content_json'>
+
 export function plainTextToDocument(value: string): TiptapDocument {
   const lines = value.replace(/\r\n/g, '\n').split('\n')
   return {
