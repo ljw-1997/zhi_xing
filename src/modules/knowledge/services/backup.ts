@@ -54,15 +54,33 @@ type BackupManifest = {
 }
 type StoredObject = { path: string; size: number; contentType: string }
 
+export type PreparedBackupAttachment = {
+  archivePath: string
+  relativePath: string
+  sizeBytes: number
+  sha256: string
+  contentType: string
+}
+
 export type PreparedBackup = {
   manifest: BackupManifest
+  sourceFile: File
   folders: FolderRow[]
   documents: DocumentRow[]
   dailyRecords: DailyRecordRow[]
   restoreDailyRecords: boolean
   profile: ProfileRow | null
-  attachments: Array<{ relativePath: string; blob: Blob; contentType: string }>
+  attachments: PreparedBackupAttachment[]
 }
+
+/** Minimal subset of FileSystemWritableFileStream used by streamed ZIP export. */
+export type BackupArchiveSink = {
+  write: (chunk: Uint8Array) => Promise<void>
+  close: () => Promise<void>
+  abort: (reason?: unknown) => Promise<void>
+}
+
+const inspectedArchiveCache = new WeakMap<PreparedBackup, JSZip>()
 export type KnowledgeUsage = {
   folderCount: number
   documentCount: number
@@ -83,6 +101,84 @@ async function sha256(blob: Blob): Promise<string> {
 }
 function jsonBlob(value: unknown): Blob {
   return new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' })
+}
+
+/**
+ * JSZip's generateAsync accumulates the complete output in memory. This path
+ * consumes its StreamHelper through a backpressure-aware ReadableStream so
+ * capable browsers can write ZIP chunks straight to disk. The Blob fallback
+ * still collects chunks, but avoids JSZip's second full-result accumulation.
+ */
+async function generateBackupArchive(
+  zip: JSZip,
+  sink?: BackupArchiveSink,
+): Promise<Blob | null> {
+  let outputBytes = 0
+  const helper = zip.generateInternalStream({
+    type: 'uint8array',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+    // Keep standard ZIP entries (no data descriptors) for broad compatibility.
+    // JSZip buffers only the current file while output itself is streamed.
+    streamFiles: false,
+  })
+
+  const readable = new ReadableStream<Uint8Array>({
+    start(controller) {
+      helper
+        .on('data', (chunk) => {
+          helper.pause()
+          controller.enqueue(chunk)
+        })
+        .on('error', (error) => controller.error(error))
+        .on('end', () => controller.close())
+      helper.resume()
+    },
+    pull() {
+      helper.resume()
+    },
+    cancel() {
+      helper.pause()
+    },
+  })
+
+  if (sink) {
+    const writable = new WritableStream<Uint8Array>({
+      async write(chunk) {
+        outputBytes += chunk.byteLength
+        if (outputBytes > MAX_ARCHIVE_BYTES) {
+          throw new Error('ZIP 文件超过 300 MB 下载安全上限。')
+        }
+        await sink.write(chunk)
+      },
+      close() {
+        return sink.close()
+      },
+      abort(reason) {
+        return sink.abort(reason)
+      },
+    })
+    await readable.pipeTo(writable)
+    return null
+  }
+
+  const chunks: Uint8Array[] = []
+  const reader = readable.getReader()
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      outputBytes += value.byteLength
+      if (outputBytes > MAX_ARCHIVE_BYTES) {
+        await reader.cancel('ZIP archive size limit exceeded')
+        throw new Error('ZIP 文件超过 300 MB 下载安全上限。')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return new Blob(chunks, { type: 'application/zip' })
 }
 
 async function collectRows(
