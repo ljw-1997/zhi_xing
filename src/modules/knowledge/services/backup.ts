@@ -7,7 +7,7 @@ import { uploadStorageObject, type StorageUploadProgress } from './storageUpload
 import { isValidDateKey } from './dailyCalendar'
 import {
   clearBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
-  type BackupStorageRecovery, type BackupStorageRecoveryFile,
+  type BackupStorageRecovery,
 } from './backupRestoreRecovery'
 
 const BUCKET = 'knowledge-attachments'
