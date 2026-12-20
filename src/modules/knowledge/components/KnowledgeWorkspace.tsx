@@ -6,10 +6,13 @@ import {
   FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
-  createKnowledgeDocument, createKnowledgeFolder, listKnowledgeDocuments,
+  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, listKnowledgeDocuments,
   listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
+import {
+  beginDocumentRefreshRequest, isCurrentDocumentRefreshRequest,
+} from '../services/documentRefreshRequests'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
@@ -122,7 +125,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
   const refreshPromiseRef = useRef<Promise<boolean> | null>(null)
+  const documentRefreshRequestsRef = useRef(new Map<string, number>())
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
+  const documentDraftsRef = useRef(documentDrafts)
+  documentDraftsRef.current = documentDrafts
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [notesCollapsed, setNotesCollapsed] = useState(false)
   const [mobileFileDrawerOpen, setMobileFileDrawerOpen] = useState(false)
@@ -703,13 +709,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         }
 
         if (event.table !== 'knowledge_documents' || !event.id) return
+        const changedDocumentId = event.id
+        const request = beginDocumentRefreshRequest(documentRefreshRequestsRef.current, changedDocumentId)
         const isDelete = event.operation === 'DELETE'
-        const isActiveDocument = event.id === draftRef.current.documentId
+        const isActiveDocument = changedDocumentId === draftRef.current.documentId
         const eventVersion = Number(event.version)
 
         // Ignore our own in-flight writes and stale echoes already represented
-        // by the active local baseline. DELETE notifications include the row ID.
-        if (isActiveDocument && savingDocumentIdsRef.current.has(event.id) && !isDelete) return
+        // by the active local baseline. A new token also invalidates older reads.
+        if (isActiveDocument && savingDocumentIdsRef.current.has(changedDocumentId) && !isDelete) return
         if (
           isActiveDocument &&
           !isDelete &&
@@ -718,25 +726,74 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         ) return
 
         if (isActiveDocument && draftRef.current.hasChanges) {
-          setDocumentConflict(event.id, true)
+          setDocumentConflict(changedDocumentId, true)
           setError('另一设备修改或删除了当前笔记。本地草稿仍保留，请先处理版本冲突。')
           return
         }
 
-        if (isActiveDocument) {
-          const changedDocumentId = event.id
+        // Keep the broad reconciliation for the active editor and deletes.
+        // A non-active INSERT/UPDATE only needs the single changed row.
+        if (isActiveDocument || isDelete) {
           void refresh(true).then(() => {
+            if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
             if (isDelete) clearDocumentDraft(changedDocumentId)
-            setEditorReloadKey((current) => current + 1)
+            if (isActiveDocument) setEditorReloadKey((current) => current + 1)
           })
-        } else {
-          void refresh(true)
+          return
         }
+
+        void getKnowledgeDocument(client, userId, changedDocumentId).then((remoteDocument) => {
+          if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
+          if (!remoteDocument) {
+            // The row may have been deleted while this read was in flight.
+            void refresh(true)
+            return
+          }
+
+          const sourceDocument = documentsRef.current.find((item) => item.id === changedDocumentId)
+          const localDraft = documentDraftsRef.current[changedDocumentId]
+          const localDraftHasChanges = Boolean(sourceDocument && localDraft && (
+            localDraft.title !== sourceDocument.title ||
+            stableSerialize(localDraft.contentJson) !== stableSerialize(sourceDocument.content_json) ||
+            stableSerialize(localDraft.tags) !== stableSerialize(sourceDocument.tags ?? [])
+          ))
+          const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
+          const activeDraftHasChanges = isActiveNow &&
+            draftRef.current.documentId === changedDocumentId &&
+            draftRef.current.hasChanges
+
+          applyDocumentRecord(remoteDocument)
+
+          if (localDraft && !localDraftHasChanges && !activeDraftHasChanges) {
+            setDocumentDrafts((current) => current[changedDocumentId] ? ({
+              ...current,
+              [changedDocumentId]: {
+                documentId: changedDocumentId,
+                title: remoteDocument.title,
+                contentJson: remoteDocument.content_json,
+                tags: [...(remoteDocument.tags ?? [])],
+              },
+            }) : current)
+            setDocumentConflict(changedDocumentId, false)
+          } else if (localDraftHasChanges || activeDraftHasChanges) {
+            setDocumentConflict(changedDocumentId, true)
+            if (isActiveNow) {
+              setError('另一设备修改了当前笔记。本地草稿仍保留，请先处理版本冲突。')
+            }
+          }
+
+          if (isActiveNow && !localDraftHasChanges && !activeDraftHasChanges) {
+            setEditorReloadKey((current) => current + 1)
+          }
+        }).catch((syncError: unknown) => {
+          if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
+          setError('同步另一笔记的远端变更失败：' + getErrorMessage(syncError))
+        })
       })
       .subscribe()
 
     return () => { void client.removeChannel(channel) }
-  }, [client, session.access_token, userId, refresh, clearDocumentDraft, setDocumentConflict])
+  }, [client, session.access_token, userId, refresh, applyDocumentRecord, clearDocumentDraft, setDocumentConflict])
 
   useEffect(() => {
     if (loading) return

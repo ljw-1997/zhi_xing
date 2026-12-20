@@ -26,6 +26,21 @@ export async function listKnowledgeDocuments(client: SupabaseClient): Promise<Kn
   return (data ?? []) as KnowledgeDocument[]
 }
 
+export async function getKnowledgeDocument(
+  client: SupabaseClient,
+  userId: string,
+  documentId: string,
+): Promise<KnowledgeDocument | null> {
+  const { data, error } = await client
+    .from('knowledge_documents')
+    .select(DOCUMENT_COLUMNS)
+    .eq('user_id', userId)
+    .eq('id', documentId)
+    .maybeSingle()
+  if (error) throw error
+  return data as KnowledgeDocument | null
+}
+
 export async function createKnowledgeFolder(client: SupabaseClient, userId: string, name: string): Promise<KnowledgeFolder> {
   const { data, error } = await client
     .from('knowledge_folders')
