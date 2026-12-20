@@ -254,14 +254,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setDocuments(next)
   }, [])
 
-  const removeDocumentRecord = useCallback((documentId: string) => {
-    const current = documentsRef.current
-    const next = current.filter((item) => item.id !== documentId)
-    if (next.length === current.length) return
-    documentsRef.current = next
-    setDocuments(next)
-  }, [])
-
   const activeDocument = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
