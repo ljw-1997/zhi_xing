@@ -252,6 +252,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     void (async () => {
       try {
         setLoadedDailyDate('')
+        setDailyContent('')
         const next = await getLocalWorkspaceSnapshot(workspaceId)
         if (!active) return
         const record = next.dailyRecords.find((item) => item.record_date === dailyDate)
@@ -352,6 +353,9 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     try {
       const created = await createLocalDocument(workspaceId, folderFilterId)
       await refreshSnapshot(created.id)
+      setViewFilter('all')
+      setSearchQuery('')
+      setTagFilter('')
       setActiveSection('notes')
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : '无法创建本机笔记。')
@@ -484,6 +488,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   function changeArchived(value: boolean) {
     archivedRef.current = value
     setIsArchived(value)
+    if (!value) setViewFilter('all')
   }
 
   function changePinned(value: boolean) {
