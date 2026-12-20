@@ -6,8 +6,9 @@ import {
   FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
-  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, listKnowledgeDocuments,
-  listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
+  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, getKnowledgeDocumentPreviewTexts,
+  listKnowledgeDocumentSearchTexts, listKnowledgeDocuments, listKnowledgeFolders,
+  removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import {
@@ -25,7 +26,7 @@ import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
-  type KnowledgeDocument, type KnowledgeFolder, type TiptapDocument,
+  type KnowledgeDocument, type KnowledgeDocumentListItem, type KnowledgeFolder, type TiptapDocument,
 } from '../types'
 
 type FilterMode = 'all' | 'favorites' | 'archived' | 'folder' | 'tag'
@@ -57,9 +58,10 @@ function formatStatusbarDateTime(value: string) {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function getDocumentPreviewText(document: KnowledgeDocument): string {
-  const content = documentToPlainText(document.content_json).replace(/\s+/g, ' ').trim()
-  return content || '这篇笔记暂时没有文字内容'
+function getDocumentPreviewText(document: KnowledgeDocumentListItem, previewText?: string): string {
+  const summary = document.summary?.replace(/\s+/g, ' ').trim()
+  const content = previewText?.replace(/\s+/g, ' ').trim()
+  return summary || content || '打开笔记查看内容'
 }
 
 function getErrorMessage(error: unknown) {
@@ -114,13 +116,25 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     dailyPersistRef.current = handler
   }, [])
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
-  const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
+  const [documents, setDocuments] = useState<KnowledgeDocumentListItem[]>([])
+  const [documentContents, setDocumentContents] = useState<Record<string, { version: number; contentJson: TiptapDocument }>>({})
+  const documentContentsRef = useRef<Record<string, { version: number; contentJson: TiptapDocument }>>({})
+  const [previewTexts, setPreviewTexts] = useState<Record<string, { version: number; text: string }>>({})
+  const previewRequestsRef = useRef(new Set<string>())
+  const [previewLoadingIds, setPreviewLoadingIds] = useState<string[]>([])
+  const [searchTextById, setSearchTextById] = useState<Record<string, string> | null>(null)
+  const [searchIndexLoading, setSearchIndexLoading] = useState(false)
+  const [searchIndexError, setSearchIndexError] = useState('')
+  const searchIndexRequestRef = useRef(0)
+  const [activeDocumentLoading, setActiveDocumentLoading] = useState(false)
+  const documentDetailRequestRef = useRef(0)
+  const [visibleNoteLimit, setVisibleNoteLimit] = useState(30)
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
   const [expandedEditorOpen, setExpandedEditorOpen] = useState(false)
   const expandEditorButtonRef = useRef<HTMLButtonElement>(null)
-  const documentsRef = useRef<KnowledgeDocument[]>([])
+  const documentsRef = useRef<KnowledgeDocumentListItem[]>([])
   const pinningDocumentIdsRef = useRef(new Set<string>())
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
@@ -246,18 +260,37 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   documentsRef.current = documents
 
   const applyDocumentRecord = useCallback((updated: KnowledgeDocument) => {
+    const { content_json: contentJson, ...listItem } = updated
     const current = documentsRef.current
     const next = sortKnowledgeDocuments(current.some((item) => item.id === updated.id)
-      ? current.map((item) => item.id === updated.id ? updated : item)
-      : [...current, updated])
+      ? current.map((item) => item.id === updated.id ? listItem : item)
+      : [...current, listItem])
     documentsRef.current = next
     setDocuments(next)
+
+    const contentEntry = { version: updated.version, contentJson }
+    documentContentsRef.current = { ...documentContentsRef.current, [updated.id]: contentEntry }
+    setDocumentContents(documentContentsRef.current)
+    const plainText = documentToPlainText(contentJson)
+    setPreviewTexts((currentPreviews) => ({
+      ...currentPreviews,
+      [updated.id]: { version: updated.version, text: plainText },
+    }))
+    setSearchTextById((currentSearch) => currentSearch
+      ? { ...currentSearch, [updated.id]: plainText }
+      : currentSearch)
   }, [])
 
-  const activeDocument = useMemo(
+  const selectedMetadata = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
   )
+  const activeDocument = useMemo(() => {
+    if (!selectedMetadata) return null
+    const cached = documentContents[selectedMetadata.id]
+    if (!cached || cached.version !== selectedMetadata.version) return null
+    return { ...selectedMetadata, content_json: cached.contentJson } as KnowledgeDocument
+  }, [selectedMetadata, documentContents])
 
   const activeDraft = activeDocument ? documentDrafts[activeDocument.id] ?? null : null
   const title = activeDraft?.title ?? activeDocument?.title ?? ''
@@ -298,11 +331,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   ) => {
     setDocumentDrafts((current) => {
       const source = documentsRef.current.find((item) => item.id === documentId)
-      if (!source) return current
+      const content = documentContentsRef.current[documentId]
+      if (!source || !content || content.version !== source.version) return current
       const base = current[documentId] ?? {
         documentId,
         title: source.title,
-        contentJson: source.content_json,
+        contentJson: content.contentJson,
         tags: [...(source.tags ?? [])],
       }
       const nextDraft = update(base)
