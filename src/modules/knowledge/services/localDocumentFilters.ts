@@ -23,7 +23,7 @@ export function filterLocalDocuments(
     if (options.view === 'archived' && !archived) return false
     if ((!options.view || options.view === 'all') && archived) return false
     if (options.folderId && document.folder_id !== options.folderId) return false
-    if (tag && !(document.tags ?? []).includes(tag)) return false
+    if (tag && !(document.tags ?? []).some((item) => item.trim() === tag)) return false
 
     if (query) {
       const searchable = [
