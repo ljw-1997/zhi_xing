@@ -34,7 +34,7 @@
 - Supabase PostgreSQL：个人资料、文件夹和文章数据。
 - Supabase Storage：私有附件桶。
 - Supabase Realtime：按用户过滤的 Postgres Changes 订阅。
-- GitHub Actions：依赖审计、Node 单元测试、Playwright/axe 浏览器测试和构建质量门禁；Cloudflare Pages：静态站点托管、CDN 和独立预览部署；GitHub Pages 在迁移阶段保留为回退站点。
+- GitHub Actions：依赖审计、Node 单元测试、Playwright/axe 浏览器测试和构建质量门禁；Cloudflare Pages：静态站点托管与 CDN；PR 预览部署暂不启用，避免预览分支连接生产 Supabase；GitHub Pages 在迁移阶段保留为回退站点。
 
 ## 本地开发
 
@@ -52,7 +52,7 @@
 2. 创建账号后，在 Auth 设置中关闭公开注册。
 3. Cloudflare Pages 项目 `zhi-xing` 连接本仓库，生产分支为 `main`，构建命令为 `npm run build`，输出目录为 `dist`。
 4. 在 Cloudflare Pages 的生产环境构建变量中配置 `VITE_SUPABASE_URL` 与 `VITE_SUPABASE_PUBLISHABLE_KEY`；仅使用 Supabase Publishable Key，严禁配置 Secret/service_role Key。
-5. GitHub Actions 继续执行质量检查，并以 `/zhi_xing/` 构建回退站点；Cloudflare Pages 使用根路径 `/` 构建。
+5. GitHub Actions 继续执行质量检查，并以 `/zhi_xing/` 构建回退站点；Cloudflare Pages 使用根路径 `/` 构建。为保护生产数据，PR 预览部署暂不开放，待独立测试后端准备好再启用。
 
 Cloudflare Pages：https://zhi-xing.pages.dev/
 GitHub Pages 回退地址：https://ljw-1997.github.io/zhi_xing/
