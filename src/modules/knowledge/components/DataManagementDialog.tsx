@@ -43,8 +43,13 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null)
   const [fileName, setFileName] = useState('')
   const [restoreProgress, setRestoreProgress] = useState<BackupRestoreProgress | null>(null)
-  const [pendingRecovery, setPendingRecovery] = useState<BackupStorageRecovery | null>(null)
-  const [recoveryStatusError, setRecoveryStatusError] = useState('')
+  const [pendingRecovery, setPendingRecovery] = useState<BackupStorageRecovery | null>(() => {
+    try { return readBackupStorageRecovery(userId) } catch { return null }
+  })
+  const [recoveryStatusError, setRecoveryStatusError] = useState(() => {
+    try { readBackupStorageRecovery(userId); return '' }
+    catch (error) { return error instanceof Error ? error.message : '无法读取本机附件恢复任务记录。' }
+  })
 
   function refreshPendingRecovery() {
     try {
