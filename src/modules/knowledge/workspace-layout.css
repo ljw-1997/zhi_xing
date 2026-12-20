@@ -3800,3 +3800,39 @@
     bottom: calc(var(--mobile-keyboard-inset, 0px) + 12px);
   }
 }
+
+
+.notes-panel > .notes-load-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 24px);
+  min-height: 34px;
+  margin: 8px 12px 12px;
+  padding: 7px 10px;
+  border: 1px solid #e6ece5;
+  border-radius: 9px;
+  background: #fbfcfa;
+  color: #718273;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.notes-panel > .notes-load-more:hover {
+  border-color: #d5e2d3;
+  background: #f5f8f3;
+  color: #49644f;
+}
+
+.notes-panel > .notes-load-more:focus-visible {
+  outline: 2px solid #8aa88e;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-panel > .notes-load-more {
+    transition: none;
+  }
+}

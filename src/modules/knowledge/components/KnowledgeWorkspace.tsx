@@ -6,8 +6,9 @@ import {
   FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
-  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, listKnowledgeDocuments,
-  listKnowledgeFolders, removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
+  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, getKnowledgeDocumentPreviewTexts,
+  listKnowledgeDocumentSearchTexts, listKnowledgeDocuments, listKnowledgeFolders,
+  removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
 import {
@@ -25,7 +26,7 @@ import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
-  type KnowledgeDocument, type KnowledgeFolder, type TiptapDocument,
+  type KnowledgeDocument, type KnowledgeDocumentListItem, type KnowledgeFolder, type TiptapDocument,
 } from '../types'
 
 type FilterMode = 'all' | 'favorites' | 'archived' | 'folder' | 'tag'
@@ -57,16 +58,17 @@ function formatStatusbarDateTime(value: string) {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function getDocumentPreviewText(document: KnowledgeDocument): string {
-  const content = documentToPlainText(document.content_json).replace(/\s+/g, ' ').trim()
-  return content || '这篇笔记暂时没有文字内容'
+function getDocumentPreviewText(document: KnowledgeDocumentListItem, previewText?: string): string {
+  const summary = document.summary?.replace(/\s+/g, ' ').trim()
+  const content = previewText?.replace(/\s+/g, ' ').trim()
+  return summary || content || '打开笔记查看内容'
 }
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
 
-function sortKnowledgeDocuments(items: KnowledgeDocument[]): KnowledgeDocument[] {
+function sortKnowledgeDocuments(items: KnowledgeDocumentListItem[]): KnowledgeDocumentListItem[] {
   return [...items].sort((a, b) => {
     const pinOrder = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
     if (pinOrder !== 0) return pinOrder
@@ -114,13 +116,25 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     dailyPersistRef.current = handler
   }, [])
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
-  const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
+  const [documents, setDocuments] = useState<KnowledgeDocumentListItem[]>([])
+  const [documentContents, setDocumentContents] = useState<Record<string, { version: number; contentJson: TiptapDocument }>>({})
+  const documentContentsRef = useRef<Record<string, { version: number; contentJson: TiptapDocument }>>({})
+  const [previewTexts, setPreviewTexts] = useState<Record<string, { version: number; text: string }>>({})
+  const previewRequestsRef = useRef(new Set<string>())
+  const [previewLoadingIds, setPreviewLoadingIds] = useState<string[]>([])
+  const [searchTextById, setSearchTextById] = useState<Record<string, string> | null>(null)
+  const [searchIndexLoading, setSearchIndexLoading] = useState(false)
+  const [searchIndexError, setSearchIndexError] = useState('')
+  const searchIndexRequestRef = useRef(0)
+  const [activeDocumentLoading, setActiveDocumentLoading] = useState(false)
+  const documentDetailRequestRef = useRef(0)
+  const [visibleNoteLimit, setVisibleNoteLimit] = useState(30)
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
   const [expandedEditorOpen, setExpandedEditorOpen] = useState(false)
   const expandEditorButtonRef = useRef<HTMLButtonElement>(null)
-  const documentsRef = useRef<KnowledgeDocument[]>([])
+  const documentsRef = useRef<KnowledgeDocumentListItem[]>([])
   const pinningDocumentIdsRef = useRef(new Set<string>())
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
@@ -246,18 +260,96 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   documentsRef.current = documents
 
   const applyDocumentRecord = useCallback((updated: KnowledgeDocument) => {
+    const { content_json: contentJson, ...listItem } = updated
     const current = documentsRef.current
     const next = sortKnowledgeDocuments(current.some((item) => item.id === updated.id)
-      ? current.map((item) => item.id === updated.id ? updated : item)
-      : [...current, updated])
+      ? current.map((item) => item.id === updated.id ? listItem : item)
+      : [...current, listItem])
     documentsRef.current = next
     setDocuments(next)
+
+    const contentEntry = { version: updated.version, contentJson }
+    documentContentsRef.current = { ...documentContentsRef.current, [updated.id]: contentEntry }
+    setDocumentContents(documentContentsRef.current)
+    const plainText = documentToPlainText(contentJson)
+    setPreviewTexts((currentPreviews) => ({
+      ...currentPreviews,
+      [updated.id]: { version: updated.version, text: plainText },
+    }))
+    setSearchTextById((currentSearch) => currentSearch
+      ? { ...currentSearch, [updated.id]: plainText }
+      : currentSearch)
   }, [])
 
-  const activeDocument = useMemo(
+  const removeDocumentRecords = useCallback((documentIds: string[]) => {
+    const removedIds = new Set(documentIds)
+    const next = documentsRef.current.filter((item) => !removedIds.has(item.id))
+    documentsRef.current = next
+    setDocuments(next)
+
+    const nextContents = { ...documentContentsRef.current }
+    const nextPreviews: Record<string, { version: number; text: string }> = {}
+    for (const [id, preview] of Object.entries(previewTexts)) {
+      if (!removedIds.has(id)) nextPreviews[id] = preview
+    }
+    for (const id of removedIds) delete nextContents[id]
+    documentContentsRef.current = nextContents
+    setDocumentContents(nextContents)
+    setPreviewTexts(nextPreviews)
+    setSearchTextById((currentSearch) => currentSearch
+      ? Object.fromEntries(Object.entries(currentSearch).filter(([id]) => !removedIds.has(id)))
+      : currentSearch)
+  }, [previewTexts])
+
+  const selectedMetadata = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
   )
+  const activeDocument = useMemo(() => {
+    if (!selectedMetadata) return null
+    const cached = documentContents[selectedMetadata.id]
+    if (!cached || cached.version !== selectedMetadata.version) return null
+    return { ...selectedMetadata, content_json: cached.contentJson } as KnowledgeDocument
+  }, [selectedMetadata, documentContents])
+
+  useEffect(() => {
+    if (!selectedDocumentId || !selectedMetadata) {
+      setActiveDocumentLoading(false)
+      return
+    }
+    const cached = documentContentsRef.current[selectedDocumentId]
+    if (cached && cached.version === selectedMetadata.version) {
+      setActiveDocumentLoading(false)
+      return
+    }
+
+    const requestId = ++documentDetailRequestRef.current
+    const requestedDocumentId = selectedDocumentId
+    setActiveDocumentLoading(true)
+    void getKnowledgeDocument(client, userId, requestedDocumentId).then((remoteDocument) => {
+      if (
+        requestId !== documentDetailRequestRef.current ||
+        selectedDocumentIdRef.current !== requestedDocumentId
+      ) return
+      if (!remoteDocument) {
+        setError('这篇笔记已不存在，列表已刷新。')
+        setSelectedDocumentIdState(null)
+        selectedDocumentIdRef.current = null
+        return
+      }
+      applyDocumentRecord(remoteDocument)
+    }).catch((loadError: unknown) => {
+      if (requestId === documentDetailRequestRef.current) {
+        setError('无法加载笔记正文：' + getErrorMessage(loadError))
+      }
+    }).finally(() => {
+      if (requestId === documentDetailRequestRef.current) setActiveDocumentLoading(false)
+    })
+
+    return () => {
+      if (requestId === documentDetailRequestRef.current) documentDetailRequestRef.current += 1
+    }
+  }, [selectedDocumentId, selectedMetadata?.version, client, userId, applyDocumentRecord])
 
   const activeDraft = activeDocument ? documentDrafts[activeDocument.id] ?? null : null
   const title = activeDraft?.title ?? activeDocument?.title ?? ''
@@ -298,11 +390,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   ) => {
     setDocumentDrafts((current) => {
       const source = documentsRef.current.find((item) => item.id === documentId)
-      if (!source) return current
+      const content = documentContentsRef.current[documentId]
+      if (!source || !content || content.version !== source.version) return current
       const base = current[documentId] ?? {
         documentId,
         title: source.title,
-        contentJson: source.content_json,
+        contentJson: content.contentJson,
         tags: [...(source.tags ?? [])],
       }
       const nextDraft = update(base)
@@ -383,6 +476,36 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     ? editorBinding.editor
     : null
 
+  const isSearchActive = Boolean(searchQuery.trim())
+
+  useEffect(() => {
+    if (!isSearchActive || searchTextById !== null) return
+    const requestId = ++searchIndexRequestRef.current
+    setSearchIndexLoading(true)
+    setSearchIndexError('')
+    void listKnowledgeDocumentSearchTexts(client, userId).then((searchText) => {
+      if (requestId === searchIndexRequestRef.current) {
+        setSearchTextById(searchText)
+        setSearchIndexLoading(false)
+      }
+    }).catch((searchError: unknown) => {
+      if (requestId === searchIndexRequestRef.current) {
+        setSearchIndexError('全文搜索内容加载失败：' + getErrorMessage(searchError))
+        setSearchIndexLoading(false)
+      }
+    })
+    return () => {
+      if (requestId === searchIndexRequestRef.current) searchIndexRequestRef.current += 1
+    }
+  }, [isSearchActive, searchTextById, client, userId])
+
+  useEffect(() => {
+    if (isSearchActive) return
+    setSearchIndexLoading(false)
+    setSearchIndexError('')
+    setSearchTextById(null)
+  }, [isSearchActive])
+
   const visibleDocuments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase()
     return documents.filter((document) => {
@@ -393,21 +516,53 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       if (filterMode === 'folder' && document.folder_id !== activeFolderId) return false
       if (filterMode === 'tag' && (!activeTag || !document.tags?.includes(activeTag))) return false
       if (!query) return true
-      const text = document.title + ' ' + documentToPlainText(document.content_json) + ' ' + (document.tags ?? []).join(' ')
+      if (!searchTextById) return false
+      const text = document.title + ' ' + (searchTextById[document.id] ?? '') + ' ' + (document.tags ?? []).join(' ')
       return text.toLocaleLowerCase().includes(query)
     })
-  }, [documents, filterMode, activeFolderId, activeTag, searchQuery])
+  }, [documents, filterMode, activeFolderId, activeTag, searchQuery, searchTextById])
 
-  const selectedVisibleCount = visibleDocuments.reduce(
+  const pagedDocuments = visibleDocuments.slice(0, visibleNoteLimit)
+  const missingPreviewIds = isSearchActive ? [] : pagedDocuments
+    .filter((document) => !document.summary?.trim() &&
+      previewTexts[document.id]?.version !== document.version &&
+      !previewRequestsRef.current.has(document.id))
+    .map((document) => document.id)
+  const previewRequestKey = missingPreviewIds.join('|')
+
+  useEffect(() => {
+    if (!previewRequestKey) return
+    const ids = previewRequestKey.split('|')
+    ids.forEach((id) => previewRequestsRef.current.add(id))
+    setPreviewLoadingIds((current) => [...new Set([...current, ...ids])])
+    void getKnowledgeDocumentPreviewTexts(client, userId, ids).then((previews) => {
+      setPreviewTexts((current) => {
+        const next = { ...current }
+        for (const preview of previews) {
+          next[preview.id] = { version: preview.version, text: preview.text }
+        }
+        return next
+      })
+    }).catch((previewError: unknown) => {
+      setError('笔记列表预览加载失败：' + getErrorMessage(previewError))
+    }).finally(() => {
+      ids.forEach((id) => previewRequestsRef.current.delete(id))
+      setPreviewLoadingIds((current) => current.filter((id) => !ids.includes(id)))
+    })
+  }, [previewRequestKey, client, userId])
+
+
+  const selectedVisibleCount = pagedDocuments.reduce(
     (count, document) => count + (selectedNoteIds.includes(document.id) ? 1 : 0), 0,
   )
-  const allVisibleNotesSelected = visibleDocuments.length > 0 && selectedVisibleCount === visibleDocuments.length
+  const allVisibleNotesSelected = pagedDocuments.length > 0 && selectedVisibleCount === pagedDocuments.length
   const selectedNotesForDeletion = documents.filter((document) => selectedNoteIds.includes(document.id))
 
   useEffect(() => {
     setSelectedNoteIds([])
     setNoteSelectionMode(false)
     setShowBulkDeleteDialog(false)
+    setVisibleNoteLimit(30)
   }, [filterMode, activeFolderId, activeTag, searchQuery])
 
   const availableTags = useMemo(
@@ -461,6 +616,25 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setFolders(nextFolders)
         documentsRef.current = nextDocuments
         setDocuments(nextDocuments)
+
+        const nextVersions = new Map(nextDocuments.map((document) => [document.id, document.version]))
+        const retainedContent = Object.fromEntries(
+          Object.entries(documentContentsRef.current).filter(([documentId, entry]) =>
+            nextVersions.get(documentId) === entry.version,
+          ),
+        )
+        documentContentsRef.current = retainedContent
+        setDocumentContents(retainedContent)
+        setPreviewTexts((currentPreviews) => Object.fromEntries(
+          Object.entries(currentPreviews).filter(([documentId, entry]) =>
+            nextVersions.get(documentId) === entry.version,
+          ),
+        ))
+        searchIndexRequestRef.current += 1
+        setSearchTextById(null)
+        setSearchIndexLoading(false)
+        setSearchIndexError('')
+
         const preferredId = selectedDocumentIdRef.current
         const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
           ? preferredId
@@ -751,10 +925,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           }
 
           const sourceDocument = documentsRef.current.find((item) => item.id === changedDocumentId)
+          const sourceContent = documentContentsRef.current[changedDocumentId]
           const localDraft = documentDraftsRef.current[changedDocumentId]
-          const localDraftHasChanges = Boolean(sourceDocument && localDraft && (
+          const localDraftHasChanges = Boolean(localDraft && (
+            !sourceDocument ||
+            !sourceContent ||
+            sourceContent.version !== sourceDocument.version ||
             localDraft.title !== sourceDocument.title ||
-            stableSerialize(localDraft.contentJson) !== stableSerialize(sourceDocument.content_json) ||
+            stableSerialize(localDraft.contentJson) !== stableSerialize(sourceContent.contentJson) ||
             stableSerialize(localDraft.tags) !== stableSerialize(sourceDocument.tags ?? [])
           ))
           const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
@@ -969,12 +1147,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     try {
       const targetFolderId = filterMode === 'folder' ? activeFolderId : null
       const created = await createKnowledgeDocument(client, userId, targetFolderId)
-      const nextDocuments = sortKnowledgeDocuments([
-        ...documentsRef.current.filter((item) => item.id !== created.id),
-        created,
-      ])
-      documentsRef.current = nextDocuments
-      setDocuments(nextDocuments)
+      applyDocumentRecord(created)
       const targetFolder = folders.find((folder) => folder.id === targetFolderId)
       setNotice(targetFolder ? '已在「' + targetFolder.name + '」中新建笔记' : '笔记已创建')
       if (openAfterCreate) {
@@ -1059,9 +1232,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setError('')
     try {
       await removeKnowledgeDocument(client, userId, activeDocument.id)
-      const remaining = documentsRef.current.filter((item) => item.id !== activeDocument.id)
-      documentsRef.current = remaining
-      setDocuments(remaining)
+      removeDocumentRecords([activeDocument.id])
+      const remaining = documentsRef.current
       selectDocumentState(remaining[0]?.id ?? null)
       void deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
       try {
@@ -1082,7 +1254,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }
 
   function toggleVisibleNoteSelection() {
-    const visibleIds = visibleDocuments.map((document) => document.id)
+    const visibleIds = pagedDocuments.map((document) => document.id)
     if (visibleIds.length === 0) return
     setSelectedNoteIds((current) => allVisibleNotesSelected
       ? current.filter((id) => !visibleIds.includes(id))
@@ -1113,9 +1285,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
       await removeKnowledgeDocuments(client, userId, targetIds)
       const removedIds = new Set(targetIds)
-      const remaining = documentsRef.current.filter((document) => !removedIds.has(document.id))
-      documentsRef.current = remaining
-      setDocuments(remaining)
+      removeDocumentRecords(targetIds)
+      const remaining = documentsRef.current
       setDocumentDrafts((current) => {
         const next = { ...current }
         for (const documentId of targetIds) delete next[documentId]
@@ -1518,7 +1689,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             </div>
             {noteSelectionMode && <div className="notes-bulk-toolbar" role="group" aria-label="批量笔记操作">
               <button type="button" className="notes-bulk-select-all" onClick={toggleVisibleNoteSelection} disabled={visibleDocuments.length === 0}>
-                {allVisibleNotesSelected ? '取消全选' : '全选当前列表'}
+                {allVisibleNotesSelected ? '取消全选本页' : '全选当前页'}
               </button>
               <span className="notes-bulk-selection-count">{selectedNoteIds.length > 0 ? '已选择 ' + selectedNoteIds.length + ' 篇' : '尚未选择笔记'}</span>
               <button
@@ -1531,15 +1702,23 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               </button>
             </div>}
             {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
+              isSearchActive && searchIndexLoading ? <div className="panel-placeholder"><span className="loading-dot"/>正在按需读取笔记正文以完成全文搜索…</div> :
+              isSearchActive && searchIndexError ? <div className="notes-empty"><div className="empty-icon"><Search size={23}/></div><b>全文搜索暂不可用</b><p>{searchIndexError}</p><p>清空搜索词后重新输入，可以再次尝试。</p></div> :
               visibleDocuments.length === 0 ?
-                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={15}/>新建第一篇</button>}</div> :
-                <div className="notes-list">{visibleDocuments.map((document) => {
+                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={15}/>新建第一篇</button>}</div> : <>
+                <div className="notes-list">{pagedDocuments.map((document) => {
                   const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
                   const noteSelected = selectedNoteIds.includes(document.id)
                   const rowClasses = [
                     selectedDocumentId === document.id ? 'active' : '',
                     noteSelected ? 'is-bulk-selected' : '',
                   ].filter(Boolean).join(' ')
+                  const preview = isSearchActive
+                    ? searchTextById?.[document.id]
+                    : previewTexts[document.id]?.version === document.version
+                      ? previewTexts[document.id]?.text
+                      : undefined
+                  const fallbackPreview = previewLoadingIds.includes(document.id) ? '正在加载预览…' : undefined
                   return <div className={rowClasses ? 'note-item-row ' + rowClasses : 'note-item-row'} key={document.id}>
                     {noteSelectionMode && <button
                       type="button"
@@ -1556,7 +1735,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       else void selectDocument(document.id)
                     }} aria-pressed={noteSelectionMode ? noteSelected : undefined}>
                       <b className="note-item-title">{document.title || '未命名笔记'}</b>
-                      <p className="note-item-preview">{getDocumentPreviewText(document)}</p>
+                      <p className="note-item-preview">{getDocumentPreviewText(document, preview || fallbackPreview)}</p>
                       <div className="note-item-meta">
                         <span className="note-item-folder" title={folderName}>{folderName}</span>
                         <time dateTime={document.updated_at}>{formatDate(document.updated_at)}</time>
@@ -1573,7 +1752,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       <Pin size={14} fill={document.is_pinned ? 'currentColor' : 'none'}/>
                     </button>
                   </div>
-                })}</div>}
+                })}</div>
+                {visibleDocuments.length > pagedDocuments.length && <button
+                  type="button"
+                  className="notes-load-more"
+                  onClick={() => setVisibleNoteLimit((current) => current + 30)}
+                >加载更多笔记（还有 {visibleDocuments.length - pagedDocuments.length} 篇）</button>}
+              </>}
           </section>}
 
           <section className="editor-panel">
@@ -1633,7 +1818,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   onEditorReady={handleEditorReady}/>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               </div>
-            </> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
+            </> : activeDocumentLoading || selectedDocumentId ? <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{activeDocumentLoading ? '正在加载笔记正文…' : '暂时无法加载这篇笔记'}</h2><p>{activeDocumentLoading ? '正文会在打开笔记时按需读取。' : '请检查网络连接后重新选择笔记。'}</p></div> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
         </div>
         <div className="knowledge-footnote">
