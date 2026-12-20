@@ -789,3 +789,10 @@
 - [ ] 完成 npm audit、全部单元测试、严格 TypeScript/Vite build；完成后再将 PR 合入 main 并核对 GitHub Pages 部署 SHA。
 - [ ] 真实桌面浏览器、iOS Safari 与 Android Chrome 验收搜索、标签输入、属性持久化、月历标记/切换、自动保存、离线重载与 ZIP 附件恢复；CI 不代替 E2E。
 
+
+
+## Stage 68 — 本机筛选测试运行时导入修复（2026-12-20）
+
+- [x] Actions Run 50585408607（合并提交 90d0cf80368401451a37cd4c1490cac3c4ae690f）定位失败：npm audit 成功（0 vulnerabilities），25 项既有测试通过，但新增 localDocumentFilters 测试因 Node 22 无法解析 extensionless runtime import 而未加载；build/deploy 被前置测试步骤跳过。
+- [x] 修复 localDocumentFilters.ts 的运行时导入为显式 ../types.ts，修复提交 3d59c5fb145db591e2f581928a9c26cd54b5df3 已合入 main。
+- [ ] 修复提交对应 Actions / Pages 部署结果尚未返回；必须以完整 push workflow 的 npm test、typecheck/build 和 deploy 成功结论为准，不将代码合入视为部署成功。
