@@ -10,3 +10,11 @@ export function isDailyRecordEditorSnapshotCurrent(
 ): boolean {
   return isDailyRecordSelectedDate(selectedDate, recordDate) && currentContent === savedContent
 }
+
+export async function persistDailyDraftBeforeAwaitingSave(
+  persistDraft: () => Promise<void>,
+  pendingSave: Promise<unknown>,
+): Promise<void> {
+  await persistDraft()
+  await pendingSave
+}
