@@ -359,8 +359,10 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
   }
 
   const expectedPaths = new Set(['manifest.json'])
+  // Keep only the small JSON payloads. Attachment blobs are verified one at a
+  // time and discarded; restore extracts them again one at a time as needed.
   const loaded = new Map<string, Blob>()
-  const attachmentMimeTypes = new Map<string, string>()
+  const attachments: PreparedBackupAttachment[] = []
   let expandedBytes = 0
   for (const record of manifest.files) {
     if (!record || typeof record.path !== 'string' || !isSafeRelativePath(record.path) ||
@@ -390,7 +392,18 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     if (blob.size !== record.size_bytes || await sha256(blob) !== record.sha256.toLowerCase()) {
       throw new Error('文件校验失败：' + record.path + '。备份可能损坏或被修改。')
     }
-    loaded.set(record.path, blob)
+    if (record.path.startsWith('attachments/')) {
+      const relativePath = record.path.slice('attachments/'.length)
+      attachments.push({
+        archivePath: record.path,
+        relativePath,
+        sizeBytes: record.size_bytes,
+        sha256: record.sha256.toLowerCase(),
+        contentType: resolveBackupAttachmentMime(relativePath, record.content_type),
+      })
+    } else {
+      loaded.set(record.path, blob)
+    }
   }
 
   const actualPaths = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name).sort()
@@ -459,23 +472,48 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     dailyDates.add(record.record_date)
   }
 
-  const attachments: PreparedBackup['attachments'] = []
-  for (const record of manifest.files.filter((item) => item.path.startsWith('attachments/'))) {
-    const contentType = attachmentMimeTypes.get(record.path)!
-    const sourceBlob = loaded.get(record.path)!
-    // JSZip may label extracted blobs as application/octet-stream; set the
-    // canonical type on the Blob itself as well as the Storage upload metadata.
-    const blob = sourceBlob.type === contentType
-      ? sourceBlob
-      : new Blob([sourceBlob], { type: contentType })
-    attachments.push({
-      relativePath: record.path.slice('attachments/'.length),
-      blob,
-      contentType,
-    })
-  }
   if (attachments.length !== manifest.counts.attachments) throw new Error('附件数量与清单不一致。')
-  return { manifest, folders, documents, dailyRecords, restoreDailyRecords, profile, attachments }
+  const prepared: PreparedBackup = {
+    manifest,
+    sourceFile: file,
+    folders,
+    documents,
+    dailyRecords,
+    restoreDailyRecords,
+    profile,
+    attachments,
+  }
+  inspectedArchiveCache.set(prepared, zip)
+  return prepared
+}
+
+/** Re-extract and re-verify one attachment immediately before staged upload. */
+export async function readPreparedBackupAttachment(
+  backup: PreparedBackup,
+  attachment: PreparedBackupAttachment,
+): Promise<Blob> {
+  let zip = inspectedArchiveCache.get(backup)
+  if (!zip) {
+    try {
+      zip = await JSZip.loadAsync(backup.sourceFile, { checkCRC32: false })
+    } catch {
+      throw new Error('无法重新读取已校验的 ZIP 文件，文件可能已损坏。')
+    }
+    inspectedArchiveCache.set(backup, zip)
+  }
+  const entry = zip.file(attachment.archivePath)
+  if (!entry) throw new Error('备份附件缺失：' + attachment.relativePath)
+  let blob: Blob
+  try { blob = await entry.async('blob') }
+  catch { throw new Error('备份附件无法解压：' + attachment.relativePath) }
+  if (blob.size !== attachment.sizeBytes || await sha256(blob) !== attachment.sha256) {
+    throw new Error('恢复前附件校验失败：' + attachment.relativePath + '。备份文件可能已损坏或被修改。')
+  }
+  // JSZip may label extracted blobs as application/octet-stream; set the
+  // canonical type on the Blob itself as well as the Storage upload metadata.
+  return blob.type === attachment.contentType
+    ? blob
+    : new Blob([blob], { type: attachment.contentType })
 }
 
 async function removeStoragePaths(client: SupabaseClient, paths: string[]): Promise<string | null> {
