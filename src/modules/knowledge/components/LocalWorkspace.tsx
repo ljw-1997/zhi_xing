@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import {
-  BookOpenText, CalendarDays, Check, Download, Folder, FolderPlus,
-  HardDrive, LogOut, Plus, Trash2,
+  Archive, ArchiveRestore, BookOpenText, CalendarDays, Check, ChevronLeft,
+  ChevronRight, Download, Folder, FolderPlus, HardDrive, LogOut, Pin, Plus,
+  Search, Star, Trash2,
 } from 'lucide-react'
 import type { KnowledgeDocument, TiptapDocument } from '../types'
 import { documentToPlainText } from '../types'
-import { getDateKey, formatDailyDate } from '../services/dailyCalendar'
+import {
+  buildCalendarDays, formatDailyDate, formatMonthTitle, getDateKey, shiftMonthDate,
+} from '../services/dailyCalendar'
+import {
+  collectLocalTags, filterLocalDocuments, type LocalDocumentViewFilter,
+} from '../services/localDocumentFilters'
 import {
   createLocalBackupZip, createLocalDocument, createLocalFolder, deleteLocalDocument,
   deleteLocalFolder, deleteLocalAttachment, getLocalWorkspaceSnapshot, listLocalAttachments,
@@ -43,6 +49,9 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const [folderFilterId, setFolderFilterId] = useState<string | null>(null)
+  const [viewFilter, setViewFilter] = useState<LocalDocumentViewFilter>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [tagFilter, setTagFilter] = useState('')
   const [folderId, setFolderId] = useState<string | null>(null)
   const folderIdRef = useRef<string | null>(null)
   const [title, setTitle] = useState('')
@@ -51,6 +60,12 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   const contentRef = useRef(contentJson)
   const [tags, setTags] = useState<string[]>([])
   const tagsRef = useRef<string[]>([])
+  const [isFavorite, setIsFavorite] = useState(false)
+  const favoriteRef = useRef(false)
+  const [isArchived, setIsArchived] = useState(false)
+  const archivedRef = useRef(false)
+  const [isPinned, setIsPinned] = useState(false)
+  const pinnedRef = useRef(false)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [error, setError] = useState('')
   const [activeSection, setActiveSection] = useState<'notes' | 'daily'>('notes')
@@ -58,6 +73,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   const [mediaUploading, setMediaUploading] = useState(false)
   const [backupBusy, setBackupBusy] = useState(false)
   const [dailyDate, setDailyDate] = useState(() => getDateKey(new Date()))
+  const [dailyMonth, setDailyMonth] = useState(() => new Date())
   const [dailyContent, setDailyContent] = useState('')
   const [dailySaveStatus, setDailySaveStatus] = useState<SaveStatus>('saved')
   const [dailyError, setDailyError] = useState('')
@@ -71,9 +87,22 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     () => snapshot?.documents.find((item) => item.id === selectedDocumentId) ?? null,
     [snapshot?.documents, selectedDocumentId],
   )
-  const visibleDocuments = useMemo(() => folderFilterId
-    ? (snapshot?.documents ?? []).filter((item) => item.folder_id === folderFilterId)
-    : snapshot?.documents ?? [], [folderFilterId, snapshot?.documents])
+  const availableTags = useMemo(
+    () => collectLocalTags(snapshot?.documents ?? []),
+    [snapshot?.documents],
+  )
+  const visibleDocuments = useMemo(() => filterLocalDocuments(snapshot?.documents ?? [], {
+    view: viewFilter,
+    folderId: folderFilterId,
+    tag: tagFilter,
+    query: searchQuery,
+  }), [folderFilterId, searchQuery, snapshot?.documents, tagFilter, viewFilter])
+  const calendarDays = useMemo(() => buildCalendarDays(dailyMonth), [dailyMonth])
+  const recordedDates = useMemo(
+    () => new Set((snapshot?.dailyRecords ?? []).filter((item) => item.content.trim()).map((item) => item.record_date)),
+    [snapshot?.dailyRecords],
+  )
+  const todayKey = getDateKey(new Date())
 
   const refreshSnapshot = useCallback(async (preferredId?: string | null) => {
     const next = await getLocalWorkspaceSnapshot(workspaceId)
@@ -90,6 +119,12 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     setContentJson(contentRef.current)
     tagsRef.current = [...(selected?.tags ?? [])]
     setTags(tagsRef.current)
+    favoriteRef.current = Boolean(selected?.is_favorite)
+    setIsFavorite(favoriteRef.current)
+    archivedRef.current = Boolean(selected?.is_archived)
+    setIsArchived(archivedRef.current)
+    pinnedRef.current = Boolean(selected?.is_pinned)
+    setIsPinned(pinnedRef.current)
     folderIdRef.current = selected?.folder_id ?? null
     setFolderId(folderIdRef.current)
     setError('')
@@ -110,6 +145,12 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
       setContentJson(contentRef.current)
       tagsRef.current = [...(first?.tags ?? [])]
       setTags(tagsRef.current)
+      favoriteRef.current = Boolean(first?.is_favorite)
+      setIsFavorite(favoriteRef.current)
+      archivedRef.current = Boolean(first?.is_archived)
+      setIsArchived(archivedRef.current)
+      pinnedRef.current = Boolean(first?.is_pinned)
+      setIsPinned(pinnedRef.current)
       folderIdRef.current = first?.folder_id ?? null
       setFolderId(folderIdRef.current)
     }).catch((loadError) => {
@@ -153,7 +194,10 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     if (savedDocument && savedDocument.title === titleRef.current.trim() &&
       JSON.stringify(savedDocument.content_json) === JSON.stringify(contentRef.current) &&
       JSON.stringify(savedDocument.tags ?? []) === JSON.stringify(tagsRef.current) &&
-      savedDocument.folder_id === folderIdRef.current) return true
+      savedDocument.folder_id === folderIdRef.current &&
+      Boolean(savedDocument.is_favorite) === favoriteRef.current &&
+      Boolean(savedDocument.is_archived) === archivedRef.current &&
+      Boolean(savedDocument.is_pinned) === pinnedRef.current) return true
     if (savePromiseRef.current) return savePromiseRef.current
     const saveTitle = titleRef.current.trim()
     if (!saveTitle) {
@@ -170,6 +214,9 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
           content_json: saveContent,
           tags: saveTags,
           folder_id: folderIdRef.current,
+          is_favorite: favoriteRef.current,
+          is_archived: archivedRef.current,
+          is_pinned: pinnedRef.current,
         })
         setSnapshot((current) => current ? ({
           ...current,
@@ -194,7 +241,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     if (!activeDocument) return
     const timer = window.setTimeout(() => { void persistCurrentDocument() }, 450)
     return () => window.clearTimeout(timer)
-  }, [activeDocument?.id, title, contentJson, tags, folderId, persistCurrentDocument])
+  }, [activeDocument?.id, title, contentJson, tags, folderId, isFavorite, isArchived, isPinned, persistCurrentDocument])
 
   useEffect(() => {
     if (activeSection !== 'daily') return
@@ -233,6 +280,44 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     return () => window.clearTimeout(timer)
   }, [activeSection, dailyDate, dailyContent, loadedDailyDate, workspaceId])
 
+  async function flushDailyRecord(): Promise<boolean> {
+    if (activeSection !== 'daily' || loadedDailyDate !== dailyDate) return true
+    setDailySaveStatus('saving')
+    try {
+      await saveLocalDailyRecord(workspaceId, dailyDate, dailyContent)
+      const next = await getLocalWorkspaceSnapshot(workspaceId)
+      setSnapshot(next)
+      setDailySaveStatus('saved')
+      setDailyError('')
+      return true
+    } catch (saveError) {
+      setDailySaveStatus('error')
+      setDailyError(saveError instanceof Error ? saveError.message : '日常记录本机保存失败。')
+      return false
+    }
+  }
+
+  async function changeSection(section: 'notes' | 'daily') {
+    if (section === activeSection) return
+    if (activeSection === 'daily' && !(await flushDailyRecord())) return
+    if (activeSection === 'notes' && !(await persistCurrentDocument())) return
+    setActiveSection(section)
+  }
+
+  async function selectDailyDate(nextDate: string) {
+    if (nextDate === dailyDate || !(await flushDailyRecord())) return
+    const parsed = new Date(nextDate + 'T00:00:00')
+    setDailyMonth(parsed)
+    setDailyDate(nextDate)
+  }
+
+  async function exitWorkspace() {
+    const saved = activeSection === 'daily'
+      ? await flushDailyRecord()
+      : await persistCurrentDocument()
+    if (saved) onExit()
+  }
+
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentIdRef.current) return
     const saved = await persistCurrentDocument()
@@ -248,6 +333,12 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     setContentJson(contentRef.current)
     tagsRef.current = [...(next?.tags ?? [])]
     setTags(tagsRef.current)
+    favoriteRef.current = Boolean(next?.is_favorite)
+    setIsFavorite(favoriteRef.current)
+    archivedRef.current = Boolean(next?.is_archived)
+    setIsArchived(archivedRef.current)
+    pinnedRef.current = Boolean(next?.is_pinned)
+    setIsPinned(pinnedRef.current)
     setSaveStatus('saved')
   }
 
@@ -370,6 +461,27 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     setContentJson(value)
   }
 
+  function changeTags(value: string) {
+    const next = [...new Set(value.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 30)
+    tagsRef.current = next
+    setTags(next)
+  }
+
+  function changeFavorite(value: boolean) {
+    favoriteRef.current = value
+    setIsFavorite(value)
+  }
+
+  function changeArchived(value: boolean) {
+    archivedRef.current = value
+    setIsArchived(value)
+  }
+
+  function changePinned(value: boolean) {
+    pinnedRef.current = value
+    setIsPinned(value)
+  }
+
   const statusLabel = saveStatus === 'saving' ? '本机保存中' : saveStatus === 'error' ? '保存失败' : '已保存在本机'
 
   return <main className="local-workspace">
@@ -379,12 +491,12 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
         <div><strong>{snapshot?.workspace.name ?? '本机空间'}</strong><small>LOCAL WORKSPACE · 仅保存在此设备</small></div>
       </div>
       <nav className="local-section-tabs" aria-label="工作区模块">
-        <button type="button" className={activeSection === 'notes' ? 'active' : ''} onClick={() => setActiveSection('notes')}><BookOpenText size={15}/>知识库</button>
-        <button type="button" className={activeSection === 'daily' ? 'active' : ''} onClick={() => setActiveSection('daily')}><CalendarDays size={15}/>日常记录</button>
+        <button type="button" className={activeSection === 'notes' ? 'active' : ''} onClick={() => void changeSection('notes')}><BookOpenText size={15}/>知识库</button>
+        <button type="button" className={activeSection === 'daily' ? 'active' : ''} onClick={() => void changeSection('daily')}><CalendarDays size={15}/>日常记录</button>
       </nav>
       <div className="local-top-actions">
         <button type="button" className="local-export-button" onClick={() => void exportBackup()} disabled={backupBusy}><Download size={15}/>{backupBusy ? '正在备份…' : '本机备份'}</button>
-        <button type="button" className="local-exit-button" onClick={onExit}><LogOut size={15}/><span>退出本机空间</span></button>
+        <button type="button" className="local-exit-button" onClick={() => void exitWorkspace()}><LogOut size={15}/><span>退出本机空间</span></button>
       </div>
     </header>
 
@@ -397,6 +509,18 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
           <button type="button" onClick={() => void createNote()} aria-label="新建笔记" title="新建笔记"><Plus size={16}/></button>
         </div>
         <button type="button" className="local-create-folder" onClick={() => void createFolder()}><FolderPlus size={14}/>新建文件夹</button>
+        <div className="local-document-filters">
+          <div className="local-view-filter-row" aria-label="笔记视图">
+            <button type="button" className={viewFilter === 'all' ? 'active' : ''} onClick={() => setViewFilter('all')}>全部</button>
+            <button type="button" className={viewFilter === 'favorites' ? 'active' : ''} onClick={() => setViewFilter('favorites')}><Star size={12}/>收藏</button>
+            <button type="button" className={viewFilter === 'archived' ? 'active' : ''} onClick={() => setViewFilter('archived')}><Archive size={12}/>归档</button>
+          </div>
+          <label className="local-search-field"><Search size={13}/><input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索标题、正文或标签" aria-label="搜索本机笔记"/></label>
+          <select className="local-tag-filter" value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} aria-label="按标签筛选">
+            <option value="">全部标签</option>
+            {availableTags.map((tag) => <option value={tag} key={tag}>{tag}</option>)}
+          </select>
+        </div>
         <div className="local-folder-list">
           <div className="local-folder-heading"><Folder size={13}/>文件夹</div>
           <button type="button" className={folderFilterId === null ? 'local-folder-row active' : 'local-folder-row'} onClick={() => setFolderFilterId(null)}><span>全部笔记</span></button>
@@ -415,9 +539,9 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
           >
             <strong>{document.title || '未命名笔记'}</strong>
             <span>{previewText(document)}</span>
-            <small>{new Date(document.updated_at).toLocaleDateString('zh-CN')}</small>
+            <small>{new Date(document.updated_at).toLocaleDateString('zh-CN')}{document.is_favorite ? ' · 已收藏' : ''}{document.is_pinned ? ' · 已置顶' : ''}</small>
           </button>)}
-          {!visibleDocuments.length && <div className="local-empty"><BookOpenText size={23}/><b>还没有笔记</b><span>创建第一篇本机笔记。</span></div>}
+          {!visibleDocuments.length && <div className="local-empty"><BookOpenText size={23}/><b>{searchQuery || tagFilter || viewFilter !== 'all' || folderFilterId ? '没有匹配的笔记' : '还没有笔记'}</b><span>{searchQuery || tagFilter || viewFilter !== 'all' || folderFilterId ? '调整搜索词或筛选条件试试。' : '创建第一篇本机笔记。'}</span></div>}
         </div>
       </aside>
 
@@ -431,8 +555,15 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
             </select>
             <div className="local-note-heading-actions">
               <span className="local-save-state"><Check size={13}/>{statusLabel}</span>
+              <button type="button" className={isFavorite ? 'local-flag-button active' : 'local-flag-button'} onClick={() => changeFavorite(!isFavorite)} aria-pressed={isFavorite} title={isFavorite ? '取消收藏' : '收藏笔记'}><Star size={14}/><span>收藏</span></button>
+              <button type="button" className={isPinned ? 'local-flag-button active' : 'local-flag-button'} onClick={() => changePinned(!isPinned)} aria-pressed={isPinned} title={isPinned ? '取消置顶' : '置顶笔记'}><Pin size={14}/><span>置顶</span></button>
+              <button type="button" className="local-flag-button" onClick={() => changeArchived(!isArchived)} aria-pressed={isArchived} title={isArchived ? '恢复笔记' : '归档笔记'}>{isArchived ? <ArchiveRestore size={14}/> : <Archive size={14}/>}<span>{isArchived ? '恢复' : '归档'}</span></button>
               <button type="button" className="local-delete-note" onClick={() => void removeNote()}><Trash2 size={14}/>删除</button>
             </div>
+          </div>
+          <div className="local-note-tags">
+            <label htmlFor="local-note-tags-input">标签</label>
+            <input id="local-note-tags-input" value={tags.join(', ')} onChange={(event) => changeTags(event.target.value)} placeholder="输入标签，使用逗号分隔" aria-label="笔记标签"/>
           </div>
           <div className="local-editor-surface">
             <KnowledgeEditor
@@ -467,7 +598,29 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     </div> : <section className="local-daily-section">
       <div className="local-daily-heading">
         <div><h1>日常记录</h1><p>记录保存在本设备，不依赖网络。</p></div>
-        <label><CalendarDays size={16}/><input type="date" value={dailyDate} onChange={(event) => setDailyDate(event.target.value)}/></label>
+        <button type="button" className="local-today-button" onClick={() => void selectDailyDate(todayKey)}>回到今天</button>
+      </div>
+      <div className="local-daily-calendar" aria-label="日常记录月历">
+        <div className="local-calendar-toolbar">
+          <button type="button" onClick={() => setDailyMonth((current) => shiftMonthDate(current, -1))} aria-label="上个月"><ChevronLeft size={17}/></button>
+          <strong>{formatMonthTitle(dailyMonth)}</strong>
+          <button type="button" onClick={() => setDailyMonth((current) => shiftMonthDate(current, 1))} aria-label="下个月"><ChevronRight size={17}/></button>
+        </div>
+        <div className="local-calendar-grid">
+          {['日', '一', '二', '三', '四', '五', '六'].map((weekday) => <span className="local-calendar-weekday" key={weekday}>{weekday}</span>)}
+          {calendarDays.map((day) => {
+            const classes = [
+              'local-calendar-day',
+              !day.isCurrentMonth ? 'outside' : '',
+              day.date === dailyDate ? 'selected' : '',
+              day.date === todayKey ? 'today' : '',
+            ].filter(Boolean).join(' ')
+            return <button type="button" className={classes} key={day.date} onClick={() => void selectDailyDate(day.date)} aria-label={formatDailyDate(day.date)} aria-pressed={day.date === dailyDate}>
+              <span>{day.day}</span>
+              {recordedDates.has(day.date) && <i aria-label="已有记录"/>}
+            </button>
+          })}
+        </div>
       </div>
       <div className="local-daily-editor">
         <h2>{formatDailyDate(dailyDate)}</h2>
