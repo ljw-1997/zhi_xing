@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Cloud, CloudOff,
-  Folder, MoreHorizontal, RefreshCw, Trash2,
+  Folder, MoreHorizontal, RefreshCw, Trash2, X,
 } from 'lucide-react'
 import {
   buildCalendarDays, formatDailyDate, formatMonthTitle, getDateKey, getMonthKey,
@@ -49,6 +49,16 @@ export function DailyRecordsWorkspace({
   monthKeyRef.current = monthKey
 
   const [selectedDate, setSelectedDate] = useState(today)
+  const [datePickerOpen, setDatePickerOpen] = useState(false)
+  const [datePickerMonthAnchor, setDatePickerMonthAnchor] = useState(() => {
+    const date = new Date()
+    return new Date(date.getFullYear(), date.getMonth(), 1)
+  })
+  const [datePickerRecords, setDatePickerRecords] = useState<DailyRecord[]>([])
+  const [datePickerLoading, setDatePickerLoading] = useState(false)
+  const [datePickerError, setDatePickerError] = useState('')
+  const [datePickerReloadToken, setDatePickerReloadToken] = useState(0)
+  const datePickerRef = useRef<HTMLDivElement>(null)
   const selectedDateRef = useRef(today)
   const [records, setRecords] = useState<DailyRecord[]>([])
   const recordsRef = useRef<DailyRecord[]>([])
@@ -245,6 +255,41 @@ export function DailyRecordsWorkspace({
   }, [client, monthAnchor, monthKey, reloadToken, userId])
 
   useEffect(() => {
+    if (!datePickerOpen) return
+    let active = true
+    setDatePickerLoading(true)
+    setDatePickerError('')
+    listDailyRecords(client, userId, datePickerMonthAnchor).then((nextRecords) => {
+      if (!active) return
+      setDatePickerRecords(nextRecords)
+    }).catch((error) => {
+      if (!active) return
+      setDatePickerError(error instanceof Error ? error.message : '日期记录加载失败，请重试。')
+    }).finally(() => {
+      if (active) setDatePickerLoading(false)
+    })
+    return () => { active = false }
+  }, [client, datePickerMonthAnchor, datePickerOpen, datePickerReloadToken, userId])
+
+  useEffect(() => {
+    if (!datePickerOpen) return
+    const handlePointerDown = (event: PointerEvent) => {
+      if (datePickerRef.current && !datePickerRef.current.contains(event.target as Node)) {
+        setDatePickerOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDatePickerOpen(false)
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [datePickerOpen])
+
+  useEffect(() => {
     if (loadedMonthKey !== monthKey) return
     const recordDate = selectedDate
     const requestId = ++selectedRecordRequestRef.current
@@ -325,6 +370,24 @@ export function DailyRecordsWorkspace({
     window.addEventListener('pagehide', saveOnPageHide)
     return () => window.removeEventListener('pagehide', saveOnPageHide)
   }, [userId])
+
+  function toggleDatePicker() {
+    if (datePickerOpen) {
+      setDatePickerOpen(false)
+      return
+    }
+    const selected = parseDateKey(selectedDateRef.current) ?? new Date()
+    setDatePickerMonthAnchor(new Date(selected.getFullYear(), selected.getMonth(), 1))
+    setDatePickerOpen(true)
+  }
+
+  function moveDatePickerMonth(offset: number) {
+    setDatePickerMonthAnchor((current) => new Date(
+      current.getFullYear(),
+      current.getMonth() + offset,
+      1,
+    ))
+  }
 
   function chooseDate(recordDate: string) {
     if (!parseDateKey(recordDate) || recordDate === selectedDateRef.current) return
@@ -447,6 +510,11 @@ export function DailyRecordsWorkspace({
 
   const calendarDays = useMemo(() => buildCalendarDays(monthAnchor), [monthAnchor])
   const recordDates = useMemo(() => new Set(records.filter((record) => record.content.trim().length > 0).map((record) => record.record_date)), [records])
+  const datePickerCalendarDays = useMemo(() => buildCalendarDays(datePickerMonthAnchor), [datePickerMonthAnchor])
+  const datePickerRecordDates = useMemo(
+    () => new Set(datePickerRecords.filter((record) => record.content.trim().length > 0).map((record) => record.record_date)),
+    [datePickerRecords],
+  )
   const selectedDateLabel = formatDailyDate(selectedDate)
   const statusText = monthLoading || selectedLoading ? '正在读取记录…'
     : hasConflict ? '存在版本冲突'
@@ -478,8 +546,61 @@ export function DailyRecordsWorkspace({
         <p>把每天值得记住的事情，简单写下来。</p>
       </div>
       <div className="daily-desktop-header-actions">
+        <div className="daily-date-picker-anchor" ref={datePickerRef}>
+          <button
+            type="button"
+            className="daily-date-picker-button"
+            onClick={toggleDatePicker}
+            aria-haspopup="dialog"
+            aria-expanded={datePickerOpen}
+          >
+            <CalendarDays size={15}/>
+            <span>选择日期</span>
+          </button>
+          {datePickerOpen && <div className="daily-date-picker-popover" role="dialog" aria-label="选择日常记录日期">
+            <div className="daily-date-picker-titlebar">
+              <strong>{formatMonthTitle(datePickerMonthAnchor)}</strong>
+              <div className="daily-calendar-month-actions">
+                <button type="button" onClick={() => moveDatePickerMonth(-1)} aria-label="上个月" title="上个月"><ChevronLeft size={17}/></button>
+                <button type="button" className="daily-date-picker-close" onClick={() => setDatePickerOpen(false)} aria-label="关闭日期选择" title="关闭"><X size={15}/></button>
+                <button type="button" onClick={() => moveDatePickerMonth(1)} aria-label="下个月" title="下个月"><ChevronRight size={17}/></button>
+              </div>
+            </div>
+            <div className="daily-calendar-grid daily-weekday-row" aria-hidden="true">
+              {['日', '一', '二', '三', '四', '五', '六'].map((day) => <span key={day}>{day}</span>)}
+            </div>
+            <div className="daily-calendar-grid daily-calendar-days">
+              {datePickerCalendarDays.map((day) => <button
+                type="button"
+                key={day.date}
+                className={[
+                  'daily-calendar-day',
+                  !day.isCurrentMonth && 'is-other-month',
+                  day.date === selectedDate && 'is-selected',
+                  day.date === today && 'is-today',
+                  datePickerRecordDates.has(day.date) && 'has-record',
+                ].filter(Boolean).join(' ')}
+                onClick={() => {
+                  setDatePickerOpen(false)
+                  chooseDate(day.date)
+                }}
+                aria-label={formatDailyDate(day.date) + (datePickerRecordDates.has(day.date) ? '，已有记录' : '，无记录')}
+                aria-pressed={day.date === selectedDate}
+              >
+                <span>{day.day}</span>
+                {datePickerRecordDates.has(day.date) && <i aria-hidden="true"/>}
+              </button>)}
+            </div>
+            <div className="daily-calendar-legend"><i aria-hidden="true"/>已有日常记录</div>
+            {datePickerLoading && <p className="daily-date-picker-hint">正在读取当月记录…</p>}
+            {datePickerError && <div className="daily-month-error" role="alert">
+              <span>{datePickerError}</span>
+              <button type="button" onClick={() => setDatePickerReloadToken((value) => value + 1)}>重试</button>
+            </div>}
+          </div>}
+        </div>
+        <button type="button" className="daily-today-button" onClick={goToToday}>今天</button>
         <button type="button" className="daily-data-button" onClick={() => void openDataManager()}>数据与备份</button>
-        <button type="button" className="daily-today-button" onClick={goToToday}>回到今天</button>
       </div>
     </div>
 

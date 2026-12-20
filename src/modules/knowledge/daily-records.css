@@ -57,15 +57,15 @@
 }
 
 .daily-records-content {
-  display: grid;
+  display: flex;
   flex: 1 1 auto;
-  grid-template-columns: minmax(280px, 344px) minmax(0, 1fr);
+  justify-content: center;
   align-items: stretch;
   gap: 16px;
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 18px;
+  padding: clamp(20px, 4vw, 52px);
 }
 
 .daily-calendar-panel,
@@ -78,6 +78,7 @@
 }
 
 .daily-calendar-panel {
+  display: none;
   align-self: start;
   padding: 17px 15px 13px;
 }
@@ -230,9 +231,14 @@
 
 .daily-editor-panel {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  min-height: 460px;
-  padding: 19px 20px 14px;
+  width: min(100%, 1120px);
+  min-height: max(560px, calc(100vh - 150px));
+  margin: 0 auto;
+  padding: 34px clamp(28px, 5vw, 64px) 22px;
+  border-radius: 20px;
+  box-shadow: 0 7px 28px rgba(35, 54, 39, .045);
 }
 
 .daily-editor-heading {
@@ -247,14 +253,15 @@
 .daily-editor-heading h2 {
   margin: 0;
   color: #334b3a;
-  font-size: 17px;
+  font-size: 25px;
   font-weight: 720;
+  letter-spacing: -.025em;
 }
 
 .daily-editor-heading p {
-  margin: 5px 0 0;
+  margin: 7px 0 0;
   color: #9aa69c;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .daily-save-status {
@@ -285,17 +292,17 @@
 .daily-textarea-wrap textarea {
   display: block;
   width: 100%;
-  min-height: 320px;
+  min-height: 460px;
   flex: 1 1 auto;
   resize: vertical;
-  padding: 7px 2px 14px;
+  padding: 14px 2px 22px;
   border: 0;
   outline: 0;
   background: transparent;
   color: #3d4e42;
   font: inherit;
-  font-size: 13px;
-  line-height: 1.9;
+  font-size: 15px;
+  line-height: 2;
 }
 
 .daily-textarea-wrap textarea::placeholder {
@@ -416,6 +423,7 @@
   }
 
   .daily-calendar-panel {
+    display: block;
     align-self: stretch;
     padding: 12px 11px 10px;
     border-radius: 14px;
@@ -456,6 +464,7 @@
   }
 
   .daily-editor-panel {
+    width: 100%;
     min-height: 350px;
     padding: 14px 13px 10px;
     border-radius: 14px;
@@ -606,5 +615,141 @@
     gap: 4px;
     padding-inline: 5px;
     font-size: 10px;
+  }
+}
+
+
+/* Desktop daily journal: the calendar is an on-demand date picker; the entry stays central. */
+.daily-date-picker-anchor {
+  position: relative;
+}
+
+.daily-date-picker-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid #e2eae0;
+  border-radius: 10px;
+  background: #fff;
+  color: #55745a;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.daily-date-picker-button:hover,
+.daily-date-picker-button[aria-expanded="true"] {
+  border-color: #cbdcc8;
+  background: #f4f8f2;
+}
+
+.daily-date-picker-button:focus-visible,
+.daily-date-picker-popover button:focus-visible {
+  outline: 2px solid #83a588;
+  outline-offset: 2px;
+}
+
+.daily-date-picker-popover {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 326px;
+  padding: 15px;
+  border: 1px solid #e5ebe2;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 44px rgba(31, 48, 35, .14);
+}
+
+.daily-date-picker-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.daily-date-picker-titlebar > strong {
+  color: #3b5141;
+  font-size: 14px;
+  font-weight: 720;
+}
+
+.daily-date-picker-popover .daily-calendar-grid {
+  gap: 3px;
+}
+
+.daily-date-picker-popover .daily-weekday-row {
+  margin-bottom: 4px;
+}
+
+.daily-date-picker-popover .daily-weekday-row span {
+  height: 27px;
+  font-size: 10px;
+}
+
+.daily-date-picker-popover .daily-calendar-day {
+  aspect-ratio: 1;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.daily-date-picker-popover .daily-calendar-day i {
+  bottom: 4px;
+}
+
+.daily-date-picker-popover .daily-calendar-legend {
+  margin-top: 10px;
+  padding-top: 9px;
+}
+
+.daily-date-picker-close {
+  color: #a0aaa1 !important;
+}
+
+.daily-date-picker-hint {
+  margin: 9px 0 0;
+  color: #9aa69c;
+  font-size: 10px;
+  text-align: center;
+}
+
+@media (min-width: 761px) {
+  .daily-editor-panel {
+    min-height: max(560px, calc(100vh - 150px));
+  }
+
+  .daily-editor-heading {
+    padding-bottom: 21px;
+  }
+
+  .daily-editor-heading h2 {
+    font-size: clamp(23px, 2vw, 28px);
+  }
+
+  .daily-save-status {
+    padding: 7px 11px;
+    font-size: 10px;
+  }
+
+  .daily-editor-footer {
+    min-height: 40px;
+    font-size: 10px;
+  }
+
+  .daily-delete-button {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 760px) {
+  .daily-date-picker-anchor,
+  .daily-date-picker-button,
+  .daily-date-picker-popover {
+    display: none;
   }
 }
