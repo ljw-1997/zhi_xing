@@ -42,6 +42,22 @@ export async function createBackupAttachmentDescriptor(
   return { ...descriptor, sha256: descriptor.sha256.toLowerCase() }
 }
 
+/** Extract only the requested attachment and re-check it immediately before upload. */
+export async function readBackupArchiveAttachment(
+  zip: JSZip,
+  attachment: BackupArchiveAttachment,
+): Promise<Blob> {
+  const entry = zip.file(attachment.archivePath)
+  if (!entry) throw new Error('备份附件缺失：' + attachment.relativePath)
+  let blob: Blob
+  try { blob = await entry.async('blob') }
+  catch { throw new Error('备份附件无法解压：' + attachment.relativePath) }
+  await verifyBackupAttachmentBlob(blob, attachment)
+  return blob.type === attachment.contentType
+    ? blob
+    : new Blob([blob], { type: attachment.contentType })
+}
+
 /**
  * JSZip's generateAsync accumulates the complete output in memory. This path
  * consumes its StreamHelper through a backpressure-aware ReadableStream so
