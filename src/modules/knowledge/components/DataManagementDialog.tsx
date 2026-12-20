@@ -3,8 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Archive, Database, Download, FileArchive, HardDrive, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
 import {
   createBackupZip, inspectBackup, loadKnowledgeUsage, resetPersonalData, restoreBackup,
-  type BackupRestoreProgress, type KnowledgeUsage, type PreparedBackup,
+  resumeBackupStorageRecovery,
+  type BackupRecoveryDecision, type BackupRestoreProgress, type KnowledgeUsage, type PreparedBackup,
 } from '../services/backup'
+import {
+  readBackupStorageRecovery,
+  type BackupStorageRecovery,
+} from '../services/backupRestoreRecovery'
 
 type Props = {
   client: SupabaseClient
@@ -38,6 +43,24 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null)
   const [fileName, setFileName] = useState('')
   const [restoreProgress, setRestoreProgress] = useState<BackupRestoreProgress | null>(null)
+  const [pendingRecovery, setPendingRecovery] = useState<BackupStorageRecovery | null>(() => {
+    try { return readBackupStorageRecovery(userId) } catch { return null }
+  })
+  const [recoveryStatusError, setRecoveryStatusError] = useState(() => {
+    try { readBackupStorageRecovery(userId); return '' }
+    catch (error) { return error instanceof Error ? error.message : '无法读取本机附件恢复任务记录。' }
+  })
+
+  function refreshPendingRecovery() {
+    try {
+      setPendingRecovery(readBackupStorageRecovery(userId))
+      setRecoveryStatusError('')
+    } catch (error) {
+      setRecoveryStatusError(error instanceof Error ? error.message : '无法读取本机附件恢复任务记录。')
+    }
+  }
+
+  useEffect(() => { refreshPendingRecovery() }, [userId])
 
   async function refreshUsage() {
     setUsageLoading(true)
@@ -48,6 +71,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   useEffect(() => { void refreshUsage() }, [])
 
   async function createBackup() {
+    if (busy || pendingRecovery || recoveryStatusError) return
     setBusy(true);
     try {
       const blob = await createBackupZip(client, userId)
@@ -78,7 +102,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   }
 
   async function runRestore() {
-    if (!prepared || busy) return
+    if (!prepared || busy || pendingRecovery || recoveryStatusError) return
     const dailyRestoreMessage = prepared.restoreDailyRecords
       ? '日常记录也会按备份内容替换。'
       : '这是旧版备份，不包含日常记录；现有日常记录会保留。'
@@ -90,19 +114,53 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       const result = await restoreBackup(client, userId, prepared, (progress) => setRestoreProgress(progress))
       await onRestored()
       setPrepared(null); setFileName('')
-      onNotify('覆盖恢复完成：' +
+      refreshPendingRecovery()
+      const message = '覆盖恢复完成：' +
         result.documents + ' 篇笔记' +
         (result.dailyRecords === null ? '（旧版备份未包含日常记录，已保留现有记录）' : '、' + result.dailyRecords + ' 篇日常记录') +
         '、' + result.attachments + ' 个附件。' +
-        (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : ''), 'success')
+        (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : '')
+      onNotify(
+        result.recoveryPending ? message + ' 请在本面板点击“继续整理附件”完成剩余步骤。' : message,
+        result.recoveryPending || result.warnings.length > 0 ? 'error' : 'success',
+      )
       await refreshUsage()
     } catch (restoreError) {
-      onNotify('恢复失败：' + (restoreError instanceof Error ? restoreError.message : '请检查网络后重试。'), 'error')
+      refreshPendingRecovery()
+      try {
+        if (readBackupStorageRecovery(userId)?.status === 'committed') await onRestored()
+      } catch {
+        // Keep the recovery prompt visible; the user can retry after reconnecting.
+      }
+      onNotify('恢复未完全完成：' + (restoreError instanceof Error ? restoreError.message : '请检查网络后重试。'), 'error')
     } finally { setBusy(false); setRestoreProgress(null) }
   }
 
+  async function resumeStorageRecovery(decision?: BackupRecoveryDecision) {
+    if (!pendingRecovery || busy) return
+    if (pendingRecovery.status === 'committing' && !decision) return
+    setBusy(true)
+    try {
+      const databaseCommitted = pendingRecovery.status === 'committed' || decision === 'database-committed'
+      if (databaseCommitted) await onRestored()
+      const result = await resumeBackupStorageRecovery(client, userId, decision)
+      refreshPendingRecovery()
+      if (result.status === 'completed') {
+        onNotify(result.message ?? '附件恢复任务已完成。', 'success')
+        await refreshUsage()
+      } else {
+        onNotify(result.message ?? '附件恢复任务仍待处理。', 'error')
+      }
+    } catch (recoveryError) {
+      refreshPendingRecovery()
+      onNotify('附件恢复任务未完成：' + (recoveryError instanceof Error ? recoveryError.message : '请检查网络后重试。'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function resetData() {
-    if (busy) return
+    if (busy || pendingRecovery || recoveryStatusError) return
     if (!window.confirm('这会永久删除当前账号的所有笔记、文件夹、日常记录和私有附件，且不会删除登录账号。建议先下载完整 ZIP 备份。是否继续？')) return
     if (!window.confirm('最后确认：知识库与日常记录数据将被清空，无法通过撤销恢复。')) return
     setBusy(true);
@@ -134,12 +192,36 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       </header>
 
       <div className="data-manager-body">
+        {recoveryStatusError && <div className="backup-preview" role="alert">
+          <b>无法读取附件恢复任务</b>
+          <span>{recoveryStatusError}</span>
+        </div>}
+        {pendingRecovery && <div className="backup-preview" role="status">
+          <b>{pendingRecovery.status === 'committed'
+            ? '数据库已恢复，附件整理尚未完成'
+            : pendingRecovery.status === 'cleanup-only'
+              ? '上一次恢复未提交，暂存附件清理待完成'
+              : '上一次恢复中断，数据库提交状态待确认'}</b>
+          <span>{pendingRecovery.status === 'committed'
+            ? '恢复后的笔记数据已提交。暂存附件会保留到全部目标文件复制成功后，重试不会再次替换数据库。'
+            : pendingRecovery.status === 'cleanup-only'
+              ? '数据库事务未提交，原有数据和附件保持不变；可以安全重试清理本次上传的暂存文件。'
+              : '页面可能在数据库请求返回前中断。请先确认笔记、文件夹和日常记录是否已经替换，再选择后续动作。'}</span>
+          <div className="backup-preview-actions">
+            {pendingRecovery.status === 'committing' ? <>
+              <button className="backup-replace" onClick={() => void resumeStorageRecovery('database-committed')} disabled={busy}>确认数据库已恢复，继续附件整理</button>
+              <button className="backup-replace" onClick={() => void resumeStorageRecovery('database-not-committed')} disabled={busy}>确认数据库未恢复，清理暂存文件</button>
+            </> : <button className="backup-replace" onClick={() => void resumeStorageRecovery()} disabled={busy}>
+              {pendingRecovery.status === 'committed' ? '继续整理附件' : '重试清理暂存附件'}
+            </button>}
+          </div>
+        </div>}
         <div className="data-manager-grid">
           <div className="data-manager-backup-column">
             <div className="data-manager-section data-manager-backup-section">
               <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
               <p>导出文件夹、笔记、日常记录、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
-              <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy}>
+              <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
                 <Download size={16}/>{busy ? '正在处理…' : '下载完整 ZIP 备份'}
               </button>
             </div>
@@ -149,13 +231,13 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
               <p>校验账号、文件关系和 SHA-256 后覆盖当前个人数据；旧版备份不含日常记录时会保留现有记录。</p>
               <label className="data-manager-file">
                 <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
-                <input type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => void chooseBackup(event)}/>
+                <input type="file" accept=".zip,application/zip" disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)} onChange={(event) => void chooseBackup(event)}/>
               </label>
               {prepared && <div className="backup-preview">
                 <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
                 <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.restoreDailyRecords ? prepared.dailyRecords.length + ' 篇日常记录' : '旧版备份不包含日常记录（恢复时保留现有记录）'} · {prepared.attachments.length} 个附件</span>
                 <div className="backup-preview-actions">
-                  <button className="backup-replace" onClick={() => void runRestore()} disabled={busy}>覆盖恢复</button>
+                  <button className="backup-replace" onClick={() => void runRestore()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>覆盖恢复</button>
                 </div>
               </div>}
             </div>
@@ -185,7 +267,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
         <div className="data-manager-danger">
           <div><b>重置个人数据</b><span>永久清空笔记、文件夹、日常记录和当前账号附件；不会删除登录账号。</span></div>
-          <button onClick={() => void resetData()} disabled={busy}>清空数据</button>
+          <button onClick={() => void resetData()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>清空数据</button>
         </div>
         {busy && restoreProgress && <div className="data-manager-progress" role="status" aria-live="polite">
           <div className="data-manager-progress-heading">
@@ -195,7 +277,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
           <div className="data-manager-progress-track"><i style={{ width: restoreProgress.percent + '%' }}/></div>
           <small>{formatBytes(restoreProgress.uploadedBytes)} / {formatBytes(restoreProgress.totalBytes)}</small>
         </div>}
-        {busy && <div className="data-manager-busy">{restoreProgress ? '正在分块上传附件并恢复数据，请勿关闭窗口或刷新页面…' : '正在处理数据，请勿关闭窗口或刷新页面…'}</div>}
+        {busy && <div className="data-manager-busy">{restoreProgress ? '正在分块上传附件并恢复数据，请勿关闭窗口或刷新页面…' : pendingRecovery ? '正在继续处理上一次附件恢复任务…' : '正在处理数据，请勿关闭窗口或刷新页面…'}</div>}
         <footer className="data-manager-footer">
           <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">打开 Supabase Usage 页面</a>
           <button onClick={onClose} disabled={busy}>完成</button>

@@ -5,6 +5,10 @@ import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLim
 import { getStoredAttachmentDisplayName, resolveAttachmentContentType } from './attachmentValidation'
 import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
 import { isValidDateKey } from './dailyCalendar'
+import {
+  clearBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
+  type BackupStorageRecovery,
+} from './backupRestoreRecovery'
 
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
@@ -390,8 +394,105 @@ async function removeStoragePaths(client: SupabaseClient, paths: string[]): Prom
   }
   return null
 }
-async function cleanStaged(client: SupabaseClient, paths: string[]): Promise<void> {
-  if (paths.length) await removeStoragePaths(client, paths)
+
+async function cleanStaged(client: SupabaseClient, paths: string[]): Promise<string | null> {
+  return paths.length ? removeStoragePaths(client, paths) : null
+}
+
+async function finalizeCommittedBackupStorage(
+  client: SupabaseClient,
+  userId: string,
+  recovery: BackupStorageRecovery,
+): Promise<{ completed: boolean; warning?: string }> {
+  const currentObjects = await listUserStorageObjects(client, userId)
+  const currentPaths = new Set(currentObjects.map((item) => item.path))
+  const storage = client.storage.from(BUCKET)
+  const destinationPaths = new Set(recovery.files.map((file) => userId + '/' + file.relativePath))
+
+  // Copy is intentionally used instead of move: all staged sources remain
+  // available until every destination has been populated successfully.
+  // The user's existing Storage UPDATE policy permits copy to upsert a path.
+  for (const file of recovery.files) {
+    const source = recovery.stagePrefix + '/' + file.relativePath
+    const destination = userId + '/' + file.relativePath
+    if (currentPaths.has(source)) {
+      const { error } = await storage.copy(source, destination)
+      if (error) {
+        return {
+          completed: false,
+          warning: '数据库内容已恢复，但附件复制未全部完成。暂存副本和原附件均已保留；可继续重试附件恢复：' + error.message,
+        }
+      }
+      continue
+    }
+
+    // Staged files are only removed after all copies succeed. Therefore a
+    // missing stage source with an existing target means a previous cleanup
+    // attempt completed the copy and may safely be resumed.
+    const destinationObject = currentObjects.find((item) => item.path === destination)
+    if (!destinationObject || destinationObject.size !== file.sizeBytes) {
+      return {
+        completed: false,
+        warning: '数据库内容已恢复，但暂存附件与目标文件均不完整。为避免覆盖或删除其他文件，系统保留剩余对象，请检查后重试。',
+      }
+    }
+  }
+
+  // Only remove objects that existed before this restore began. This prevents
+  // a later retry from deleting attachments created by the user after reload.
+  const oldPaths = recovery.originalPaths.filter((path) =>
+    !destinationPaths.has(path) && currentPaths.has(path),
+  )
+  const stagePaths = recovery.files
+    .map((file) => recovery.stagePrefix + '/' + file.relativePath)
+    .filter((path) => currentPaths.has(path))
+  const cleanupError = await removeStoragePaths(client, [...oldPaths, ...stagePaths])
+  if (cleanupError) {
+    return {
+      completed: false,
+      warning: '附件已复制到恢复目录，但部分旧附件或暂存副本未能清理。恢复结果可用，点击“继续整理附件”可重试清理：' + cleanupError,
+    }
+  }
+
+  try {
+    clearBackupStorageRecovery(userId)
+  } catch (error) {
+    return {
+      completed: false,
+      warning: '附件已复制并清理，但本机任务记录未能清除。重新打开数据与备份面板后可再次完成核对：' +
+        (error instanceof Error ? error.message : '未知错误'),
+    }
+  }
+  return { completed: true }
+}
+
+async function cleanupUncommittedBackupStorage(
+  client: SupabaseClient,
+  userId: string,
+  recovery: BackupStorageRecovery,
+): Promise<{ completed: boolean; warning?: string }> {
+  const currentObjects = await listUserStorageObjects(client, userId)
+  const currentPaths = new Set(currentObjects.map((item) => item.path))
+  const stagePaths = recovery.files
+    .map((file) => recovery.stagePrefix + '/' + file.relativePath)
+    .filter((path) => currentPaths.has(path))
+  const cleanupError = await removeStoragePaths(client, stagePaths)
+  if (cleanupError) {
+    return {
+      completed: false,
+      warning: '数据库没有执行恢复，但部分上传暂存文件未能清理。可重试清理，不会删除原有附件：' + cleanupError,
+    }
+  }
+  try {
+    clearBackupStorageRecovery(userId)
+  } catch (error) {
+    return {
+      completed: false,
+      warning: '暂存附件已清理，但本机任务记录未能清除：' +
+        (error instanceof Error ? error.message : '未知错误'),
+    }
+  }
+  return { completed: true }
 }
 
 export type BackupRestoreProgress = StorageUploadProgress & {
@@ -400,15 +501,42 @@ export type BackupRestoreProgress = StorageUploadProgress & {
   fileCount: number
 }
 
+export type BackupRestoreResult = {
+  folders: number
+  documents: number
+  dailyRecords: number | null
+  attachments: number
+  warnings: string[]
+  recoveryPending: boolean
+}
+
+export type BackupRecoveryDecision = 'database-committed' | 'database-not-committed'
+export type BackupRecoveryResumeResult = {
+  status: 'none' | 'completed' | 'pending' | 'needs-confirmation'
+  message?: string
+}
+
 export async function restoreBackup(
   client: SupabaseClient,
   userId: string,
   backup: PreparedBackup,
   onProgress?: (progress: BackupRestoreProgress) => void,
-): Promise<{ folders: number; documents: number; dailyRecords: number | null; attachments: number; warnings: string[] }> {
+): Promise<BackupRestoreResult> {
+  const existingRecovery = readBackupStorageRecovery(userId)
+  if (existingRecovery) {
+    throw new Error('检测到上一次备份的附件整理尚未完成。请先在数据与备份面板完成“继续整理附件”，再开始新的恢复。')
+  }
+
+  // Capture only objects that existed before this operation. A later retry
+  // must not remove user-created attachments added after the restore.
+  const originalObjects = await listUserStorageObjects(client, userId)
+  const originalPaths = originalObjects
+    .filter((item) => !item.path.slice(userId.length + 1).startsWith('.zhi-xing-stage-'))
+    .map((item) => item.path)
+
   const token = crypto.randomUUID()
   const stagePrefix = userId + '/.zhi-xing-stage-' + token
-  const staged: Array<{ source: string; relativePath: string }> = []
+  const staged: Array<{ source: string; relativePath: string; sizeBytes: number }> = []
   const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.blob.size, 0)
   let uploadedBeforeFile = 0
   try {
@@ -432,62 +560,150 @@ export async function restoreBackup(
             : 100,
         }),
       })
-      staged.push({ source: storedPath, relativePath: attachment.relativePath })
+      staged.push({ source: storedPath, relativePath: attachment.relativePath, sizeBytes: attachment.blob.size })
       uploadedBeforeFile += attachment.blob.size
     }
   } catch (error) {
-    await cleanStaged(client, staged.map((item) => item.source))
+    const cleanupError = await cleanStaged(client, staged.map((item) => item.source))
+    if (cleanupError) {
+      const recovery: BackupStorageRecovery = {
+        version: 1,
+        userId,
+        stagePrefix,
+        files: staged.map(({ relativePath, sizeBytes }) => ({ relativePath, sizeBytes })),
+        originalPaths: [],
+        status: 'cleanup-only',
+        createdAt: Date.now(),
+      }
+      try { writeBackupStorageRecovery(recovery) } catch { /* Preserve the original upload failure. */ }
+      throw new Error(
+        (error instanceof Error ? error.message : '附件暂存上传失败。') +
+        '；部分暂存对象清理失败，可在数据与备份面板重试清理：' + cleanupError,
+      )
+    }
     throw error
   }
 
-  const { error: restoreError } = await client.rpc('restore_personal_snapshot', {
-    p_folders: backup.folders,
-    p_documents: backup.documents,
-    p_daily_records: backup.dailyRecords,
-    p_restore_daily_records: backup.restoreDailyRecords,
-    p_mode: 'replace',
-  })
+  const recovery: BackupStorageRecovery = {
+    version: 1,
+    userId,
+    stagePrefix,
+    files: staged.map(({ relativePath, sizeBytes }) => ({ relativePath, sizeBytes })),
+    originalPaths,
+    status: 'committing',
+    createdAt: Date.now(),
+  }
+  try {
+    // Persist the journal before the database replacement. If local browser
+    // storage is unavailable, abort before changing the user's database.
+    writeBackupStorageRecovery(recovery)
+  } catch (error) {
+    const cleanupError = await cleanStaged(client, staged.map((item) => item.source))
+    if (cleanupError) {
+      const cleanupRecovery: BackupStorageRecovery = {
+        version: 1,
+        userId,
+        stagePrefix,
+        files: staged.map(({ relativePath, sizeBytes }) => ({ relativePath, sizeBytes })),
+        originalPaths: [],
+        status: 'cleanup-only',
+        createdAt: Date.now(),
+      }
+      try { writeBackupStorageRecovery(cleanupRecovery) } catch { /* Report the orphan risk below. */ }
+      throw new Error(
+        (error instanceof Error ? error.message : '无法记录备份恢复任务。') +
+        '；暂存附件清理也未完成：' + cleanupError +
+        '。系统已尝试保存清理任务；若本机存储不可用，请保留当前页面并重试。',
+      )
+    }
+    throw error
+  }
+
+  let restoreError: { message: string } | null = null
+  try {
+    const result = await client.rpc('restore_personal_snapshot', {
+      p_folders: backup.folders,
+      p_documents: backup.documents,
+      p_daily_records: backup.dailyRecords,
+      p_restore_daily_records: backup.restoreDailyRecords,
+      p_mode: 'replace',
+    })
+    restoreError = result.error
+  } catch (error) {
+    // The request may have reached Postgres even if the browser did not receive
+    // the response. Keep the journal in "committing"; never guess and delete.
+    throw new Error(
+      '数据库恢复请求未能明确返回，无法判断事务是否已提交。暂存附件已保留，请重新打开数据与备份面板确认数据库结果后继续处理。' +
+      (error instanceof Error ? ' 原始错误：' + error.message : ''),
+    )
+  }
+
   if (restoreError) {
-    await cleanStaged(client, staged.map((item) => item.source))
-    throw restoreError
+    recovery.status = 'cleanup-only'
+    try { writeBackupStorageRecovery(recovery) } catch { /* The old "committing" journal is still safe. */ }
+    const cleanup = await cleanupUncommittedBackupStorage(client, userId, recovery)
+    throw new Error(
+      '数据库恢复失败，原有数据库事务已回滚。' + restoreError.message +
+      (cleanup.completed ? '' : ' ' + (cleanup.warning ?? '暂存附件清理待重试。')),
+    )
+  }
+
+  recovery.status = 'committed'
+  try { writeBackupStorageRecovery(recovery) } catch {
+    // Continue this live attempt using the in-memory journal. If cleanup later
+    // fails, the previous "committing" record remains and requires confirmation.
   }
 
   const warnings: string[] = []
+  const storageResult = await finalizeCommittedBackupStorage(client, userId, recovery)
+  if (!storageResult.completed) warnings.push(storageResult.warning ?? '附件整理尚未完成，请重试。')
 
-  // The database RPC has already cleared the user's previous rows and
-  // restored the backup rows atomically. Replace Storage objects afterwards:
-  // staged backup files are excluded from cleanup until they are moved home.
-  try {
-    const currentObjects = await listUserStorageObjects(client, userId)
-    const oldPaths = currentObjects
-      .filter((item) => !item.path.startsWith(stagePrefix + '/'))
-      .map((item) => item.path)
-    const removeError = await removeStoragePaths(client, oldPaths)
-    if (removeError) warnings.push('笔记和文件夹已恢复，但旧附件清理失败；暂存附件仍保留，请重新检查。')
-  } catch {
-    warnings.push('笔记和文件夹已恢复，但无法完成旧附件清理；暂存附件仍保留。')
-  }
-
-  if (warnings.length === 0) {
-    for (const item of staged) {
-      const destination = userId + '/' + item.relativePath
-      const { error } = await client.storage.from(BUCKET).move(item.source, destination)
-      if (error) {
-        warnings.push('部分附件未能移动到恢复目录。请保留当前提示并重新备份核对。')
-        break
-      }
-    }
-  }
   if (backup.profile) {
     const { error } = await client.from('profiles').upsert({ id: userId, display_name: backup.profile.display_name })
     if (error) warnings.push('知识库内容已恢复，但个人资料未能恢复：' + error.message)
   }
+
   return {
     folders: backup.folders.length,
     documents: backup.documents.length,
     dailyRecords: backup.restoreDailyRecords ? backup.dailyRecords.length : null,
     attachments: backup.attachments.length,
     warnings,
+    recoveryPending: !storageResult.completed,
+  }
+}
+
+export async function resumeBackupStorageRecovery(
+  client: SupabaseClient,
+  userId: string,
+  decision?: BackupRecoveryDecision,
+): Promise<BackupRecoveryResumeResult> {
+  let recovery = readBackupStorageRecovery(userId)
+  if (!recovery) return { status: 'none' }
+
+  if (recovery.status === 'committing') {
+    if (!decision) {
+      return {
+        status: 'needs-confirmation',
+        message: '上次恢复期间页面中断，数据库事务结果不确定。请先确认笔记、文件夹与日常记录是否已替换。',
+      }
+    }
+    recovery.status = decision === 'database-committed' ? 'committed' : 'cleanup-only'
+    writeBackupStorageRecovery(recovery)
+  }
+
+  const result = recovery.status === 'cleanup-only'
+    ? await cleanupUncommittedBackupStorage(client, userId, recovery)
+    : await finalizeCommittedBackupStorage(client, userId, recovery)
+
+  if (!result.completed) {
+    return { status: 'pending', message: result.warning }
+  }
+  return {
+    status: 'completed',
+    message: recovery.status === 'cleanup-only'
+      ? '未提交的暂存附件已清理；原有数据库与附件保持不变。'
+      : '备份附件已全部复制到恢复目录，旧附件与暂存副本已整理完成。',
   }
 }
 
