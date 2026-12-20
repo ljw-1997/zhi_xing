@@ -10,9 +10,15 @@ import {
   type BackupStorageRecovery,
 } from './backupRestoreRecovery'
 
+import {
+  createBackupAttachmentDescriptor, generateBackupArchive, readBackupArchiveAttachment,
+  sha256Blob, DEFAULT_MAX_BACKUP_ARCHIVE_BYTES,
+  type BackupArchiveAttachment, type BackupArchiveSink,
+} from './backupArchive'
+
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
-const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024
+const MAX_ARCHIVE_BYTES = DEFAULT_MAX_BACKUP_ARCHIVE_BYTES
 const MAX_EXPANDED_BYTES = 500 * 1024 * 1024
 const MAX_RECORDS = 20000
 const MAX_BACKUP_ATTACHMENTS = 10000
@@ -54,14 +60,7 @@ type BackupManifest = {
 }
 type StoredObject = { path: string; size: number; contentType: string }
 
-export type PreparedBackupAttachment = {
-  archivePath: string
-  relativePath: string
-  sizeBytes: number
-  sha256: string
-  contentType: string
-}
-
+export type PreparedBackupAttachment = BackupArchiveAttachment
 export type PreparedBackup = {
   manifest: BackupManifest
   sourceFile: File
@@ -73,12 +72,7 @@ export type PreparedBackup = {
   attachments: PreparedBackupAttachment[]
 }
 
-/** Minimal subset of FileSystemWritableFileStream used by streamed ZIP export. */
-export type BackupArchiveSink = {
-  write: (chunk: Uint8Array) => Promise<void>
-  close: () => Promise<void>
-  abort: (reason?: unknown) => Promise<void>
-}
+export type { BackupArchiveSink } from './backupArchive'
 
 const inspectedArchiveCache = new WeakMap<PreparedBackup, JSZip>()
 export type KnowledgeUsage = {
@@ -92,93 +86,8 @@ export type KnowledgeUsage = {
   databaseBytesSource: 'project' | 'payload-estimate'
 }
 
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-async function sha256(blob: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
-  return bytesToHex(new Uint8Array(digest))
-}
 function jsonBlob(value: unknown): Blob {
   return new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' })
-}
-
-/**
- * JSZip's generateAsync accumulates the complete output in memory. This path
- * consumes its StreamHelper through a backpressure-aware ReadableStream so
- * capable browsers can write ZIP chunks straight to disk. The Blob fallback
- * still collects chunks, but avoids JSZip's second full-result accumulation.
- */
-async function generateBackupArchive(
-  zip: JSZip,
-  sink?: BackupArchiveSink,
-): Promise<Blob | null> {
-  let outputBytes = 0
-  const helper = zip.generateInternalStream({
-    type: 'uint8array',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 6 },
-    // Keep standard ZIP entries (no data descriptors) for broad compatibility.
-    // JSZip buffers only the current file while output itself is streamed.
-    streamFiles: false,
-  })
-
-  const readable = new ReadableStream<Uint8Array>({
-    start(controller) {
-      helper
-        .on('data', (chunk) => {
-          helper.pause()
-          controller.enqueue(chunk)
-        })
-        .on('error', (error) => controller.error(error))
-        .on('end', () => controller.close())
-      helper.resume()
-    },
-    pull() {
-      helper.resume()
-    },
-    cancel() {
-      helper.pause()
-    },
-  })
-
-  if (sink) {
-    const writable = new WritableStream<Uint8Array>({
-      async write(chunk) {
-        outputBytes += chunk.byteLength
-        if (outputBytes > MAX_ARCHIVE_BYTES) {
-          throw new Error('ZIP 文件超过 300 MB 下载安全上限。')
-        }
-        await sink.write(chunk)
-      },
-      close() {
-        return sink.close()
-      },
-      abort(reason) {
-        return sink.abort(reason)
-      },
-    })
-    await readable.pipeTo(writable)
-    return null
-  }
-
-  const chunks: Uint8Array[] = []
-  const reader = readable.getReader()
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      outputBytes += value.byteLength
-      if (outputBytes > MAX_ARCHIVE_BYTES) {
-        await reader.cancel('ZIP archive size limit exceeded')
-        throw new Error('ZIP 文件超过 300 MB 下载安全上限。')
-      }
-      chunks.push(value)
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  return new Blob(chunks, { type: 'application/zip' })
 }
 
 async function collectRows(
@@ -256,7 +165,7 @@ export async function createBackupZip(client: SupabaseClient, userId: string, si
   ]
   for (const file of databaseFiles) {
     zip.file(file.path, file.blob)
-    fileRecords.push({ path: file.path, size_bytes: file.blob.size, sha256: await sha256(file.blob), content_type: 'application/json' })
+    fileRecords.push({ path: file.path, size_bytes: file.blob.size, sha256: await sha256Blob(file.blob), content_type: 'application/json' })
   }
 
   let expandedBytes = databaseFiles.reduce((sum, file) => sum + file.blob.size, 0)
@@ -272,7 +181,7 @@ export async function createBackupZip(client: SupabaseClient, userId: string, si
     const archivePath = 'attachments/' + relative
     const contentType = resolveBackupAttachmentMime(relative, object.contentType)
     zip.file(archivePath, data)
-    fileRecords.push({ path: archivePath, size_bytes: data.size, sha256: await sha256(data), content_type: contentType })
+    fileRecords.push({ path: archivePath, size_bytes: data.size, sha256: await sha256Blob(data), content_type: contentType })
   }
 
   const manifest: BackupManifest = {
@@ -284,7 +193,7 @@ export async function createBackupZip(client: SupabaseClient, userId: string, si
     files: fileRecords,
   }
   zip.file('manifest.json', JSON.stringify(manifest, null, 2))
-  return generateBackupArchive(zip, sink)
+  return generateBackupArchive(zip, sink, MAX_ARCHIVE_BYTES)
 }
 
 function isUuid(value: unknown): value is string {
