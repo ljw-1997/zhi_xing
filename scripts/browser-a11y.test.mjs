@@ -179,7 +179,7 @@ async function createAuthenticatedPage(viewport = { width: 1280, height: 900 }) 
 
 function formatAxeViolations(violations) {
   return violations.map((violation) => {
-    const nodes = violation.nodes.slice(0, 5).map((node) =>
+    const nodes = violation.nodes.slice(0, 20).map((node) =>
       '  - ' + node.target.join(', ') + ': ' + node.failureSummary,
     )
     return [
