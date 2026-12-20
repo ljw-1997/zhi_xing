@@ -1,10 +1,10 @@
 # 前端托管运维说明
 
-Cloudflare Pages 项目及构建配置已创建，但 Cloudflare API 尚未出现首个 deployment。完成 Cloudflare GitHub App 对该仓库的授权后，才能验收 Cloudflare 生产发布。在首个 Cloudflare deployment 成功前，GitHub Pages 仍是当前可用生产站点。
+Cloudflare Pages 项目及构建配置已创建，Cloudflare GitHub App 已由仓库管理员完成授权。授权后的新 main 提交会触发首次生产构建；在 Cloudflare API 确认首个 deployment 成功前，GitHub Pages 仍是当前可用生产站点。
 
 ## 目标生产托管
 
-- Cloudflare Pages 项目：`zhi-xing`（首次 deployment 待 GitHub App 授权）
+- Cloudflare Pages 项目：`zhi-xing`（GitHub App 已授权，首次 deployment 待验收）
 - 生产分支：`main`
 - 构建命令：`npm run build`
 - 构建输出目录：`dist`
