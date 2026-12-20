@@ -16,6 +16,9 @@ import {
   deleteDailyOfflineDraft, deleteDailyOfflineDraftIfMatches,
   readDailyOfflineDraft, saveDailyOfflineDraft,
 } from '../services/dailyOfflineDrafts'
+import {
+  isDailyRecordEditorSnapshotCurrent, isDailyRecordSelectedDate,
+} from '../services/dailyRecordSaveState'
 import '../daily-records.css'
 
 type Props = {
@@ -121,7 +124,9 @@ export function DailyRecordsWorkspace({
     if (hasConflictRef.current) {
       try {
         await saveDailyOfflineDraft(userId, recordDate, expectedVersion, currentContent)
-        setLocalDraftAvailable(true)
+        if (isDailyRecordEditorSnapshotCurrent(
+          selectedDateRef.current, contentRef.current, recordDate, currentContent,
+        )) setLocalDraftAvailable(true)
       } catch {
         // The conflict remains visible; do not overwrite a newer cloud version.
       }
@@ -131,8 +136,10 @@ export function DailyRecordsWorkspace({
     if (!isOnline || !navigator.onLine) {
       try {
         await saveDailyOfflineDraft(userId, recordDate, expectedVersion, currentContent)
-        setLocalDraftAvailable(true)
-        if (selectedDateRef.current === recordDate) setSaveState('offline')
+        if (isDailyRecordEditorSnapshotCurrent(
+          selectedDateRef.current, contentRef.current, recordDate, currentContent,
+        )) setLocalDraftAvailable(true)
+        if (isDailyRecordSelectedDate(selectedDateRef.current, recordDate)) setSaveState('offline')
         return true
       } catch {
         if (selectedDateRef.current === recordDate) setSaveState('error')
@@ -150,9 +157,13 @@ export function DailyRecordsWorkspace({
 
     const task = (async () => {
       if (baseVersionRef.current === 0 && currentContent.trim().length === 0) {
-        dirtyRef.current = false
-        if (selectedDateRef.current === recordDate) setDirty(false)
-        setSaveState('saved')
+        if (isDailyRecordEditorSnapshotCurrent(
+          selectedDateRef.current, contentRef.current, recordDate, currentContent,
+        )) {
+          dirtyRef.current = false
+          setDirty(false)
+          setSaveState('saved')
+        }
         await deleteDailyOfflineDraftIfMatches(userId, recordDate, currentContent, expectedVersion)
         return true
       }
@@ -161,7 +172,8 @@ export function DailyRecordsWorkspace({
       try {
         const result = await saveDailyRecord(client, userId, recordDate, currentContent, expectedVersion)
         if (result.status === 'conflict') {
-          setConflict(result.current)
+          const selectedDateMatches = isDailyRecordSelectedDate(selectedDateRef.current, recordDate)
+          if (selectedDateMatches) setConflict(result.current)
           if (result.current) {
             updateMonthRecords((current) => current.some((item) => item.record_date === recordDate)
               ? current.map((item) => item.record_date === recordDate ? result.current! : item)
@@ -169,21 +181,24 @@ export function DailyRecordsWorkspace({
           } else {
             updateMonthRecords((current) => current.filter((item) => item.record_date !== recordDate))
           }
-          await saveDailyOfflineDraft(userId, recordDate, expectedVersion, currentContent)
-          setLocalDraftAvailable(true)
+          const draftContent = selectedDateMatches ? contentRef.current : currentContent
+          await saveDailyOfflineDraft(userId, recordDate, expectedVersion, draftContent)
+          if (isDailyRecordEditorSnapshotCurrent(
+            selectedDateRef.current, contentRef.current, recordDate, draftContent,
+          )) setLocalDraftAvailable(true)
           return false
         }
 
         if (result.status === 'empty') {
           updateMonthRecords((current) => current.filter((item) => item.record_date !== recordDate))
-          if (selectedDateRef.current === recordDate) {
+          if (isDailyRecordEditorSnapshotCurrent(
+            selectedDateRef.current, contentRef.current, recordDate, currentContent,
+          )) {
             currentRecordRef.current = null
             setCurrentRecord(null)
             baseVersionRef.current = 0
             setBaseVersion(0)
-          }
-          dirtyRef.current = false
-          if (selectedDateRef.current === recordDate) {
+            dirtyRef.current = false
             setDirty(false)
             setSaveState('saved')
             setLocalDraftAvailable(false)
@@ -210,22 +225,29 @@ export function DailyRecordsWorkspace({
             setDirty(false)
             setSaveState('saved')
             await deleteDailyOfflineDraftIfMatches(userId, recordDate, currentContent, expectedVersion)
-            setLocalDraftAvailable(false)
+            if (isDailyRecordEditorSnapshotCurrent(
+              selectedDateRef.current, contentRef.current, recordDate, currentContent,
+            )) setLocalDraftAvailable(false)
           } else {
             dirtyRef.current = true
             setDirty(true)
-            setSaveState('saved')
+            setSaveState('saving')
           }
         }
         return true
       } catch {
         try {
-          await saveDailyOfflineDraft(userId, recordDate, expectedVersion, currentContent)
-          setLocalDraftAvailable(true)
+          const draftContent = isDailyRecordSelectedDate(selectedDateRef.current, recordDate)
+            ? contentRef.current
+            : currentContent
+          await saveDailyOfflineDraft(userId, recordDate, expectedVersion, draftContent)
+          if (isDailyRecordEditorSnapshotCurrent(
+            selectedDateRef.current, contentRef.current, recordDate, draftContent,
+          )) setLocalDraftAvailable(true)
         } catch {
           // Keep the editor content in memory; the visible save error asks the user to retry.
         }
-        if (selectedDateRef.current === recordDate) setSaveState('error')
+        if (isDailyRecordSelectedDate(selectedDateRef.current, recordDate)) setSaveState('error')
         return false
       }
     })()
@@ -322,12 +344,16 @@ export function DailyRecordsWorkspace({
         if (remoteVersion === baseVersionRef.current) return
 
         if (dirtyRef.current) {
+          const draftContent = contentRef.current
+          const draftBaseVersion = baseVersionRef.current
           setConflict(remoteRecord)
           try {
-            await saveDailyOfflineDraft(userId, recordDate, baseVersionRef.current, contentRef.current)
-            if (active) setLocalDraftAvailable(true)
+            await saveDailyOfflineDraft(userId, recordDate, draftBaseVersion, draftContent)
+            if (active && isDailyRecordEditorSnapshotCurrent(
+              selectedDateRef.current, contentRef.current, recordDate, draftContent,
+            )) setLocalDraftAvailable(true)
           } catch {
-            if (active) setSaveState('error')
+            if (active && isDailyRecordSelectedDate(selectedDateRef.current, recordDate)) setSaveState('error')
           }
           return
         }
