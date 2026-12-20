@@ -319,3 +319,43 @@ test('authenticated workspace has no automated WCAG A/AA accessibility violation
     await context.close()
   }
 })
+
+test('workspace sidebar switches between knowledge and daily modules', async () => {
+  const { context, page } = await createAuthenticatedPage()
+  try {
+    const moduleNavigation = page.getByRole('navigation', { name: '工作空间模块' })
+    const knowledgeButton = moduleNavigation.getByRole('button', { name: '知识库' })
+    const dailyButton = moduleNavigation.getByRole('button', { name: '日常记录' })
+
+    await dailyButton.click()
+    await page.waitForFunction(() =>
+      document.querySelector('.workspace-module-nav [aria-current="page"]')?.textContent?.includes('日常记录'),
+    )
+    assert.equal(await dailyButton.getAttribute('aria-current'), 'page')
+
+    await knowledgeButton.click()
+    await page.waitForFunction(() =>
+      document.querySelector('.workspace-module-nav [aria-current="page"]')?.textContent?.includes('知识库'),
+    )
+    assert.equal(await knowledgeButton.getAttribute('aria-current'), 'page')
+    await page.locator('.panel-heading .notes-heading-label b').waitFor({ state: 'visible' })
+  } finally {
+    await context.close()
+  }
+})
+
+test('mobile sidebar drawer opens and closes from its backdrop', async () => {
+  const { context, page } = await createAuthenticatedPage({ width: 390, height: 844 })
+  try {
+    await page.getByRole('button', { name: '打开文件侧栏' }).click()
+    const backdrop = page.locator('.mobile-file-drawer-backdrop')
+    await backdrop.waitFor({ state: 'visible' })
+    assert.ok(await page.locator('.knowledge-shell.mobile-file-drawer-open').count())
+
+    await backdrop.click()
+    await backdrop.waitFor({ state: 'detached' })
+    assert.equal(await page.locator('.knowledge-shell.mobile-file-drawer-open').count(), 0)
+  } finally {
+    await context.close()
+  }
+})

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Archive, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
+  AlertCircle, Archive, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
+  FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, Search, ShieldCheck, Star, Trash2, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, getKnowledgeDocumentPreviewTexts,
@@ -21,6 +21,7 @@ import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
+import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { DailyRecordsWorkspace } from './DailyRecordsWorkspace'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
@@ -29,7 +30,7 @@ import {
   type KnowledgeDocument, type KnowledgeDocumentListItem, type KnowledgeFolder, type TiptapDocument,
 } from '../types'
 
-type FilterMode = 'all' | 'favorites' | 'archived' | 'folder' | 'tag'
+type FilterMode = WorkspaceFilterMode
 
 type EditableDocumentDraft = {
   documentId: string
@@ -1542,82 +1543,53 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     className={['knowledge-shell', mobileFileDrawerOpen && 'mobile-file-drawer-open', mobileListView && 'mobile-list-view', mobileMoreOpen && 'mobile-more-open', mobileKeyboardInset > 120 && 'mobile-keyboard-open'].filter(Boolean).join(' ')}
     style={{ '--mobile-keyboard-inset': mobileKeyboardInset + 'px' } as CSSProperties}
   >
-    {mobileFileDrawerOpen && <button type="button" className="mobile-file-drawer-backdrop" onClick={() => setMobileFileDrawerOpen(false)} aria-label="关闭文件侧栏"/>}
-    <aside className="knowledge-sidebar">
-      <div className="knowledge-brand" aria-label="知行">
-        <span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span>
-      </div>
-      <nav className="workspace-module-nav" aria-label="工作空间模块">
-        <button type="button" className={activeModule === 'knowledge' ? 'workspace-module-button selected' : 'workspace-module-button'}
-          aria-current={activeModule === 'knowledge' ? 'page' : undefined}
-          onClick={() => { void (async () => {
-            const saved = dailyPersistRef.current ? await dailyPersistRef.current() : true
-            if (!saved) return
-            setActiveModule('knowledge')
-            setMobileFileDrawerOpen(false)
-            setMobileListView(false)
-            setMobileSearchOpen(false)
-            setMobileMoreOpen(false)
-          })() }}>
-          <BookOpenText size={17}/><span>知识库</span>
-        </button>
-        <button type="button" className={activeModule === 'daily' ? 'workspace-module-button selected' : 'workspace-module-button'}
-          aria-current={activeModule === 'daily' ? 'page' : undefined}
-          onClick={() => { void (async () => {
-            const saved = await persistDraft()
-            if (!saved) return
-            setActiveModule('daily')
-            setMobileFileDrawerOpen(false)
-            setMobileListView(false)
-            setMobileSearchOpen(false)
-            setMobileMoreOpen(false)
-          })() }}>
-          <CalendarDays size={17}/><span>日常记录</span>
-        </button>
-      </nav>
-      <div className="sidebar-label" hidden={activeModule === 'daily'}>知识空间</div>
-      <div className="sidebar-label" hidden={activeModule === 'knowledge'}>日常记录</div>
-      <nav className="knowledge-nav" aria-label="知识库导航" hidden={activeModule === 'daily'}>
-        <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
-          <BookOpenText size={17}/><span>全部笔记</span><small>{documents.filter((item) => !item.is_archived).length}</small>
-        </button>
-        <button className={filterMode === 'favorites' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('favorites'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
-          <Star size={17}/><span>我的收藏</span><small>{documents.filter((item) => item.is_favorite && !item.is_archived).length}</small>
-        </button>
-        <button className={filterMode === 'archived' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('archived'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
-          <Archive size={17}/><span>归档笔记</span><small>{documents.filter((item) => item.is_archived).length}</small>
-        </button>
-      </nav>
-      {activeModule === 'knowledge' && availableTags.length > 0 && <div className="tag-section">
-        <div className="folder-section-heading"><span>标签</span><Tag size={14}/></div>
-        <div className="tag-list">{availableTags.map((tag) => <button key={tag} className={filterMode === 'tag' && activeTag === tag ? 'sidebar-tag selected' : 'sidebar-tag'} onClick={() => { setFilterMode('tag'); setActiveFolderId(null); setActiveTag(tag); openMobileList() }}><span># {tag}</span><small>{documents.filter((item) => !item.is_archived && item.tags?.includes(tag)).length}</small></button>)}</div>
-      </div>}
-      <div className="folder-section" hidden={activeModule === 'daily'}>
-        <div className="folder-section-heading"><span>文件夹</span><button onClick={() => openFolderDialog()} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
-        <div className="folder-list">
-          <div className="folder-row">
-            <button className={filterMode === 'folder' && activeFolderId === null ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
-              <Folder size={16}/><span>未分类</span>
-              <small>{documents.filter((item) => item.folder_id === null && !item.is_archived).length}</small>
-            </button>
-          </div>
-          {folders.map((folder) => <div className="folder-row" key={folder.id}>
-            <button className={filterMode === 'folder' && activeFolderId === folder.id ? 'folder-item selected' : 'folder-item'} onClick={() => { setFilterMode('folder'); setActiveFolderId(folder.id); setActiveTag(null); openMobileList() }}>
-              <Folder size={16}/><span>{folder.name}</span>
-              <small>{documents.filter((item) => item.folder_id === folder.id && !item.is_archived).length}</small>
-            </button>
-            <div className="folder-actions">
-              <button className="folder-rename" onClick={() => openFolderDialog(folder)} aria-label={'重命名文件夹 ' + folder.name} title="重命名文件夹"><Pencil size={13}/></button>
-              <button className="folder-delete" onClick={() => void deleteFolder(folder)} aria-label={'删除文件夹 ' + folder.name} title="删除文件夹"><Trash2 size={13}/></button>
-            </div>
-          </div>)}
-        </div>
-      </div>
-      <div className="sidebar-bottom">
-        <div className="sidebar-account"><span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span><span className="account-email">{session.user.email}</span><button onClick={() => void signOut()} aria-label="退出登录" title="退出登录"><LogOut size={16}/></button></div>
-        <div className={isOnline ? 'cloud-state' : 'cloud-state offline'}>{isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}<span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span></div>
-      </div>
-    </aside>
+    <KnowledgeSidebar
+      email={session.user.email}
+      activeModule={activeModule}
+      onSelectModule={(module) => {
+        void (async () => {
+          const saved = module === 'knowledge'
+            ? dailyPersistRef.current ? await dailyPersistRef.current() : true
+            : await persistDraft()
+          if (!saved) return
+          setActiveModule(module)
+          setMobileFileDrawerOpen(false)
+          setMobileListView(false)
+          setMobileSearchOpen(false)
+          setMobileMoreOpen(false)
+        })()
+      }}
+      filterMode={filterMode}
+      activeFolderId={activeFolderId}
+      activeTag={activeTag}
+      documents={documents}
+      folders={folders}
+      availableTags={availableTags}
+      onSelectFilter={(filter) => {
+        setFilterMode(filter)
+        setActiveFolderId(null)
+        setActiveTag(null)
+        openMobileList()
+      }}
+      onSelectFolder={(folderId) => {
+        setFilterMode('folder')
+        setActiveFolderId(folderId)
+        setActiveTag(null)
+        openMobileList()
+      }}
+      onSelectTag={(tag) => {
+        setFilterMode('tag')
+        setActiveFolderId(null)
+        setActiveTag(tag)
+        openMobileList()
+      }}
+      onOpenFolderDialog={openFolderDialog}
+      onDeleteFolder={(folder) => { void deleteFolder(folder) }}
+      onSignOut={() => { void signOut() }}
+      mobileFileDrawerOpen={mobileFileDrawerOpen}
+      onCloseMobileFileDrawer={() => setMobileFileDrawerOpen(false)}
+      isOnline={isOnline}
+    />
 
     <main className="knowledge-main">
       {activeModule === 'daily'
