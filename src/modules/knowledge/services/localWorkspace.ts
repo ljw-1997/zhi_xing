@@ -260,7 +260,7 @@ export async function createLocalDocument(workspaceId: string, folderId: string 
 export async function saveLocalDocument(
   workspaceId: string,
   documentId: string,
-  patch: Pick<KnowledgeDocument, 'title' | 'content_json' | 'tags' | 'folder_id'>,
+  patch: Pick<KnowledgeDocument, 'title' | 'content_json' | 'tags' | 'folder_id' | 'is_favorite' | 'is_archived' | 'is_pinned'>,
 ): Promise<KnowledgeDocument> {
   const db = await openDatabase()
   const transaction = db.transaction([STORES.documents, STORES.workspaces], 'readwrite')
@@ -273,7 +273,19 @@ export async function saveLocalDocument(
       transaction.abort()
       return
     }
-    saved = { ...current, ...patch, version: current.version + 1, updated_at: nowIso() }
+    const hasChanges = current.title !== patch.title ||
+      JSON.stringify(current.content_json) !== JSON.stringify(patch.content_json) ||
+      JSON.stringify(current.tags ?? []) !== JSON.stringify(patch.tags) ||
+      current.folder_id !== patch.folder_id ||
+      Boolean(current.is_favorite) !== patch.is_favorite ||
+      Boolean(current.is_archived) !== patch.is_archived ||
+      Boolean(current.is_pinned) !== patch.is_pinned
+    saved = {
+      ...current,
+      ...patch,
+      version: current.version + (hasChanges ? 1 : 0),
+      updated_at: hasChanges ? nowIso() : current.updated_at,
+    }
     store.put(saved)
     const wsStore = transaction.objectStore(STORES.workspaces)
     const wsRequest = wsStore.get(workspaceId)
