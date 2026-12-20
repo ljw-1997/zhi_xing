@@ -1,0 +1,20 @@
+{
+  "id": "/zhi_xing/",
+  "name": "知行 · 个人空间",
+  "short_name": "知行",
+  "description": "本机优先的个人知识与日常记录空间",
+  "lang": "zh-CN",
+  "start_url": "/zhi_xing/",
+  "scope": "/zhi_xing/",
+  "display": "standalone",
+  "background_color": "#f5f7f4",
+  "theme_color": "#f5f7f4",
+  "icons": [
+    {
+      "src": "/zhi_xing/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

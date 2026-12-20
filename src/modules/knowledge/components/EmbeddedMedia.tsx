@@ -5,60 +5,85 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeViewProps } from '@tiptap/react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createEmbeddedMediaSignedUrl } from '../services/attachments'
+import { getLocalAttachmentBlob } from '../services/localWorkspace'
 
 export type EmbeddedMediaOptions = {
   client: SupabaseClient | null
   userId: string
   getDocumentId: () => string
+  localMode?: boolean
 }
 
 type MediaViewProps = NodeViewProps & {
   client: SupabaseClient | null
   userId: string
   getDocumentId: () => string
+  localMode?: boolean
 }
 
-function useMediaUrl(client: SupabaseClient | null, userId: string, documentId: string, path: string, downloadName?: string) {
+function useMediaUrl(
+  client: SupabaseClient | null,
+  userId: string,
+  documentId: string,
+  path: string,
+  downloadName?: string,
+  localMode = false,
+) {
   const [url, setUrl] = useState('')
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    if (!client || !path) {
+    if (!path) {
       setUrl('')
       setFailed(true)
       return
     }
     let cancelled = false
     let timer = 0
+    let objectUrl = ''
     async function refresh() {
       try {
-        const nextUrl = await createEmbeddedMediaSignedUrl(client!, userId, documentId, path, downloadName)
+        let nextUrl: string
+        if (localMode && path.startsWith('local:')) {
+          const blob = await getLocalAttachmentBlob(path.slice(6))
+          if (!blob) throw new Error('本机附件不存在。')
+          objectUrl = URL.createObjectURL(blob)
+          nextUrl = objectUrl
+        } else {
+          if (!client) throw new Error('Storage client is unavailable')
+          nextUrl = await createEmbeddedMediaSignedUrl(client, userId, documentId, path, downloadName)
+        }
         if (!cancelled) {
           setUrl(nextUrl)
           setFailed(false)
+        } else if (objectUrl) {
+          URL.revokeObjectURL(objectUrl)
         }
       } catch {
         if (!cancelled) setFailed(true)
       } finally {
-        if (!cancelled) timer = window.setTimeout(() => void refresh(), 45 * 60 * 1000)
+        if (!cancelled && !(localMode && path.startsWith('local:'))) {
+          timer = window.setTimeout(() => void refresh(), 45 * 60 * 1000)
+        }
       }
     }
     void refresh()
     return () => {
       cancelled = true
       if (timer) window.clearTimeout(timer)
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [client, userId, documentId, path, downloadName])
+  }, [client, userId, documentId, path, downloadName, localMode])
 
   return { url, failed }
 }
 
-function EmbeddedAttachmentView({ node, deleteNode, selected, client, userId, getDocumentId }: MediaViewProps) {
+function EmbeddedAttachmentView({ node, deleteNode, selected, client, userId, getDocumentId, localMode = false }: MediaViewProps) {
   const documentId = getDocumentId()
   const path = String(node.attrs.path ?? '')
   const name = String(node.attrs.name ?? '附件')
   const size = Math.max(0, Number(node.attrs.size) || 0)
-  const { url, failed } = useMediaUrl(client, userId, documentId, path, name)
+  const { url, failed } = useMediaUrl(client, userId, documentId, path, name, localMode)
   const sizeLabel = size >= 1024 * 1024
     ? (size / (1024 * 1024)).toFixed(1) + ' MB'
     : size >= 1024 ? (size / 1024).toFixed(1) + ' KB' : size + ' B'
@@ -132,7 +157,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
   },
 
   addNodeView() {
-    const { client, userId, getDocumentId } = this.options
+    const { client, userId, getDocumentId, localMode = false } = this.options
     const editor = this.editor
 
     return ({ node, view, getPos }) => {
@@ -246,15 +271,29 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
         },
       })
 
+      let localObjectUrl = ''
       async function refreshImageUrl() {
         try {
-          if (!client) throw new Error('Storage client is unavailable')
-          const signedUrl = await createEmbeddedMediaSignedUrl(client, userId, getDocumentId(), String(currentNode.attrs.path ?? ''))
-          if (!destroyed) image.src = signedUrl
+          const path = String(currentNode.attrs.path ?? '')
+          let imageUrl: string
+          if (localMode && path.startsWith('local:')) {
+            const blob = await getLocalAttachmentBlob(path.slice(6))
+            if (!blob) throw new Error('本机图片不存在。')
+            imageUrl = URL.createObjectURL(blob)
+            if (localObjectUrl) URL.revokeObjectURL(localObjectUrl)
+            localObjectUrl = imageUrl
+          } else {
+            if (!client) throw new Error('Storage client is unavailable')
+            imageUrl = await createEmbeddedMediaSignedUrl(client, userId, getDocumentId(), path)
+          }
+          if (!destroyed) image.src = imageUrl
+          else if (localObjectUrl) URL.revokeObjectURL(localObjectUrl)
         } catch {
           if (!destroyed) figure.dataset.mediaUnavailable = 'true'
         } finally {
-          if (!destroyed) refreshTimer = window.setTimeout(() => void refreshImageUrl(), 45 * 60 * 1000)
+          if (!destroyed && !(localMode && String(currentNode.attrs.path ?? '').startsWith('local:'))) {
+            refreshTimer = window.setTimeout(() => void refreshImageUrl(), 45 * 60 * 1000)
+          }
         }
       }
       void refreshImageUrl()
@@ -263,6 +302,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       resizeView.destroy = () => {
         destroyed = true
         if (refreshTimer) window.clearTimeout(refreshTimer)
+        if (localObjectUrl) URL.revokeObjectURL(localObjectUrl)
         originalDestroy()
       }
 
@@ -300,8 +340,8 @@ export const EmbeddedAttachmentNode = Node.create<EmbeddedMediaOptions>({
   },
 
   addNodeView() {
-    const { client, userId, getDocumentId } = this.options
+    const { client, userId, getDocumentId, localMode = false } = this.options
     return ReactNodeViewRenderer((props: NodeViewProps) =>
-      <EmbeddedAttachmentView {...props} client={client} userId={userId} getDocumentId={getDocumentId}/>)
+      <EmbeddedAttachmentView {...props} client={client} userId={userId} getDocumentId={getDocumentId} localMode={localMode}/>)
   },
 })

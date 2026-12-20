@@ -174,7 +174,8 @@ const TEXT_COLORS = ['#334155', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#25
 const HIGHLIGHT_COLORS = ['#fff2a8', '#ffd8d8', '#ffe2c4', '#d9f5d2', '#d8ebff', '#eadcff']
 
 interface KnowledgeEditorProps {
-  client: SupabaseClient
+  client: SupabaseClient | null
+  localMode?: boolean
   userId: string
   documentId: string
   editorReloadKey: number
@@ -300,7 +301,7 @@ function ColorMenu({
  * can contain only one ProseMirror view at a time.
  */
 export function KnowledgeEditor({
-  client, userId, documentId, editorReloadKey, content, mediaUploading,
+  client, userId, documentId, editorReloadKey, content, mediaUploading, localMode = false,
   onInsertImages, onInsertAttachments, onChange, onEditorReady,
 }: KnowledgeEditorProps) {
   const onChangeRef = useRef(onChange)
@@ -329,8 +330,8 @@ export function KnowledgeEditor({
         SafeLinkMark,
         TextAlignment,
         ParagraphSpacing,
-        EmbeddedImageNode.configure({ client, userId, getDocumentId: () => documentId }),
-        EmbeddedAttachmentNode.configure({ client, userId, getDocumentId: () => documentId }),
+        EmbeddedImageNode.configure({ client, userId, getDocumentId: () => documentId, localMode }),
+        EmbeddedAttachmentNode.configure({ client, userId, getDocumentId: () => documentId, localMode }),
       ],
       content,
       autofocus: false,
@@ -356,7 +357,7 @@ export function KnowledgeEditor({
       // Clear any residual child after ProseMirror has released its view.
       host.replaceChildren()
     }
-  }, [client, userId, documentId, editorReloadKey])
+  }, [client, userId, documentId, editorReloadKey, localMode])
 
   return <>
     {editor ? <KnowledgeToolbar
