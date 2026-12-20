@@ -79,7 +79,10 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
   async function runRestore() {
     if (!prepared || busy) return
-    if (!window.confirm('覆盖恢复会先校验并暂存备份附件，再清空当前知识库的全部笔记和文件夹，最后写入备份内容；现有数据不会与备份合并。建议先下载一份当前完整备份。确定继续？')) return
+    const dailyRestoreMessage = prepared.restoreDailyRecords
+      ? '日常记录也会按备份内容替换。'
+      : '这是旧版备份，不包含日常记录；现有日常记录会保留。'
+    if (!window.confirm('覆盖恢复会先校验并暂存备份附件，再替换当前知识库的笔记和文件夹。' + dailyRestoreMessage + '建议先下载一份当前完整备份。确定继续？')) return
     if (!window.confirm('最后确认：此操作会替换当前个人知识库，无法撤销。确定继续？')) return
     setBusy(true);
     setRestoreProgress(null)
@@ -88,7 +91,9 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       await onRestored()
       setPrepared(null); setFileName('')
       onNotify('覆盖恢复完成：' +
-        result.documents + ' 篇笔记、' + result.attachments + ' 个附件。' +
+        result.documents + ' 篇笔记' +
+        (result.dailyRecords === null ? '（旧版备份未包含日常记录，已保留现有记录）' : '、' + result.dailyRecords + ' 篇日常记录') +
+        '、' + result.attachments + ' 个附件。' +
         (result.warnings.length ? ' 注意：' + result.warnings.join(' ') : ''), 'success')
       await refreshUsage()
     } catch (restoreError) {
@@ -98,13 +103,13 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
   async function resetData() {
     if (busy) return
-    if (!window.confirm('这会永久删除当前账号的所有笔记、文件夹和私有附件，且不会删除登录账号。建议先下载完整 ZIP 备份。是否继续？')) return
-    if (!window.confirm('最后确认：所有知识库数据将被清空，无法通过撤销恢复。')) return
+    if (!window.confirm('这会永久删除当前账号的所有笔记、文件夹、日常记录和私有附件，且不会删除登录账号。建议先下载完整 ZIP 备份。是否继续？')) return
+    if (!window.confirm('最后确认：知识库与日常记录数据将被清空，无法通过撤销恢复。')) return
     setBusy(true);
     try {
       const result = await resetPersonalData(client, userId)
       await onRestored()
-      onNotify(result.warnings.length ? result.warnings.join(' ') : '个人知识库已清空', 'success')
+      onNotify(result.warnings.length ? result.warnings.join(' ') : '个人数据已清空', 'success')
       setPrepared(null); setFileName('')
       await refreshUsage()
     } catch (resetError) {
@@ -115,7 +120,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   const databaseQuota = 500 * 1024 * 1024
   const storageQuota = 1024 * 1024 * 1024
   const databaseValue = usage?.databaseBytes ?? usage?.databasePayloadBytes ?? 0
-  const databaseSource = usage?.databaseBytesSource === 'project' ? 'Supabase 项目数据库大小' : '个人知识库 JSON 载荷估算'
+  const databaseSource = usage?.databaseBytesSource === 'project' ? 'Supabase 项目数据库大小' : '个人数据 JSON 载荷估算'
   const hasProjectDatabaseUsage = usage?.databaseBytesSource === 'project'
   const databaseState = usage && hasProjectDatabaseUsage ? quotaState(databaseValue, databaseQuota) : 'normal'
   const storageState = usage ? quotaState(usage.attachmentBytes, storageQuota) : 'normal'
@@ -133,7 +138,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
           <div className="data-manager-backup-column">
             <div className="data-manager-section data-manager-backup-section">
               <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
-              <p>导出文件夹、笔记、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
+              <p>导出文件夹、笔记、日常记录、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
               <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy}>
                 <Download size={16}/>{busy ? '正在处理…' : '下载完整 ZIP 备份'}
               </button>
@@ -141,14 +146,14 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
             <div className="data-manager-section data-manager-restore-section">
               <div className="data-manager-section-title"><Upload size={16}/><b>恢复备份</b></div>
-              <p>校验账号、文件关系和 SHA-256 后覆盖当前知识库，不与现有数据合并。</p>
+              <p>校验账号、文件关系和 SHA-256 后覆盖当前个人数据；旧版备份不含日常记录时会保留现有记录。</p>
               <label className="data-manager-file">
                 <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
                 <input type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => void chooseBackup(event)}/>
               </label>
               {prepared && <div className="backup-preview">
                 <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
-                <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.attachments.length} 个附件</span>
+                <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.restoreDailyRecords ? prepared.dailyRecords.length + ' 篇日常记录' : '旧版备份不包含日常记录（恢复时保留现有记录）'} · {prepared.attachments.length} 个附件</span>
                 <div className="backup-preview-actions">
                   <button className="backup-replace" onClick={() => void runRestore()} disabled={busy}>覆盖恢复</button>
                 </div>
@@ -172,14 +177,14 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
                   <b>{formatBytes(usage.attachmentBytes)} / 1 GB 参考</b>
                 </div>
                 <div className="usage-track"><i className={'usage-fill ' + storageState} style={{ width: Math.min(100, usage.attachmentBytes / storageQuota * 100) + '%' }}/></div>
-                <p className="usage-footnote">包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记。附件仅统计本账号对象；70% / 85% / 95% 为提醒阈值，实际额度和计费以 Supabase Usage 为准。</p>
+                <p className="usage-footnote">包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记、{usage.dailyRecordCount} 篇日常记录。附件仅统计本账号对象；70% / 85% / 95% 为提醒阈值，实际额度和计费以 Supabase Usage 为准。</p>
               </> : <div className="usage-loading">暂时无法读取用量，请刷新重试。</div>}
             </div>
           </div>
         </div>
 
         <div className="data-manager-danger">
-          <div><b>重置个人数据</b><span>永久清空笔记、文件夹和当前账号附件；不会删除登录账号。</span></div>
+          <div><b>重置个人数据</b><span>永久清空笔记、文件夹、日常记录和当前账号附件；不会删除登录账号。</span></div>
           <button onClick={() => void resetData()} disabled={busy}>清空数据</button>
         </div>
         {busy && restoreProgress && <div className="data-manager-progress" role="status" aria-live="polite">

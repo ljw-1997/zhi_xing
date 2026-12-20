@@ -581,3 +581,9 @@ The five-item mobile bottom navigation has been fully removed from JSX and its d
 手机端右上角「更多」面板不再显示「归档笔记」入口。归档笔记仍由左侧文件抽屉中的「归档笔记」分类访问；当前笔记的归档/恢复动作仍位于编辑器标题操作区。更多面板仅保留数据与备份、账号信息及退出登录。
 
 本阶段只清理已确认不再被任何 TSX 组件引用的旧版手机端列表抽屉/导航折叠、品牌行账号操作、页脚快捷键提示等 CSS 选择器、动画及响应式分支；移除无调用的 openMobileArchive 和过期的 mobile-notes-drawer id。当前 Stage 61 文件抽屉/全屏列表/搜索/更多面板、Stage 63 顶栏笔记列表按钮、桌面端工作区及归档数据操作均保留。无 Supabase、数据库、RLS、Storage、备份格式或用户数据变更。CI 通过不代表真实设备视觉/触控验收，仍需在 iOS Safari 和 Android Chrome 验证。
+
+## Current handoff — Stage 65 — 轻量日常记录模块
+
+工作空间新增与知识库并列的「日常记录」模块。每个用户每天最多一条记录，按 PostgreSQL date 存储；界面为月历 + 纯文本多行输入框，不使用 Tiptap、文件夹、标签、心情或附件。已有内容的日期显示圆点；支持月份切换、今天快捷返回、约 0.9 秒自动保存、IndexedDB 账号/日期隔离草稿、版本冲突时手动选择云端/本机内容，以及删除当天记录。
+
+生产 Supabase 已应用 migration 20261220004318_create_daily_records；daily_records 表启用 RLS，SELECT/INSERT/UPDATE/DELETE 均限定 auth.uid() = user_id，record_date + user_id 唯一。新 ZIP 为 format_version 2，新增 data/daily_records.json；旧 format_version 1 导入不删除/覆盖当前日常记录；重置个人数据会清空日常记录。通过 SECURITY INVOKER restore_personal_snapshot 调用原 restore_knowledge_snapshot 并在同一事务内替换日常记录。未修改既有笔记行、附件 Storage 对象或历史迁移。CI 与 Pages 发布结果待本阶段完成。

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Archive, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
+  AlertCircle, Archive, BookOpenText, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
   FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pencil, Pin, Plus, Search, ShieldCheck, Star, Tag, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
@@ -17,6 +17,8 @@ import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { DataManagementDialog } from './DataManagementDialog'
+import { DailyRecordsWorkspace } from './DailyRecordsWorkspace'
+import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
@@ -101,6 +103,12 @@ function stableSerialize(value: unknown): string {
 
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
+  const [activeModule, setActiveModule] = useState<'knowledge' | 'daily'>('knowledge')
+  const [dailyReloadKey, setDailyReloadKey] = useState(0)
+  const dailyPersistRef = useRef<(() => Promise<boolean>) | null>(null)
+  const registerDailyPersist = useCallback((handler: (() => Promise<boolean>) | null) => {
+    dailyPersistRef.current = handler
+  }, [])
   const [folders, setFolders] = useState<KnowledgeFolder[]>([])
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
@@ -747,7 +755,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        void persistDraft(true, true)
+        if (activeModule === 'daily') void dailyPersistRef.current?.()
+        else void persistDraft(true, true)
       }
     }
     function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -761,7 +770,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('beforeunload', onBeforeUnload)
     }
-  }, [persistDraft, mobileMoreOpen, mobileFileDrawerOpen, mobileSearchOpen, expandedEditorOpen])
+  }, [activeModule, persistDraft, mobileMoreOpen, mobileFileDrawerOpen, mobileSearchOpen, expandedEditorOpen])
 
   async function selectDocument(documentId: string) {
     if (documentId === selectedDocumentId) {
@@ -1247,7 +1256,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
   async function signOut() {
     if (mediaUploading) { setError('媒体上传完成后再退出登录。'); return }
-    if (draftRef.current.hasChanges) {
+    if (activeModule === 'daily' && dailyPersistRef.current) {
+      const saved = await dailyPersistRef.current()
+      if (!saved) return
+    } else if (draftRef.current.hasChanges) {
       const saved = await persistDraft()
       if (!saved) return
     }
@@ -1289,8 +1301,37 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       <div className="knowledge-brand" aria-label="知行">
         <span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL KNOWLEDGE</small></span>
       </div>
-      <div className="sidebar-label">知识空间</div>
-      <nav className="knowledge-nav" aria-label="知识库导航">
+      <nav className="workspace-module-nav" aria-label="工作空间模块">
+        <button type="button" className={activeModule === 'knowledge' ? 'workspace-module-button selected' : 'workspace-module-button'}
+          aria-current={activeModule === 'knowledge' ? 'page' : undefined}
+          onClick={() => { void (async () => {
+            const saved = dailyPersistRef.current ? await dailyPersistRef.current() : true
+            if (!saved) return
+            setActiveModule('knowledge')
+            setMobileFileDrawerOpen(false)
+            setMobileListView(false)
+            setMobileSearchOpen(false)
+            setMobileMoreOpen(false)
+          })() }}>
+          <BookOpenText size={17}/><span>知识库</span>
+        </button>
+        <button type="button" className={activeModule === 'daily' ? 'workspace-module-button selected' : 'workspace-module-button'}
+          aria-current={activeModule === 'daily' ? 'page' : undefined}
+          onClick={() => { void (async () => {
+            const saved = await persistDraft()
+            if (!saved) return
+            setActiveModule('daily')
+            setMobileFileDrawerOpen(false)
+            setMobileListView(false)
+            setMobileSearchOpen(false)
+            setMobileMoreOpen(false)
+          })() }}>
+          <CalendarDays size={17}/><span>日常记录</span>
+        </button>
+      </nav>
+      <div className="sidebar-label" hidden={activeModule === 'daily'}>知识空间</div>
+      <div className="sidebar-label" hidden={activeModule === 'knowledge'}>日常记录</div>
+      <nav className="knowledge-nav" aria-label="知识库导航" hidden={activeModule === 'daily'}>
         <button className={filterMode === 'all' ? 'nav-item selected' : 'nav-item'} onClick={() => { setFilterMode('all'); setActiveFolderId(null); setActiveTag(null); openMobileList() }}>
           <BookOpenText size={17}/><span>全部笔记</span><small>{documents.filter((item) => !item.is_archived).length}</small>
         </button>
@@ -1301,11 +1342,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <Archive size={17}/><span>归档笔记</span><small>{documents.filter((item) => item.is_archived).length}</small>
         </button>
       </nav>
-      {availableTags.length > 0 && <div className="tag-section">
+      {activeModule === 'knowledge' && availableTags.length > 0 && <div className="tag-section">
         <div className="folder-section-heading"><span>标签</span><Tag size={14}/></div>
         <div className="tag-list">{availableTags.map((tag) => <button key={tag} className={filterMode === 'tag' && activeTag === tag ? 'sidebar-tag selected' : 'sidebar-tag'} onClick={() => { setFilterMode('tag'); setActiveFolderId(null); setActiveTag(tag); openMobileList() }}><span># {tag}</span><small>{documents.filter((item) => !item.is_archived && item.tags?.includes(tag)).length}</small></button>)}</div>
       </div>}
-      <div className="folder-section">
+      <div className="folder-section" hidden={activeModule === 'daily'}>
         <div className="folder-section-heading"><span>文件夹</span><button onClick={() => openFolderDialog()} aria-label="新建文件夹" title="新建文件夹"><FolderPlus size={16}/></button></div>
         <div className="folder-list">
           <div className="folder-row">
@@ -1333,6 +1374,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     </aside>
 
     <main className="knowledge-main">
+      {activeModule === 'daily'
+        ? <DailyRecordsWorkspace key={dailyReloadKey} client={client} userId={userId} isOnline={isOnline}
+            onOpenFileDrawer={() => setMobileFileDrawerOpen(true)}
+            onOpenMore={() => setMobileMoreOpen(true)}
+            onOpenDataManager={() => setShowDataDialog(true)}
+            onRegisterPersist={registerDailyPersist}/>
+        : <>
       <header className="mobile-appbar">
         <button type="button" className="mobile-appbar-button" onClick={() => setMobileFileDrawerOpen(true)} aria-expanded={mobileFileDrawerOpen} aria-label="打开文件侧栏" title="文件"><Folder size={19}/></button>
         <div className="mobile-appbar-heading">
@@ -1529,6 +1577,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         </div>
       </div>
 
+      </>}
     </main>
 
     {mobileMoreOpen && <div className="mobile-more-layer">
@@ -1539,12 +1588,29 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           <span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span>
           <div><strong>{session.user.email}</strong><small>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</small></div>
         </div>
-        <button type="button" className="mobile-more-action" onClick={() => { setMobileMoreOpen(false); void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }}><ShieldCheck size={18}/><span>数据与备份</span></button>
+        <button type="button" className="mobile-more-action" onClick={() => { setMobileMoreOpen(false); void (async () => {
+          const saved = activeModule === 'daily'
+            ? (dailyPersistRef.current ? await dailyPersistRef.current() : true)
+            : await persistDraft()
+          if (saved) setShowDataDialog(true)
+        })() }}><ShieldCheck size={18}/><span>数据与备份</span></button>
         <button type="button" className="mobile-more-action danger" onClick={() => { setMobileMoreOpen(false); void signOut() }}><LogOut size={18}/><span>退出账号</span></button>
       </section>
     </div>}
 
-    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => { await refresh(true); clearAllDocumentDrafts(); setEditorReloadKey((current) => current + 1); clearAllDocumentStatuses(); setError(""); }}/>} 
+    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => {
+      await refresh(true)
+      try {
+        await clearDailyOfflineDrafts(userId)
+      } catch {
+        setNotice('云端数据已处理，但本机日常记录草稿未能清理；请留意本机草稿恢复提示。')
+      }
+      clearAllDocumentDrafts()
+      setEditorReloadKey((current) => current + 1)
+      clearAllDocumentStatuses()
+      setDailyReloadKey((current) => current + 1)
+      setError('')
+    }}/>} 
 
     {showBulkDeleteDialog && <div className="dialog-backdrop bulk-delete-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkDeleting) setShowBulkDeleteDialog(false) }}>
       <section className="folder-dialog bulk-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title" aria-describedby="bulk-delete-description">

@@ -752,3 +752,12 @@
 - [x] 移除已无引用的 openMobileArchive 跳转函数和过期的 mobile-notes-drawer DOM id；保留当前 app bar、文件抽屉、全屏列表、搜索、更多面板及桌面端布局。
 - [x] 更新 README、PROJECT_OVERVIEW、PROJECT_PROGRESS 与 HANDOFF 的当前导航说明。
 - [ ] 完成 CI 单元测试、依赖审计、严格类型检查、生产构建和 GitHub Pages 部署；真实手机视觉/触控验收仍需在设备上执行。
+
+## Stage 65 — 轻量日常记录模块（2026-12-20）
+
+- [x] 新增独立 daily_records 表、按 user_id + record_date 唯一约束、版本号触发器和四条 owner-scoped RLS policy；生产 Supabase 迁移 20261220004318_create_daily_records 已应用并完成查询验证。
+- [x] 新增知识库/日常记录两个一级模块入口；日常记录由月历和纯文本多行编辑器组成，每日一条，有内容的日期显示标记。
+- [x] 实现约 0.9 秒自动保存、版本冲突保护、账号/日期隔离的 IndexedDB 离线草稿、云端/本机版本选择和单日删除。
+- [x] ZIP 备份升级为 format_version 2，新增 daily_records.json；旧版 format_version 1 导入时保留当前日常记录。个人数据重置则同时清除笔记和日常记录。
+- [x] 更新产品与交接文档；未修改既有笔记表数据、Storage 对象、RLS 策略或历史迁移。
+- [ ] 完成 npm test、npm audit、严格 TypeScript/Vite 生产构建、GitHub Pages 部署及线上 SHA 核对；真实手机触控/视觉验收仍需设备完成。

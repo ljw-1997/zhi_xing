@@ -4,6 +4,7 @@ import { BACKUP_ALLOWED_MIME_TYPES, MAX_BACKUP_MANIFEST_BYTES, isSafeRelativePat
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
 import { getStoredAttachmentDisplayName, resolveAttachmentContentType } from './attachmentValidation'
 import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
+import { isValidDateKey } from './dailyCalendar'
 
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
@@ -28,14 +29,23 @@ type DocumentRow = {
   created_at: string
   updated_at: string
 }
+type DailyRecordRow = {
+  id: string
+  user_id: string
+  record_date: string
+  content: string
+  version: number
+  created_at: string
+  updated_at: string
+}
 type ProfileRow = { id: string; display_name: string | null; created_at: string; updated_at: string }
 type ManifestFile = { path: string; size_bytes: number; sha256: string; content_type?: string }
 type BackupManifest = {
   format: 'zhi-xing-backup'
-  format_version: 1
+  format_version: 1 | 2
   exported_at: string
   source_user_id: string
-  counts: { folders: number; documents: number; attachments: number }
+  counts: { folders: number; documents: number; attachments: number; daily_records?: number }
   files: ManifestFile[]
 }
 type StoredObject = { path: string; size: number; contentType: string }
@@ -44,6 +54,8 @@ export type PreparedBackup = {
   manifest: BackupManifest
   folders: FolderRow[]
   documents: DocumentRow[]
+  dailyRecords: DailyRecordRow[]
+  restoreDailyRecords: boolean
   profile: ProfileRow | null
   attachments: Array<{ relativePath: string; blob: Blob; contentType: string }>
 }
@@ -54,6 +66,7 @@ export type KnowledgeUsage = {
   attachmentBytes: number
   databaseBytes: number | null
   databasePayloadBytes: number
+  dailyRecordCount: number
   databaseBytesSource: 'project' | 'payload-estimate'
 }
 
@@ -70,7 +83,7 @@ function jsonBlob(value: unknown): Blob {
 
 async function collectRows(
   client: SupabaseClient,
-  table: 'knowledge_folders' | 'knowledge_documents',
+  table: 'knowledge_folders' | 'knowledge_documents' | 'daily_records',
   userId: string,
 ): Promise<Array<Record<string, unknown>>> {
   const rows: Array<Record<string, unknown>> = []
@@ -123,9 +136,10 @@ async function listUserStorageObjects(client: SupabaseClient, userId: string): P
 }
 
 export async function createBackupZip(client: SupabaseClient, userId: string): Promise<Blob> {
-  const [folders, documents, storageObjects, profileResult] = await Promise.all([
+  const [folders, documents, dailyRecords, storageObjects, profileResult] = await Promise.all([
     collectRows(client, 'knowledge_folders', userId),
     collectRows(client, 'knowledge_documents', userId),
+    collectRows(client, 'daily_records', userId),
     listUserStorageObjects(client, userId),
     client.from('profiles').select('id,display_name,created_at,updated_at').eq('id', userId).maybeSingle(),
   ])
@@ -137,6 +151,7 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
   const databaseFiles = [
     { path: 'data/folders.json', blob: jsonBlob(folders) },
     { path: 'data/documents.json', blob: jsonBlob(documents) },
+    { path: 'data/daily_records.json', blob: jsonBlob(dailyRecords) },
     { path: 'data/profile.json', blob: jsonBlob(profileResult.data ?? null) },
   ]
   for (const file of databaseFiles) {
@@ -162,10 +177,10 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
 
   const manifest: BackupManifest = {
     format: 'zhi-xing-backup',
-    format_version: 1,
+    format_version: 2,
     exported_at: new Date().toISOString(),
     source_user_id: userId,
-    counts: { folders: folders.length, documents: documents.length, attachments: storageObjects.length },
+    counts: { folders: folders.length, documents: documents.length, daily_records: dailyRecords.length, attachments: storageObjects.length },
     files: fileRecords,
   }
   zip.file('manifest.json', JSON.stringify(manifest, null, 2))
@@ -228,16 +243,22 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
   let manifest: BackupManifest
   try { manifest = JSON.parse(manifestText) as BackupManifest }
   catch { throw new Error('备份清单格式无效。') }
-  if (manifest.format !== 'zhi-xing-backup' || manifest.format_version !== 1) throw new Error('不支持此备份格式或版本。')
+  if (manifest.format !== 'zhi-xing-backup' || ![1, 2].includes(manifest.format_version)) throw new Error('不支持此备份格式或版本。')
   if (manifest.source_user_id !== userId) throw new Error('此备份属于另一个账号。当前版本只允许恢复到原账号。')
-  if (!Array.isArray(manifest.files) || manifest.files.length > MAX_BACKUP_ATTACHMENTS + 3) throw new Error('备份文件清单无效。')
+  const restoreDailyRecords = manifest.format_version === 2
+  if (!Array.isArray(manifest.files) || manifest.files.length > MAX_BACKUP_ATTACHMENTS + (restoreDailyRecords ? 4 : 3)) {
+    throw new Error('备份文件清单无效。')
+  }
   if (!manifest.counts || !Number.isInteger(manifest.counts.folders) || manifest.counts.folders < 0 ||
       !Number.isInteger(manifest.counts.documents) || manifest.counts.documents < 0 ||
       !Number.isInteger(manifest.counts.attachments) || manifest.counts.attachments < 0 ||
       manifest.counts.folders > MAX_RECORDS || manifest.counts.documents > MAX_RECORDS ||
       manifest.counts.folders + manifest.counts.documents > MAX_RECORDS ||
       manifest.counts.attachments > MAX_BACKUP_ATTACHMENTS ||
-      manifest.files.length !== 3 + manifest.counts.attachments) {
+      (restoreDailyRecords && (!Number.isInteger(manifest.counts.daily_records) ||
+        (manifest.counts.daily_records ?? -1) < 0 || (manifest.counts.daily_records ?? 0) > MAX_RECORDS)) ||
+      (!restoreDailyRecords && manifest.counts.daily_records !== undefined) ||
+      manifest.files.length !== (restoreDailyRecords ? 4 : 3) + manifest.counts.attachments) {
     throw new Error('备份记录数量无效。')
   }
 
@@ -257,7 +278,8 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
         throw new Error('备份中的附件路径或大小无效。')
       }
       attachmentMimeTypes.set(record.path, resolveBackupAttachmentMime(relativePath, record.content_type))
-    } else if (!['data/folders.json', 'data/documents.json', 'data/profile.json'].includes(record.path)) {
+    } else if (!['data/folders.json', 'data/documents.json', 'data/profile.json', 'data/daily_records.json'].includes(record.path) ||
+        (record.path === 'data/daily_records.json' && !restoreDailyRecords)) {
       throw new Error('备份包含不支持的文件路径：' + record.path)
     }
     expandedBytes += record.size_bytes
@@ -283,17 +305,24 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
   for (const path of ['data/folders.json', 'data/documents.json', 'data/profile.json']) {
     if (!loaded.has(path)) throw new Error('备份缺少必要数据：' + path)
   }
+  if (restoreDailyRecords && !loaded.has('data/daily_records.json')) {
+    throw new Error('新版备份缺少必要数据：data/daily_records.json')
+  }
   const parseJson = async <T,>(path: string): Promise<T> => {
     try { return JSON.parse(await loaded.get(path)!.text()) as T } catch { throw new Error('数据文件格式无效：' + path) }
   }
   const folders = await parseJson<FolderRow[]>('data/folders.json')
   const documents = await parseJson<DocumentRow[]>('data/documents.json')
+  const dailyRecords = restoreDailyRecords
+    ? await parseJson<DailyRecordRow[]>('data/daily_records.json')
+    : []
   const profile = await parseJson<ProfileRow | null>('data/profile.json')
-  if (!Array.isArray(folders) || !Array.isArray(documents) ||
-      folders.length !== manifest.counts.folders || documents.length !== manifest.counts.documents) {
+  if (!Array.isArray(folders) || !Array.isArray(documents) || !Array.isArray(dailyRecords) ||
+      folders.length !== manifest.counts.folders || documents.length !== manifest.counts.documents ||
+      (restoreDailyRecords && dailyRecords.length !== manifest.counts.daily_records)) {
     throw new Error('备份记录数量与清单不一致。')
   }
-  if (folders.length + documents.length > MAX_RECORDS) throw new Error('备份记录数量超过安全上限。')
+  if (folders.length + documents.length + dailyRecords.length > MAX_RECORDS) throw new Error('备份记录数量超过安全上限。')
   if (profile !== null && (!profile || profile.id !== userId)) throw new Error('个人资料所属账号不匹配。')
 
   const folderIds = new Set<string>()
@@ -320,6 +349,20 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     documentIds.add(document.id)
   }
 
+  const dailyIds = new Set<string>()
+  const dailyDates = new Set<string>()
+  for (const record of dailyRecords) {
+    if (!isUuid(record.id) || record.user_id !== userId ||
+        !isValidDateKey(record.record_date) ||
+        typeof record.content !== 'string' || record.content.length > 100000 ||
+        !Number.isInteger(record.version) || record.version < 1 ||
+        dailyIds.has(record.id) || dailyDates.has(record.record_date)) {
+      throw new Error('备份中存在无效或重复的日常记录。')
+    }
+    dailyIds.add(record.id)
+    dailyDates.add(record.record_date)
+  }
+
   const attachments: PreparedBackup['attachments'] = []
   for (const record of manifest.files.filter((item) => item.path.startsWith('attachments/'))) {
     const contentType = attachmentMimeTypes.get(record.path)!
@@ -336,7 +379,7 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     })
   }
   if (attachments.length !== manifest.counts.attachments) throw new Error('附件数量与清单不一致。')
-  return { manifest, folders, documents, profile, attachments }
+  return { manifest, folders, documents, dailyRecords, restoreDailyRecords, profile, attachments }
 }
 
 async function removeStoragePaths(client: SupabaseClient, paths: string[]): Promise<string | null> {
@@ -362,7 +405,7 @@ export async function restoreBackup(
   userId: string,
   backup: PreparedBackup,
   onProgress?: (progress: BackupRestoreProgress) => void,
-): Promise<{ folders: number; documents: number; attachments: number; warnings: string[] }> {
+): Promise<{ folders: number; documents: number; dailyRecords: number | null; attachments: number; warnings: string[] }> {
   const token = crypto.randomUUID()
   const stagePrefix = userId + '/.zhi-xing-stage-' + token
   const staged: Array<{ source: string; relativePath: string }> = []
@@ -397,8 +440,12 @@ export async function restoreBackup(
     throw error
   }
 
-  const { error: restoreError } = await client.rpc('restore_knowledge_snapshot', {
-    p_folders: backup.folders, p_documents: backup.documents, p_mode: 'replace',
+  const { error: restoreError } = await client.rpc('restore_personal_snapshot', {
+    p_folders: backup.folders,
+    p_documents: backup.documents,
+    p_daily_records: backup.dailyRecords,
+    p_restore_daily_records: backup.restoreDailyRecords,
+    p_mode: 'replace',
   })
   if (restoreError) {
     await cleanStaged(client, staged.map((item) => item.source))
@@ -435,11 +482,23 @@ export async function restoreBackup(
     const { error } = await client.from('profiles').upsert({ id: userId, display_name: backup.profile.display_name })
     if (error) warnings.push('知识库内容已恢复，但个人资料未能恢复：' + error.message)
   }
-  return { folders: backup.folders.length, documents: backup.documents.length, attachments: backup.attachments.length, warnings }
+  return {
+    folders: backup.folders.length,
+    documents: backup.documents.length,
+    dailyRecords: backup.restoreDailyRecords ? backup.dailyRecords.length : null,
+    attachments: backup.attachments.length,
+    warnings,
+  }
 }
 
 export async function resetPersonalData(client: SupabaseClient, userId: string): Promise<{ warnings: string[] }> {
-  const { error } = await client.rpc('restore_knowledge_snapshot', { p_folders: [], p_documents: [], p_mode: 'replace' })
+  const { error } = await client.rpc('restore_personal_snapshot', {
+    p_folders: [],
+    p_documents: [],
+    p_daily_records: [],
+    p_restore_daily_records: true,
+    p_mode: 'replace',
+  })
   if (error) throw error
   const warnings: string[] = []
   try {
@@ -453,18 +512,20 @@ export async function resetPersonalData(client: SupabaseClient, userId: string):
 }
 
 export async function loadKnowledgeUsage(client: SupabaseClient, userId: string): Promise<KnowledgeUsage> {
-  const [folders, documents, storageObjects, usageResult] = await Promise.all([
+  const [folders, documents, dailyRecords, storageObjects, usageResult] = await Promise.all([
     collectRows(client, 'knowledge_folders', userId),
     collectRows(client, 'knowledge_documents', userId),
+    collectRows(client, 'daily_records', userId),
     listUserStorageObjects(client, userId),
     client.rpc('get_knowledge_usage'),
   ])
-  const databasePayloadBytes = new TextEncoder().encode(JSON.stringify({ folders, documents })).byteLength
+  const databasePayloadBytes = new TextEncoder().encode(JSON.stringify({ folders, documents, dailyRecords })).byteLength
   const reportedBytes = Number((usageResult.data as { database_bytes?: number | string } | null)?.database_bytes)
   const available = !usageResult.error && Number.isFinite(reportedBytes) && reportedBytes > 0
   return {
     folderCount: folders.length,
     documentCount: documents.length,
+    dailyRecordCount: dailyRecords.length,
     attachmentCount: storageObjects.length,
     attachmentBytes: storageObjects.reduce((sum, item) => sum + item.size, 0),
     databaseBytes: available ? reportedBytes : null,
