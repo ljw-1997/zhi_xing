@@ -61,7 +61,9 @@ export async function readBackupArchiveAttachment(
       await sha256Bytes(bytes) !== attachment.sha256.toLowerCase()) {
     throw new Error('附件校验失败：' + attachment.relativePath + '。备份可能损坏或已被修改。')
   }
-  return new Blob([bytes], { type: attachment.contentType })
+  const attachmentBytes = new Uint8Array(bytes.byteLength)
+  attachmentBytes.set(bytes)
+  return new Blob([attachmentBytes.buffer], { type: attachment.contentType })
 }
 
 /**
@@ -142,7 +144,7 @@ export async function generateBackupArchive(
     return null
   }
 
-  const chunks: Uint8Array[] = []
+  const chunks: ArrayBuffer[] = []
   const reader = readable.getReader()
   try {
     while (true) {
@@ -153,7 +155,9 @@ export async function generateBackupArchive(
         await reader.cancel('ZIP archive size limit exceeded')
         throw new Error('ZIP 文件超过安全上限。')
       }
-      chunks.push(value)
+      const chunkCopy = new Uint8Array(value.byteLength)
+      chunkCopy.set(value)
+      chunks.push(chunkCopy.buffer)
     }
   } finally {
     reader.releaseLock()
