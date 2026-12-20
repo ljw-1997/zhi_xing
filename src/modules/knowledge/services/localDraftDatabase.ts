@@ -1,6 +1,6 @@
 const DATABASE_NAME = 'zhi-xing-local'
 const DATABASE_VERSION = 1
-const STORE_NAME = 'offline-drafts'
+export const LOCAL_DRAFT_STORE_NAME = 'offline-drafts'
 
 let databasePromise: Promise<IDBDatabase> | null = null
 
