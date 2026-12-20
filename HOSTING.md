@@ -1,28 +1,30 @@
 # 前端托管运维说明
 
-## 生产托管
+Cloudflare Pages 项目及构建配置已创建，但 Cloudflare API 尚未出现首个 deployment。完成 Cloudflare GitHub App 对该仓库的授权后，才能验收 Cloudflare 生产发布。在首个 Cloudflare deployment 成功前，GitHub Pages 仍是当前可用生产站点。
 
-- Cloudflare Pages 项目：`zhi-xing`
+## 目标生产托管
+
+- Cloudflare Pages 项目：`zhi-xing`（首次 deployment 待 GitHub App 授权）
 - 生产分支：`main`
 - 构建命令：`npm run build`
 - 构建输出目录：`dist`
 - Vite 生产 base：`/`
 - 生产站点：<https://zhi-xing.pages.dev/>
 
-Cloudflare Pages Free 用于静态资源托管，不启用 Pages Functions、Workers、R2 或其他需要单独计量的资源。当前预览分支部署保持关闭，避免预览代码共用生产 Supabase 项目。
+目标使用 Cloudflare Pages Free 托管静态资源，不启用 Pages Functions、Workers、R2 或其他需要单独计量的资源。当前预览分支部署保持关闭，避免预览代码共用生产 Supabase 项目。首次部署前继续使用 GitHub Pages。
 
 ## 构建环境变量
 
-Cloudflare Pages 的生产构建环境需要：
+Cloudflare Pages 的生产构建环境已配置：
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
 Publishable Key 会进入浏览器构建产物，本身不是服务端密钥。禁止设置 Supabase Secret Key、旧式 service_role Key 或数据库密码。
 
-## GitHub Pages 回退
+## GitHub Pages 当前生产 / 回退站点
 
-GitHub Pages 在迁移期间保留为回退站点：
+在 Cloudflare 首次 deployment 成功前，GitHub Pages 仍提供当前生产服务：
 
 <https://ljw-1997.github.io/zhi_xing/>
 
