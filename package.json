@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:e2e": "npm exec --yes --package=playwright@1.66.1 --package=@axe-core/playwright@4.14.1 -- node scripts/browser-a11y.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
