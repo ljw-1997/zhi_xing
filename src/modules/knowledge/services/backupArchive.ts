@@ -232,27 +232,45 @@ async function generateStreamingZipArchive(
       let uncompressedSize = 0
       let compressedSize = 0
       const compressor = new CompressionStream('deflate-raw')
-      const reader = file.blob.stream().pipeThrough(compressor).getReader()
-      try {
+      const sourceReader = file.blob.stream().getReader()
+      const compressedReader = compressor.readable.getReader()
+      const compressedWriter = compressor.writable.getWriter()
+      const readSource = async () => {
         while (true) {
-          const { done, value } = await reader.read()
+          const { done, value } = await sourceReader.read()
+          if (done) break
+          uncompressedSize += value.byteLength
+          if (uncompressedSize > 0xffffffff) throw new Error('原始文件超出 ZIP 格式支持的大小。')
+          crc = updateCrc32(crc, value)
+          await compressedWriter.write(value)
+        }
+        await compressedWriter.close()
+      }
+      const writeCompressed = async () => {
+        while (true) {
+          const { done, value } = await compressedReader.read()
           if (done) break
           compressedSize += value.byteLength
           if (compressedSize > 0xffffffff) throw new Error('压缩文件超出 ZIP 格式支持的大小。')
           await write(value)
         }
-      } finally {
-        reader.releaseLock()
       }
-
-      // CRC and uncompressed size are computed from a second streaming pass
-      // only when required; this path is kept incremental by teeing the source.
-      // The actual values are populated below by the source-stream reader.
-      const verified = await file.blob.stream().getReader().read()
-      if (!verified.done && verified.value) {
-        // This branch is replaced by the single-pass implementation in the
-        // next patch; keeping it explicit prevents a silent incorrect CRC.
-        throw new Error('ZIP 压缩流校验器尚未完成。')
+      try {
+        await Promise.all([readSource(), writeCompressed()])
+      } catch (error) {
+        await Promise.allSettled([
+          sourceReader.cancel(error),
+          compressedWriter.abort(error),
+          compressedReader.cancel(error),
+        ])
+        throw error
+      } finally {
+        sourceReader.releaseLock()
+        compressedReader.releaseLock()
+        compressedWriter.releaseLock()
+      }
+      if (uncompressedSize !== file.blob.size) {
+        throw new Error('备份文件读取长度与对象大小不一致：' + file.path)
       }
       crc = (crc ^ 0xffffffff) >>> 0
       const entry: ZipDirectoryEntry = {
