@@ -4,7 +4,7 @@ import { Archive, Database, Download, FileArchive, HardDrive, RefreshCw, ShieldC
 import {
   createBackupZip, inspectBackup, loadKnowledgeUsage, resetPersonalData, restoreBackup,
   resumeBackupStorageRecovery,
-  type BackupRecoveryDecision, type BackupRestoreProgress, type KnowledgeUsage, type PreparedBackup,
+  type BackupArchiveSink, type BackupRecoveryDecision, type BackupRestoreProgress, type KnowledgeUsage, type PreparedBackup,
 } from '../services/backup'
 import {
   readBackupStorageRecovery,
@@ -18,6 +18,15 @@ type Props = {
   onNotify: (message: string, type: 'success' | 'error') => void
   onRestored: () => Promise<void>
 }
+
+type BackupFileHandle = {
+  createWritable: () => Promise<BackupArchiveSink>
+}
+type SaveFilePicker = (options: {
+  suggestedName: string
+  types: Array<{ description: string; accept: Record<string, string[]> }>
+}) => Promise<BackupFileHandle>
+type SaveFilePickerWindow = Window & { showSaveFilePicker?: SaveFilePicker }
 
 function formatBytes(value: number): string {
   if (!Number.isFinite(value) || value < 0) return '—'
@@ -72,17 +81,38 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
   async function createBackup() {
     if (busy || pendingRecovery || recoveryStatusError) return
-    setBusy(true);
+    const suggestedName = 'zhi-xing-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip'
+    // Call the picker synchronously from the click handler, before any await,
+    // so browsers can keep the user-activation permission for the save dialog.
+    const picker = (window as SaveFilePickerWindow).showSaveFilePicker
+    const saveHandlePromise = picker
+      ? picker.call(window, {
+        suggestedName,
+        types: [{ description: '知行 ZIP 备份', accept: { 'application/zip': ['.zip'] } }],
+      })
+      : null
+    setBusy(true)
+    let writer: BackupArchiveSink | null = null
     try {
-      const blob = await createBackupZip(client, userId)
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = 'zhi-xing-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip'
-      document.body.appendChild(anchor); anchor.click(); anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      if (saveHandlePromise) {
+        const handle = await saveHandlePromise
+        writer = await handle.createWritable()
+        const result = await createBackupZip(client, userId, writer)
+        if (result !== null) throw new Error('ZIP 文件未能写入目标文件。')
+      } else {
+        const blob = await createBackupZip(client, userId)
+        if (!blob) throw new Error('当前浏览器未能生成 ZIP 下载文件。')
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = suggestedName
+        document.body.appendChild(anchor); anchor.click(); anchor.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      }
       onNotify('备份已下载', 'success')
     } catch (backupError) {
+      await writer?.abort(backupError).catch(() => undefined)
+      if (backupError instanceof DOMException && backupError.name === 'AbortError') return
       onNotify('备份失败：' + (backupError instanceof Error ? backupError.message : '请检查网络和存储权限。'), 'error')
     } finally { setBusy(false) }
   }
