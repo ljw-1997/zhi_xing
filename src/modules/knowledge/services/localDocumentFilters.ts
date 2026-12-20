@@ -1,5 +1,5 @@
 import type { KnowledgeDocument } from '../types'
-import { documentToPlainText } from '../types'
+import { documentToPlainText } from '../types.ts'
 
 export type LocalDocumentViewFilter = 'all' | 'favorites' | 'archived'
 
