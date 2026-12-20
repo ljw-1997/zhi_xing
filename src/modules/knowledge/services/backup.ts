@@ -10,9 +10,15 @@ import {
   type BackupStorageRecovery,
 } from './backupRestoreRecovery'
 
+import {
+  createBackupArchive, createBackupAttachmentDescriptor, readBackupArchiveAttachment,
+  sha256Blob, DEFAULT_MAX_BACKUP_ARCHIVE_BYTES,
+  type BackupArchiveAttachment, type BackupArchiveInputFile, type BackupArchiveSink,
+} from './backupArchive'
+
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
-const MAX_ARCHIVE_BYTES = 300 * 1024 * 1024
+const MAX_ARCHIVE_BYTES = DEFAULT_MAX_BACKUP_ARCHIVE_BYTES
 const MAX_EXPANDED_BYTES = 500 * 1024 * 1024
 const MAX_RECORDS = 20000
 const MAX_BACKUP_ATTACHMENTS = 10000
@@ -54,15 +60,21 @@ type BackupManifest = {
 }
 type StoredObject = { path: string; size: number; contentType: string }
 
+export type PreparedBackupAttachment = BackupArchiveAttachment
 export type PreparedBackup = {
   manifest: BackupManifest
+  sourceFile: File
   folders: FolderRow[]
   documents: DocumentRow[]
   dailyRecords: DailyRecordRow[]
   restoreDailyRecords: boolean
   profile: ProfileRow | null
-  attachments: Array<{ relativePath: string; blob: Blob; contentType: string }>
+  attachments: PreparedBackupAttachment[]
 }
+
+export type { BackupArchiveSink } from './backupArchive'
+
+const inspectedArchiveCache = new WeakMap<PreparedBackup, JSZip>()
 export type KnowledgeUsage = {
   folderCount: number
   documentCount: number
@@ -74,13 +86,6 @@ export type KnowledgeUsage = {
   databaseBytesSource: 'project' | 'payload-estimate'
 }
 
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-async function sha256(blob: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
-  return bytesToHex(new Uint8Array(digest))
-}
 function jsonBlob(value: unknown): Blob {
   return new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' })
 }
@@ -139,7 +144,7 @@ async function listUserStorageObjects(client: SupabaseClient, userId: string): P
   return result
 }
 
-export async function createBackupZip(client: SupabaseClient, userId: string): Promise<Blob> {
+export async function createBackupZip(client: SupabaseClient, userId: string, sink?: BackupArchiveSink): Promise<Blob | null> {
   const [folders, documents, dailyRecords, storageObjects, profileResult] = await Promise.all([
     collectRows(client, 'knowledge_folders', userId),
     collectRows(client, 'knowledge_documents', userId),
@@ -150,7 +155,6 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
   if (profileResult.error) throw profileResult.error
   if (storageObjects.length > 5000) throw new Error('附件数量超过单次备份安全上限。')
 
-  const zip = new JSZip()
   const fileRecords: ManifestFile[] = []
   const databaseFiles = [
     { path: 'data/folders.json', blob: jsonBlob(folders) },
@@ -158,41 +162,65 @@ export async function createBackupZip(client: SupabaseClient, userId: string): P
     { path: 'data/daily_records.json', blob: jsonBlob(dailyRecords) },
     { path: 'data/profile.json', blob: jsonBlob(profileResult.data ?? null) },
   ]
-  for (const file of databaseFiles) {
-    zip.file(file.path, file.blob)
-    fileRecords.push({ path: file.path, size_bytes: file.blob.size, sha256: await sha256(file.blob), content_type: 'application/json' })
-  }
-
   let expandedBytes = databaseFiles.reduce((sum, file) => sum + file.blob.size, 0)
-  for (const object of storageObjects) {
-    if (object.size > MAX_ATTACHMENT_BYTES) throw new Error('附件超过 ' + MAX_ATTACHMENT_SIZE_LABEL + ' 限制，无法加入完整备份：' + object.path)
-    const { data, error } = await client.storage.from(BUCKET).download(object.path)
-    if (error) throw error
-    if (!data) throw new Error('无法下载附件：' + object.path)
-    expandedBytes += data.size
-    if (expandedBytes > MAX_EXPANDED_BYTES) throw new Error('备份解压后超过 500 MB 安全上限。')
-    const relative = object.path.slice(userId.length + 1)
-    if (!isSafeRelativePath(relative)) throw new Error('附件路径无效，已中止备份。')
-    const archivePath = 'attachments/' + relative
-    const contentType = resolveBackupAttachmentMime(relative, object.contentType)
-    zip.file(archivePath, data)
-    fileRecords.push({ path: archivePath, size_bytes: data.size, sha256: await sha256(data), content_type: contentType })
+  if (expandedBytes > MAX_EXPANDED_BYTES) throw new Error('备份解压后超过 500 MB 安全上限。')
+
+  // Entries are yielded in ZIP order and consumed completely before requesting
+  // the next one. Thus only the current Storage Blob is held while it streams.
+  async function* archiveFiles(): AsyncGenerator<BackupArchiveInputFile> {
+    for (const file of databaseFiles) {
+      fileRecords.push({
+        path: file.path,
+        size_bytes: file.blob.size,
+        sha256: await sha256Blob(file.blob),
+        content_type: 'application/json',
+      })
+      yield file
+    }
+
+    for (const object of storageObjects) {
+      if (object.size > MAX_ATTACHMENT_BYTES) {
+        throw new Error('附件超过 ' + MAX_ATTACHMENT_SIZE_LABEL + ' 限制，无法加入完整备份：' + object.path)
+      }
+      const { data, error } = await client.storage.from(BUCKET).download(object.path)
+      if (error) throw error
+      if (!data) throw new Error('无法下载附件：' + object.path)
+      expandedBytes += data.size
+      if (expandedBytes > MAX_EXPANDED_BYTES) throw new Error('备份解压后超过 500 MB 安全上限。')
+
+      const relative = object.path.slice(userId.length + 1)
+      if (!isSafeRelativePath(relative)) throw new Error('附件路径无效，已中止备份。')
+      const archivePath = 'attachments/' + relative
+      const contentType = resolveBackupAttachmentMime(relative, object.contentType)
+      fileRecords.push({
+        path: archivePath,
+        size_bytes: data.size,
+        sha256: await sha256Blob(data),
+        content_type: contentType,
+      })
+      yield { path: archivePath, blob: data }
+    }
+
+    const manifest: BackupManifest = {
+      format: 'zhi-xing-backup',
+      format_version: 2,
+      exported_at: new Date().toISOString(),
+      source_user_id: userId,
+      counts: {
+        folders: folders.length,
+        documents: documents.length,
+        daily_records: dailyRecords.length,
+        attachments: storageObjects.length,
+      },
+      files: fileRecords,
+    }
+    yield {
+      path: 'manifest.json',
+      blob: jsonBlob(manifest),
+    }
   }
 
-  const manifest: BackupManifest = {
-    format: 'zhi-xing-backup',
-    format_version: 2,
-    exported_at: new Date().toISOString(),
-    source_user_id: userId,
-    counts: { folders: folders.length, documents: documents.length, daily_records: dailyRecords.length, attachments: storageObjects.length },
-    files: fileRecords,
-  }
-  zip.file('manifest.json', JSON.stringify(manifest, null, 2))
-  const archive = await zip.generateAsync({
-    type: 'blob', mimeType: 'application/zip', compression: 'DEFLATE', compressionOptions: { level: 6 },
-  })
-  if (archive.size > MAX_ARCHIVE_BYTES) throw new Error('ZIP 文件超过 300 MB 下载安全上限。')
-  return archive
+  return createBackupArchive(archiveFiles(), sink, MAX_ARCHIVE_BYTES)
 }
 
 function isUuid(value: unknown): value is string {
@@ -267,8 +295,10 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
   }
 
   const expectedPaths = new Set(['manifest.json'])
+  // Keep only the small JSON payloads. Attachment blobs are verified one at a
+  // time and discarded; restore extracts them again one at a time as needed.
   const loaded = new Map<string, Blob>()
-  const attachmentMimeTypes = new Map<string, string>()
+  const attachments: PreparedBackupAttachment[] = []
   let expandedBytes = 0
   for (const record of manifest.files) {
     if (!record || typeof record.path !== 'string' || !isSafeRelativePath(record.path) ||
@@ -281,7 +311,6 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
       if (!isSafeRelativePath(relativePath) || record.size_bytes <= 0 || record.size_bytes > MAX_ATTACHMENT_BYTES) {
         throw new Error('备份中的附件路径或大小无效。')
       }
-      attachmentMimeTypes.set(record.path, resolveBackupAttachmentMime(relativePath, record.content_type))
     } else if (!['data/folders.json', 'data/documents.json', 'data/profile.json', 'data/daily_records.json'].includes(record.path) ||
         (record.path === 'data/daily_records.json' && !restoreDailyRecords)) {
       throw new Error('备份包含不支持的文件路径：' + record.path)
@@ -295,10 +324,21 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
       throw new Error('ZIP 文件声明的解压大小与清单不匹配，或超出安全上限：' + record.path)
     }
     const blob = await entry.async('blob')
-    if (blob.size !== record.size_bytes || await sha256(blob) !== record.sha256.toLowerCase()) {
-      throw new Error('文件校验失败：' + record.path + '。备份可能损坏或被修改。')
+    if (record.path.startsWith('attachments/')) {
+      const relativePath = record.path.slice('attachments/'.length)
+      attachments.push(await createBackupAttachmentDescriptor(blob, {
+        archivePath: record.path,
+        relativePath,
+        sizeBytes: record.size_bytes,
+        sha256: record.sha256.toLowerCase(),
+        contentType: resolveBackupAttachmentMime(relativePath, record.content_type),
+      }))
+    } else {
+      if (blob.size !== record.size_bytes || await sha256Blob(blob) !== record.sha256.toLowerCase()) {
+        throw new Error('文件校验失败：' + record.path + '。备份可能损坏或被修改。')
+      }
+      loaded.set(record.path, blob)
     }
-    loaded.set(record.path, blob)
   }
 
   const actualPaths = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name).sort()
@@ -367,23 +407,36 @@ export async function inspectBackup(file: File, userId: string): Promise<Prepare
     dailyDates.add(record.record_date)
   }
 
-  const attachments: PreparedBackup['attachments'] = []
-  for (const record of manifest.files.filter((item) => item.path.startsWith('attachments/'))) {
-    const contentType = attachmentMimeTypes.get(record.path)!
-    const sourceBlob = loaded.get(record.path)!
-    // JSZip may label extracted blobs as application/octet-stream; set the
-    // canonical type on the Blob itself as well as the Storage upload metadata.
-    const blob = sourceBlob.type === contentType
-      ? sourceBlob
-      : new Blob([sourceBlob], { type: contentType })
-    attachments.push({
-      relativePath: record.path.slice('attachments/'.length),
-      blob,
-      contentType,
-    })
-  }
   if (attachments.length !== manifest.counts.attachments) throw new Error('附件数量与清单不一致。')
-  return { manifest, folders, documents, dailyRecords, restoreDailyRecords, profile, attachments }
+  const prepared: PreparedBackup = {
+    manifest,
+    sourceFile: file,
+    folders,
+    documents,
+    dailyRecords,
+    restoreDailyRecords,
+    profile,
+    attachments,
+  }
+  inspectedArchiveCache.set(prepared, zip)
+  return prepared
+}
+
+/** Re-extract and re-verify one attachment immediately before staged upload. */
+export async function readPreparedBackupAttachment(
+  backup: PreparedBackup,
+  attachment: PreparedBackupAttachment,
+): Promise<Blob> {
+  let zip = inspectedArchiveCache.get(backup)
+  if (!zip) {
+    try {
+      zip = await JSZip.loadAsync(backup.sourceFile, { checkCRC32: false })
+    } catch {
+      throw new Error('无法重新读取已校验的 ZIP 文件，文件可能已损坏。')
+    }
+    inspectedArchiveCache.set(backup, zip)
+  }
+  return readBackupArchiveAttachment(zip, attachment)
 }
 
 async function removeStoragePaths(client: SupabaseClient, paths: string[]): Promise<string | null> {
@@ -540,15 +593,16 @@ export async function restoreBackup(
   // reach Storage even when the browser loses the final success response.
   const recoveryFiles = backup.attachments.map((attachment) => ({
     relativePath: attachment.relativePath,
-    sizeBytes: attachment.blob.size,
+    sizeBytes: attachment.sizeBytes,
   }))
   const stagePaths = recoveryFiles.map((file) => stagePrefix + '/' + file.relativePath)
-  const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.blob.size, 0)
+  const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.sizeBytes, 0)
   let uploadedBeforeFile = 0
   try {
     for (const [index, attachment] of backup.attachments.entries()) {
+      const blob = await readPreparedBackupAttachment(backup, attachment)
       const source = stagePrefix + '/' + attachment.relativePath
-      const storedPath = await uploadStorageObject(client, BUCKET, source, attachment.blob, {
+      const storedPath = await uploadStorageObject(client, BUCKET, source, blob, {
         upsert: false,
         contentType: attachment.contentType,
         cacheControl: '3600',
@@ -569,7 +623,7 @@ export async function restoreBackup(
       if (storedPath !== source) {
         throw new Error('附件暂存路径与恢复任务记录不一致，已停止数据库替换。')
       }
-      uploadedBeforeFile += attachment.blob.size
+      uploadedBeforeFile += attachment.sizeBytes
     }
   } catch (error) {
     const cleanupError = await cleanStaged(client, stagePaths)
