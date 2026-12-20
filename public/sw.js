@@ -1,7 +1,16 @@
-const CACHE_NAME = 'zhi-xing-shell-v2'
+const CACHE_NAME = 'zhi-xing-shell-v3'
 const BASE_URL = new URL('./', self.location.href)
 const BASE_PATH = BASE_URL.pathname
 const APP_SHELL = BASE_URL.href
+
+async function cacheUrl(cache, url) {
+  try {
+    const response = await fetch(url, { cache: 'reload' })
+    if (response.ok) await cache.put(url, response)
+  } catch {
+    // An optional resource must not block installation of the application shell.
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -10,17 +19,32 @@ self.addEventListener('install', (event) => {
     if (response.ok) {
       await cache.put(APP_SHELL, response.clone())
       const html = await response.text()
-      const assetPaths = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+      const htmlAssets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
         .map((match) => match[1])
         .filter((path) => path.startsWith(BASE_PATH) && !path.endsWith('/'))
-      await Promise.all(assetPaths.map(async (path) => {
-        try {
-          const asset = await fetch(path, { cache: 'reload' })
-          if (asset.ok) await cache.put(path, asset)
-        } catch {
-          // One optional asset must not block offline shell installation.
+      await Promise.all(htmlAssets.map((path) => cacheUrl(cache, new URL(path, BASE_URL).href)))
+    }
+
+    // Vite's manifest includes dynamically imported chunks as well as the
+    // entry bundle. Precache every emitted file so local backup import and
+    // other lazy features remain available after the first online install.
+    const manifestUrl = new URL('.vite/manifest.json', BASE_URL).href
+    try {
+      const manifestResponse = await fetch(manifestUrl, { cache: 'reload' })
+      if (manifestResponse.ok) {
+        await cache.put(manifestUrl, manifestResponse.clone())
+        const manifest = await manifestResponse.json()
+        const assetUrls = new Set()
+        for (const entry of Object.values(manifest)) {
+          if (entry && typeof entry.file === 'string') assetUrls.add(new URL(entry.file, BASE_URL).href)
+          for (const file of [...(entry?.css ?? []), ...(entry?.assets ?? [])]) {
+            if (typeof file === 'string') assetUrls.add(new URL(file, BASE_URL).href)
+          }
         }
-      }))
+        await Promise.all([...assetUrls].map((url) => cacheUrl(cache, url)))
+      }
+    } catch {
+      // Keep the shell usable even if the optional Vite manifest is unavailable.
     }
     await self.skipWaiting()
   })())
@@ -54,7 +78,7 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  if (url.pathname.includes('/assets/') || /\.(?:svg|webmanifest|ico)$/.test(url.pathname)) {
+  if (url.pathname.includes('/assets/') || /\.(?:svg|webmanifest|ico|json)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME)
       const cached = await cache.match(request)
