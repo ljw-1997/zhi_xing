@@ -105,6 +105,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const userId = session.user.id
   const [activeModule, setActiveModule] = useState<'knowledge' | 'daily'>('knowledge')
   const [dailyReloadKey, setDailyReloadKey] = useState(0)
+  const [dailyRealtimeReloadToken, setDailyRealtimeReloadToken] = useState(0)
   const dailyPersistRef = useRef<(() => Promise<boolean>) | null>(null)
   const registerDailyPersist = useCallback((handler: (() => Promise<boolean>) | null) => {
     dailyPersistRef.current = handler
@@ -676,49 +677,66 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   }, [persistDraft])
 
   useEffect(() => {
+    // Broadcast topics are private and scoped to the authenticated user.
+    // Database triggers send metadata only (never note or journal content).
+    client.realtime.setAuth(session.access_token)
     const channel = client
-      .channel('knowledge-' + userId)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'knowledge_documents',
-        filter: 'user_id=eq.' + userId,
-      }, (payload) => {
-        const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as
-          { id?: string; version?: number } | undefined
-        const isActiveDocument = Boolean(row?.id && row.id === draftRef.current.documentId)
+      .channel('user:' + userId, { config: { private: true } })
+      .on('broadcast', { event: 'table_change' }, (message) => {
+        const event = (message.payload ?? message) as {
+          table?: string
+          operation?: string
+          id?: string
+          version?: string | number | null
+          record_date?: string | null
+        }
+        if (!event.table || !event.operation) return
 
-        // Ignore our own in-flight writes and Realtime echoes already reflected
-        // in the active document version. Only a newer cloud version is a conflict.
-        if (isActiveDocument && row?.id && savingDocumentIdsRef.current.has(row.id)) return
+        if (event.table === 'daily_records') {
+          setDailyRealtimeReloadToken((current) => current + 1)
+          return
+        }
+
+        if (event.table === 'knowledge_folders') {
+          void refresh(true)
+          return
+        }
+
+        if (event.table !== 'knowledge_documents' || !event.id) return
+        const isDelete = event.operation === 'DELETE'
+        const isActiveDocument = event.id === draftRef.current.documentId
+        const eventVersion = Number(event.version)
+
+        // Ignore our own in-flight writes and stale echoes already represented
+        // by the active local baseline. DELETE notifications include the row ID.
+        if (isActiveDocument && savingDocumentIdsRef.current.has(event.id) && !isDelete) return
         if (
           isActiveDocument &&
-          payload.eventType !== 'DELETE' &&
-          typeof row?.version === 'number' &&
-          row.version <= draftRef.current.version
+          !isDelete &&
+          Number.isFinite(eventVersion) &&
+          eventVersion <= draftRef.current.version
         ) return
 
         if (isActiveDocument && draftRef.current.hasChanges) {
-          if (row?.id) setDocumentConflict(row.id, true)
-          setError('另一设备修改了当前笔记。你的本地草稿仍保留，停止自动保存以避免覆盖。')
+          setDocumentConflict(event.id, true)
+          setError('另一设备修改或删除了当前笔记。本地草稿仍保留，请先处理版本冲突。')
           return
         }
+
         if (isActiveDocument) {
-          const changedDocumentId = row?.id
+          const changedDocumentId = event.id
           void refresh(true).then(() => {
-            if (changedDocumentId) clearDocumentDraft(changedDocumentId)
+            if (isDelete) clearDocumentDraft(changedDocumentId)
             setEditorReloadKey((current) => current + 1)
           })
         } else {
           void refresh(true)
         }
       })
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'knowledge_folders',
-        filter: 'user_id=eq.' + userId,
-      }, () => { void refresh(true) })
       .subscribe()
 
     return () => { void client.removeChannel(channel) }
-  }, [client, userId, refresh, clearDocumentDraft, setDocumentConflict])
+  }, [client, session.access_token, userId, refresh, clearDocumentDraft, setDocumentConflict])
 
   useEffect(() => {
     if (loading) return
@@ -1376,6 +1394,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     <main className="knowledge-main">
       {activeModule === 'daily'
         ? <DailyRecordsWorkspace key={dailyReloadKey} client={client} userId={userId} isOnline={isOnline}
+            realtimeReloadToken={dailyRealtimeReloadToken}
             onOpenFileDrawer={() => setMobileFileDrawerOpen(true)}
             onOpenMore={() => setMobileMoreOpen(true)}
             onOpenDataManager={() => setShowDataDialog(true)}
