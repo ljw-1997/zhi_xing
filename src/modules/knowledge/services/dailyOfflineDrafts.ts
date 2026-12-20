@@ -1,4 +1,4 @@
-import { awaitLocalDraftTransaction, LOCAL_DRAFT_LOCAL_DRAFT_STORE_NAME, openLocalDraftDatabase, readLocalDraftRequest } from './localDraftDatabase'
+import { awaitLocalDraftTransaction, LOCAL_DRAFT_STORE_NAME, openLocalDraftDatabase, readLocalDraftRequest } from './localDraftDatabase'
 
 export type DailyOfflineDraft = {
   key: string
