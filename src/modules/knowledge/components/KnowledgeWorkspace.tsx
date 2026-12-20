@@ -17,6 +17,9 @@ import {
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
+import {
+  completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
+} from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
@@ -79,23 +82,6 @@ function sortKnowledgeDocuments(items: KnowledgeDocumentListItem[]): KnowledgeDo
 
 function normalizeTags(value: string): string[] {
   return value.split(/[,，\n]/g).map((tag) => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean)
-}
-
-function collectEmbeddedMediaPaths(value: unknown, paths = new Set<string>()): Set<string> {
-  if (Array.isArray(value)) {
-    for (const item of value) collectEmbeddedMediaPaths(item, paths)
-    return paths
-  }
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    if ((record.type === 'embeddedImage' || record.type === 'embeddedAttachment') &&
-      record.attrs && typeof record.attrs === 'object') {
-      const path = (record.attrs as Record<string, unknown>).path
-      if (typeof path === 'string' && path.length > 0) paths.add(path)
-    }
-    for (const item of Object.values(record)) collectEmbeddedMediaPaths(item, paths)
-  }
-  return paths
 }
 
 function stableSerialize(value: unknown): string {
@@ -771,24 +757,20 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           // newer keystrokes typed during the request must remain pending.
           setDocumentRecoveryPending(documentId, false)
 
-          const nextMediaPaths = collectEmbeddedMediaPaths(saveContent)
-          const mediaPrefix = userId + '/' + documentId + '/embedded-media/'
-          for (const path of collectEmbeddedMediaPaths(sourceDocument.content_json)) {
-            if (!nextMediaPaths.has(path)) pendingMediaRemovalPathsRef.current.add(path)
-          }
-          for (const path of [...uncommittedMediaPathsRef.current]) {
-            if (!path.startsWith(mediaPrefix)) continue
-            if (nextMediaPaths.has(path)) pendingMediaRemovalPathsRef.current.delete(path)
-            else pendingMediaRemovalPathsRef.current.add(path)
-            uncommittedMediaPathsRef.current.delete(path)
-          }
-          for (const path of nextMediaPaths) pendingMediaRemovalPathsRef.current.delete(path)
-          const pendingForDocument = [...pendingMediaRemovalPathsRef.current]
-            .filter((path) => path.startsWith(mediaPrefix))
+          const pendingForDocument = stageDocumentMediaCleanup({
+            userId,
+            documentId,
+            previousContent: sourceDocument.content_json,
+            nextContent: saveContent,
+            tracking: {
+              uncommittedPaths: uncommittedMediaPathsRef.current,
+              pendingRemovalPaths: pendingMediaRemovalPathsRef.current,
+            },
+          })
           if (pendingForDocument.length > 0) {
             try {
               await removeEmbeddedMediaObjects(client, userId, documentId, pendingForDocument)
-              for (const path of pendingForDocument) pendingMediaRemovalPathsRef.current.delete(path)
+              completeEmbeddedMediaCleanup(pendingForDocument, pendingMediaRemovalPathsRef.current)
             } catch (cleanupError) {
               setError('笔记已保存，但已移除的图片或附件未能从云端清理：' + getErrorMessage(cleanupError))
             }
@@ -1305,15 +1287,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         selectDocumentState(nextActive?.id ?? null)
         setEditorBinding((current) => current && removedIds.has(current.documentId) ? null : current)
       }
-      for (const documentId of targetIds) {
-        const mediaPrefix = userId + '/' + documentId + '/embedded-media/'
-        for (const path of [...uncommittedMediaPathsRef.current]) {
-          if (path.startsWith(mediaPrefix)) uncommittedMediaPathsRef.current.delete(path)
-        }
-        for (const path of [...pendingMediaRemovalPathsRef.current]) {
-          if (path.startsWith(mediaPrefix)) pendingMediaRemovalPathsRef.current.delete(path)
-        }
-      }
+      forgetDocumentMediaTracking(userId, targetIds, {
+        uncommittedPaths: uncommittedMediaPathsRef.current,
+        pendingRemovalPaths: pendingMediaRemovalPathsRef.current,
+      })
 
       const draftResults = await Promise.allSettled(
         targetIds.map((documentId) => deleteOfflineDraft(userId, documentId)),
