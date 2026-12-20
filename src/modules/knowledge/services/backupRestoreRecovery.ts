@@ -18,7 +18,7 @@ export type BackupStorageRecovery = {
 }
 
 const RECOVERY_KEY_PREFIX = 'zhi-xing:backup-storage-recovery:v1:'
-const MAX_RECOVERY_FILES = 5000
+const MAX_RECOVERY_FILES = 10000
 const MAX_ORIGINAL_PATHS = 10000
 
 function isUserOwnedPath(path: unknown, userId: string): path is string {
