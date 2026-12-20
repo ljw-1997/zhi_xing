@@ -608,15 +608,16 @@ export async function restoreBackup(
     throw error
   }
 
-  let rpcResult: Awaited<ReturnType<SupabaseClient['rpc']>>
+  let restoreError: { message: string } | null = null
   try {
-    rpcResult = await client.rpc('restore_personal_snapshot', {
+    const result = await client.rpc('restore_personal_snapshot', {
       p_folders: backup.folders,
       p_documents: backup.documents,
       p_daily_records: backup.dailyRecords,
       p_restore_daily_records: backup.restoreDailyRecords,
       p_mode: 'replace',
     })
+    restoreError = result.error
   } catch (error) {
     // The request may have reached Postgres even if the browser did not receive
     // the response. Keep the journal in "committing"; never guess and delete.
@@ -626,12 +627,12 @@ export async function restoreBackup(
     )
   }
 
-  if (rpcResult.error) {
+  if (restoreError) {
     recovery.status = 'cleanup-only'
     try { writeBackupStorageRecovery(recovery) } catch { /* The old "committing" journal is still safe. */ }
     const cleanup = await cleanupUncommittedBackupStorage(client, userId, recovery)
     throw new Error(
-      '数据库恢复失败，原有数据库事务已回滚。' + rpcResult.error.message +
+      '数据库恢复失败，原有数据库事务已回滚。' + restoreError.message +
       (cleanup.completed ? '' : ' ' + (cleanup.warning ?? '暂存附件清理待重试。')),
     )
   }
