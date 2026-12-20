@@ -670,15 +670,16 @@ export async function restoreBackup(
   // reach Storage even when the browser loses the final success response.
   const recoveryFiles = backup.attachments.map((attachment) => ({
     relativePath: attachment.relativePath,
-    sizeBytes: attachment.blob.size,
+    sizeBytes: attachment.sizeBytes,
   }))
   const stagePaths = recoveryFiles.map((file) => stagePrefix + '/' + file.relativePath)
-  const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.blob.size, 0)
+  const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.sizeBytes, 0)
   let uploadedBeforeFile = 0
   try {
     for (const [index, attachment] of backup.attachments.entries()) {
+      const blob = await readPreparedBackupAttachment(backup, attachment)
       const source = stagePrefix + '/' + attachment.relativePath
-      const storedPath = await uploadStorageObject(client, BUCKET, source, attachment.blob, {
+      const storedPath = await uploadStorageObject(client, BUCKET, source, blob, {
         upsert: false,
         contentType: attachment.contentType,
         cacheControl: '3600',
@@ -699,7 +700,7 @@ export async function restoreBackup(
       if (storedPath !== source) {
         throw new Error('附件暂存路径与恢复任务记录不一致，已停止数据库替换。')
       }
-      uploadedBeforeFile += attachment.blob.size
+      uploadedBeforeFile += attachment.sizeBytes
     }
   } catch (error) {
     const cleanupError = await cleanStaged(client, stagePaths)
