@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { after, before, test } from 'node:test'
+
+const baseUrl = 'http://127.0.0.1:4173/'
+const supabaseUrl = 'https://e2e-project.supabase.co'
+const testUserId = '00000000-0000-4000-8000-000000000001'
+const testEmail = 'e2e@example.test'
+
+function findNpxModulesRoot() {
+  for (const entry of process.env.PATH.split(delimiter)) {
+    const root = resolve(entry, '..')
+    if (
+      entry.endsWith(join('node_modules', '.bin')) &&
+      existsSync(join(root, 'playwright', 'index.mjs')) &&
+      existsSync(join(root, '@axe-core', 'playwright', 'dist', 'index.mjs'))
+    ) {
+      return root
+    }
+  }
+  throw new Error('无法定位 npm exec 临时安装的 Playwright/axe-core 测试包。')
+}
+
+const modulesRoot = findNpxModulesRoot()
+const { chromium } = await import(pathToFileURL(join(modulesRoot, 'playwright', 'index.mjs')).href)
+const { AxeBuilder } = await import(pathToFileURL(join(
+  modulesRoot, '@axe-core', 'playwright', 'dist', 'index.mjs',
+)).href)
+
+let server
+let browser
+let serverOutput = ''
+
+async function waitForServer() {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) {
+      throw new Error('Vite 测试服务器提前退出：' + serverOutput)
+    }
+    try {
+      const response = await fetch(baseUrl)
+      if (response.ok) return
+    } catch {
+      // Vite is still starting.
+    }
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 250))
+  }
+  throw new Error('等待本地 Vite 测试服务器超时：' + serverOutput)
+}
+
+before(async () => {
+  server = spawn(process.execPath, [
+    'node_modules/vite/bin/vite.js',
+    '--host', '127.0.0.1',
+    '--port', '4173',
+    '--strictPort',
+    '--base', '/',
+  ], {
+    env: {
+      ...process.env,
+      VITE_SUPABASE_URL: supabaseUrl,
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_test_only',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  server.stdout.setEncoding('utf8')
+  server.stderr.setEncoding('utf8')
+  server.stdout.on('data', (chunk) => { serverOutput += chunk })
+  server.stderr.on('data', (chunk) => { serverOutput += chunk })
+  await waitForServer()
+  browser = await chromium.launch({ headless: true })
+})
+
+after(async () => {
+  await browser?.close()
+  if (server && server.exitCode === null) {
+    server.kill('SIGTERM')
+    await new Promise((resolvePromise) => {
+      const timeout = setTimeout(() => {
+        server.kill('SIGKILL')
+        resolvePromise()
+      }, 3_000)
+      server.once('exit', () => {
+        clearTimeout(timeout)
+        resolvePromise()
+      })
+    })
+  }
+})
+
+async function createPage(viewport = { width: 1280, height: 900 }) {
+  const context = await browser.newContext({ viewport })
+  return { context, page: await context.newPage() }
+}
+
+async function createAuthenticatedPage(viewport = { width: 1280, height: 900 }) {
+  const { context, page } = await createPage(viewport)
+  const now = Math.floor(Date.now() / 1000)
+  const session = {
+    access_token: 'e2e-access-token',
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: now + 3600,
+    refresh_token: 'e2e-refresh-token',
+    user: {
+      id: testUserId,
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: testEmail,
+      app_metadata: { provider: 'email', providers: ['email'] },
+      user_metadata: {},
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+  }
+
+  await context.addInitScript(({ storageKey, storedSession }) => {
+    localStorage.setItem(storageKey, JSON.stringify(storedSession))
+  }, { storageKey: 'sb-e2e-project-auth-token', storedSession: session })
+
+  await page.route(supabaseUrl + '/rest/v1/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'content-range': '0-0/*' },
+      body: '[]',
+    })
+  })
+  await page.route(supabaseUrl + '/auth/v1/user**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(session.user),
+    })
+  })
+  await page.goto(baseUrl)
+  await page.getByRole('navigation', { name: '知识库导航' }).waitFor({ state: 'visible' })
+  return { context, page }
+}
+
+function formatAxeViolations(violations) {
+  return violations.map((violation) => {
+    const nodes = violation.nodes.slice(0, 5).map((node) =>
+      '  - ' + node.target.join(', ') + ': ' + node.failureSummary,
+    )
+    return [
+      violation.id + ' (' + violation.impact + '): ' + violation.help,
+      ...nodes,
+    ].join('\n')
+  }).join('\n')
+}
+
+test('landing page renders the login entry point and labelled credentials', async () => {
+  const { context, page } = await createPage()
+  try {
+    await page.goto(baseUrl)
+    assert.match(await page.title(), /知行/)
+    await page.getByRole('heading', { name: '登录你的个人空间' }).waitFor()
+    await page.getByLabel('邮箱地址').waitFor()
+    await page.getByLabel('登录密码').waitFor()
+    await page.getByRole('button', { name: /进入个人空间/ }).waitFor()
+  } finally {
+    await context.close()
+  }
+})
+
+test('invalid login credentials are announced in an accessible alert', async () => {
+  const { context, page } = await createPage()
+  try {
+    await page.route(supabaseUrl + '/auth/v1/token**', async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'invalid_credentials', msg: 'Invalid login credentials' }),
+      })
+    })
+    await page.goto(baseUrl)
+    await page.getByLabel('邮箱地址').fill(testEmail)
+    await page.getByLabel('登录密码').fill('incorrect-password')
+    await page.getByRole('button', { name: /进入个人空间/ }).click()
+    await page.getByRole('alert').getByText('邮箱或密码不正确，请检查后重试。').waitFor()
+  } finally {
+    await context.close()
+  }
+})
+
+test('keyboard navigation reaches both credential fields in order', async () => {
+  const { context, page } = await createPage()
+  try {
+    await page.goto(baseUrl)
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'email')
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'password')
+  } finally {
+    await context.close()
+  }
+})
+
+test('mobile login layout has no horizontal overflow', async () => {
+  const { context, page } = await createPage({ width: 390, height: 844 })
+  try {
+    await page.goto(baseUrl)
+    await page.getByRole('heading', { name: '登录你的个人空间' }).waitFor()
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }))
+    assert.ok(
+      dimensions.document <= dimensions.viewport && dimensions.body <= dimensions.viewport,
+      'mobile page overflows horizontally: ' + JSON.stringify(dimensions),
+    )
+    await page.getByLabel('邮箱地址').isVisible()
+    await page.getByLabel('登录密码').isVisible()
+  } finally {
+    await context.close()
+  }
+})
+
+test('login page has no automated WCAG A/AA accessibility violations', async () => {
+  const { context, page } = await createPage()
+  try {
+    await page.goto(baseUrl)
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    assert.equal(results.violations.length, 0, formatAxeViolations(results.violations))
+  } finally {
+    await context.close()
+  }
+})
+
+test('authenticated workspace loads with isolated mocked Supabase data', async () => {
+  const { context, page } = await createAuthenticatedPage()
+  try {
+    await page.getByRole('heading', { name: '笔记列表' }).waitFor()
+    await page.getByRole('navigation', { name: '知识库导航' }).getByText('全部笔记').waitFor()
+    await page.getByText('这里还没有笔记').waitFor()
+    assert.equal(await page.getByText(testEmail).count(), 1)
+  } finally {
+    await context.close()
+  }
+})
+
+test('mobile workspace has no horizontal overflow', async () => {
+  const { context, page } = await createAuthenticatedPage({ width: 390, height: 844 })
+  try {
+    await page.getByRole('navigation', { name: '知识库导航' }).waitFor()
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }))
+    assert.ok(
+      dimensions.document <= dimensions.viewport && dimensions.body <= dimensions.viewport,
+      'mobile workspace overflows horizontally: ' + JSON.stringify(dimensions),
+    )
+  } finally {
+    await context.close()
+  }
+})
+
+test('authenticated workspace has no automated WCAG A/AA accessibility violations', async () => {
+  const { context, page } = await createAuthenticatedPage()
+  try {
+    await page.getByRole('heading', { name: '笔记列表' }).waitFor()
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    assert.equal(results.violations.length, 0, formatAxeViolations(results.violations))
+  } finally {
+    await context.close()
+  }
+})
