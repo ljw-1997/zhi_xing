@@ -68,7 +68,7 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请检查网络后重试。'
 }
 
-function sortKnowledgeDocuments(items: KnowledgeDocument[]): KnowledgeDocument[] {
+function sortKnowledgeDocuments(items: KnowledgeDocumentListItem[]): KnowledgeDocumentListItem[] {
   return [...items].sort((a, b) => {
     const pinOrder = Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
     if (pinOrder !== 0) return pinOrder
@@ -493,7 +493,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       if (requestId === searchIndexRequestRef.current) setSearchIndexLoading(false)
     })
     return () => {
-      if (requestId === searchIndexRequestRef.current) searchIndexRequestRef.current += 1
+      if (requestId === searchIndexRequestRef.current) {
+        searchIndexRequestRef.current += 1
+        setSearchIndexLoading(false)
+      }
     }
   }, [isSearchActive, searchTextById, client, userId])
 
