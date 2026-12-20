@@ -122,6 +122,11 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       await refreshUsage()
     } catch (restoreError) {
       refreshPendingRecovery()
+      try {
+        if (readBackupStorageRecovery(userId)?.status === 'committed') await onRestored()
+      } catch {
+        // Keep the recovery prompt visible; the user can retry after reconnecting.
+      }
       onNotify('恢复未完全完成：' + (restoreError instanceof Error ? restoreError.message : '请检查网络后重试。'), 'error')
     } finally { setBusy(false); setRestoreProgress(null) }
   }
@@ -131,12 +136,11 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     if (pendingRecovery.status === 'committing' && !decision) return
     setBusy(true)
     try {
+      const databaseCommitted = pendingRecovery.status === 'committed' || decision === 'database-committed'
+      if (databaseCommitted) await onRestored()
       const result = await resumeBackupStorageRecovery(client, userId, decision)
       refreshPendingRecovery()
       if (result.status === 'completed') {
-        if (pendingRecovery.status === 'committed' || decision === 'database-committed') {
-          await onRestored()
-        }
         onNotify(result.message ?? '附件恢复任务已完成。', 'success')
         await refreshUsage()
       } else {
