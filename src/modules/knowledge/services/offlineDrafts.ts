@@ -1,5 +1,5 @@
 import type { TiptapDocument } from '../types'
-import { awaitLocalDraftTransaction, openLocalDraftDatabase, readLocalDraftRequest } from './localDraftDatabase'
+import { awaitLocalDraftTransaction, LOCAL_DRAFT_LOCAL_DRAFT_STORE_NAME, openLocalDraftDatabase, readLocalDraftRequest } from './localDraftDatabase'
 
 export type OfflineDraft = {
   key: string
@@ -25,7 +25,7 @@ export async function saveOfflineDraft(
   tags: string[],
 ): Promise<void> {
   const database = await openLocalDraftDatabase()
-  const transaction = database.transaction(STORE_NAME, 'readwrite')
+  const transaction = database.transaction(LOCAL_DRAFT_STORE_NAME, 'readwrite')
   const done = awaitLocalDraftTransaction(transaction)
   const record: OfflineDraft = {
     key: keyFor(userId, documentId),
@@ -37,15 +37,15 @@ export async function saveOfflineDraft(
     tags: [...tags],
     saved_at: Date.now(),
   }
-  transaction.objectStore(STORE_NAME).put(record)
+  transaction.objectStore(LOCAL_DRAFT_STORE_NAME).put(record)
   await done
 }
 
 export async function readOfflineDraft(userId: string, documentId: string): Promise<OfflineDraft | null> {
   const database = await openLocalDraftDatabase()
-  const transaction = database.transaction(STORE_NAME, 'readonly')
+  const transaction = database.transaction(LOCAL_DRAFT_STORE_NAME, 'readonly')
   const done = awaitLocalDraftTransaction(transaction)
-  const request = transaction.objectStore(STORE_NAME).get(keyFor(userId, documentId)) as IDBRequest<OfflineDraft | undefined>
+  const request = transaction.objectStore(LOCAL_DRAFT_STORE_NAME).get(keyFor(userId, documentId)) as IDBRequest<OfflineDraft | undefined>
   const [record] = await Promise.all([
     readLocalDraftRequest(request, '读取本机草稿失败。'),
     done,
@@ -55,9 +55,9 @@ export async function readOfflineDraft(userId: string, documentId: string): Prom
 
 export async function deleteOfflineDraft(userId: string, documentId: string): Promise<void> {
   const database = await openLocalDraftDatabase()
-  const transaction = database.transaction(STORE_NAME, 'readwrite')
+  const transaction = database.transaction(LOCAL_DRAFT_STORE_NAME, 'readwrite')
   const done = awaitLocalDraftTransaction(transaction)
-  transaction.objectStore(STORE_NAME).delete(keyFor(userId, documentId))
+  transaction.objectStore(LOCAL_DRAFT_STORE_NAME).delete(keyFor(userId, documentId))
   await done
 }
 
@@ -69,9 +69,9 @@ export async function deleteOfflineDraftIfMatches(
   tags: string[],
 ): Promise<boolean> {
   const database = await openLocalDraftDatabase()
-  const transaction = database.transaction(STORE_NAME, 'readwrite')
+  const transaction = database.transaction(LOCAL_DRAFT_STORE_NAME, 'readwrite')
   const done = awaitLocalDraftTransaction(transaction)
-  const store = transaction.objectStore(STORE_NAME)
+  const store = transaction.objectStore(LOCAL_DRAFT_STORE_NAME)
   const request = store.get(keyFor(userId, documentId)) as IDBRequest<OfflineDraft | undefined>
   const removed = await new Promise<boolean>((resolve, reject) => {
     request.onsuccess = () => {
