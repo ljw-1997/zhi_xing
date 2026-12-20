@@ -55,6 +55,7 @@ jobs:
       - name: Type check and build
         run: npm run build
         env:
+          VITE_BASE_PATH: /zhi_xing/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - name: Configure Pages
