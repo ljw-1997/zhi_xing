@@ -52,7 +52,7 @@ test('backup attachment verification rejects changed bytes and wrong sizes', asy
 test('one backup attachment can be extracted and re-verified on demand', async () => {
   const zip = new JSZip()
   const content = new Blob(['archive attachment content'], { type: 'application/pdf' })
-  zip.file('attachments/notes/report.pdf', content)
+  zip.file('attachments/notes/report.pdf', new TextEncoder().encode('archive attachment content'))
   const descriptor = {
     archivePath: 'attachments/notes/report.pdf',
     relativePath: 'notes/report.pdf',
@@ -92,7 +92,7 @@ test('streamed ZIP output writes chunks with backpressure and closes the sink', 
   assert.equal(aborted, false)
   assert.equal(maximumWritesInFlight, 1)
   const archive = new Blob(chunks, { type: 'application/zip' })
-  const reopened = await JSZip.loadAsync(archive)
+  const reopened = await JSZip.loadAsync(await archive.arrayBuffer())
   assert.equal(
     await reopened.file('data/example.json')!.async('string'),
     JSON.stringify({ title: '知行', records: [1, 2, 3] }),
@@ -106,7 +106,7 @@ test('streamed ZIP output also supports the non-file-picker Blob fallback', asyn
 
   assert.ok(archive instanceof Blob)
   assert.equal(archive.type, 'application/zip')
-  const reopened = await JSZip.loadAsync(archive)
+  const reopened = await JSZip.loadAsync(await archive.arrayBuffer())
   assert.equal(await reopened.file('hello.txt')!.async('string'), 'hello zip')
 })
 
