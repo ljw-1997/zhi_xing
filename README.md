@@ -1,6 +1,6 @@
 # 知行（zhi_xing）
 
-个人知识与信息管理网站。前端使用 Cloudflare Pages Free 托管静态资源，身份认证、数据库和文件存储继续由现有 Supabase 项目提供；GitHub Pages 在迁移阶段保留为回退站点，不自建服务器。
+个人知识与信息管理网站。前端托管已完成 Cloudflare Pages Free 的项目与构建配置，但首次部署仍待 Cloudflare GitHub App 授权；当前可用生产站点继续由 GitHub Pages 提供。身份认证、数据库和文件存储继续由现有 Supabase 项目提供，不自建服务器。
 
 ## 当前能力
 
@@ -34,7 +34,7 @@
 - Supabase PostgreSQL：个人资料、文件夹和文章数据。
 - Supabase Storage：私有附件桶。
 - Supabase Realtime：按用户过滤的 Postgres Changes 订阅。
-- GitHub Actions：依赖审计、Node 单元测试、Playwright/axe 浏览器测试和构建质量门禁；Cloudflare Pages：静态站点托管与 CDN；PR 预览部署暂不启用，避免预览分支连接生产 Supabase；GitHub Pages 在迁移阶段保留为回退站点。
+- GitHub Actions：依赖审计、Node 单元测试、Playwright/axe 浏览器测试和构建质量门禁；Cloudflare Pages：目标静态站点托管与 CDN（首次部署待 GitHub App 授权）；PR 预览部署暂不启用，避免预览分支连接生产 Supabase；GitHub Pages 仍是当前可用生产站点与回退站点。
 
 ## 本地开发
 
@@ -50,12 +50,12 @@
 
 1. Supabase Authentication → Users 中创建唯一个人账号。
 2. 创建账号后，在 Auth 设置中关闭公开注册。
-3. Cloudflare Pages 项目 `zhi-xing` 连接本仓库，生产分支为 `main`，构建命令为 `npm run build`，输出目录为 `dist`。
-4. 在 Cloudflare Pages 的生产环境构建变量中配置 `VITE_SUPABASE_URL` 与 `VITE_SUPABASE_PUBLISHABLE_KEY`；仅使用 Supabase Publishable Key，严禁配置 Secret/service_role Key。
-5. GitHub Actions 继续执行质量检查，并以 `/zhi_xing/` 构建回退站点；Cloudflare Pages 使用根路径 `/` 构建。为保护生产数据，PR 预览部署暂不开放，待独立测试后端准备好再启用。
+3. Cloudflare Pages 项目 `zhi-xing` 已创建并配置本仓库、生产分支 `main`、构建命令 `npm run build` 和输出目录 `dist`；首次部署需要在 Cloudflare Dashboard 完成 GitHub App 授权。
+4. Cloudflare Pages 生产构建变量已配置 `VITE_SUPABASE_URL` 与 `VITE_SUPABASE_PUBLISHABLE_KEY`；仅使用 Supabase Publishable Key，严禁配置 Secret/service_role Key。
+5. GitHub Actions 继续执行质量检查，并以 `/zhi_xing/` 构建当前 GitHub Pages 站点；Cloudflare Pages 使用根路径 `/` 构建。为保护生产数据，PR 预览部署暂不开放，待独立测试后端准备好再启用。
 
-Cloudflare Pages：https://zhi-xing.pages.dev/
-GitHub Pages 回退地址：https://ljw-1997.github.io/zhi_xing/
+Cloudflare Pages 目标地址（首次部署待完成）：https://zhi-xing.pages.dev/
+当前生产 / 回退地址：https://ljw-1997.github.io/zhi_xing/
 
 ## 工程交接文档
 
