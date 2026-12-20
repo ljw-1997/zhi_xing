@@ -66,6 +66,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   useEffect(() => { void refreshUsage() }, [])
 
   async function createBackup() {
+    if (busy || pendingRecovery || recoveryStatusError) return
     setBusy(true);
     try {
       const blob = await createBackupZip(client, userId)
@@ -150,7 +151,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   }
 
   async function resetData() {
-    if (busy) return
+    if (busy || pendingRecovery || recoveryStatusError) return
     if (!window.confirm('这会永久删除当前账号的所有笔记、文件夹、日常记录和私有附件，且不会删除登录账号。建议先下载完整 ZIP 备份。是否继续？')) return
     if (!window.confirm('最后确认：知识库与日常记录数据将被清空，无法通过撤销恢复。')) return
     setBusy(true);
@@ -211,7 +212,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
             <div className="data-manager-section data-manager-backup-section">
               <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
               <p>导出文件夹、笔记、日常记录、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
-              <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy}>
+              <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
                 <Download size={16}/>{busy ? '正在处理…' : '下载完整 ZIP 备份'}
               </button>
             </div>
@@ -257,7 +258,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
         <div className="data-manager-danger">
           <div><b>重置个人数据</b><span>永久清空笔记、文件夹、日常记录和当前账号附件；不会删除登录账号。</span></div>
-          <button onClick={() => void resetData()} disabled={busy}>清空数据</button>
+          <button onClick={() => void resetData()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>清空数据</button>
         </div>
         {busy && restoreProgress && <div className="data-manager-progress" role="status" aria-live="polite">
           <div className="data-manager-progress-heading">
