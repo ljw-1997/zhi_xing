@@ -18,6 +18,7 @@ import {
 } from '../services/dailyOfflineDrafts'
 import {
   isDailyRecordEditorSnapshotCurrent, isDailyRecordSelectedDate,
+  persistDailyDraftBeforeAwaitingSave,
 } from '../services/dailyRecordSaveState'
 import '../daily-records.css'
 
@@ -148,7 +149,17 @@ export function DailyRecordsWorkspace({
     }
 
     if (savePromiseRef.current) {
-      await savePromiseRef.current
+      try {
+        await persistDailyDraftBeforeAwaitingSave(async () => {
+          await saveDailyOfflineDraft(userId, recordDate, expectedVersion, currentContent)
+          if (isDailyRecordEditorSnapshotCurrent(
+            selectedDateRef.current, contentRef.current, recordDate, currentContent,
+          )) setLocalDraftAvailable(true)
+        }, savePromiseRef.current)
+      } catch {
+        if (isDailyRecordSelectedDate(selectedDateRef.current, recordDate)) setSaveState('error')
+        return false
+      }
       if (selectedDateRef.current === recordDate && dirtyRef.current) {
         window.setTimeout(() => { void persistDailyRecord() }, 0)
       }

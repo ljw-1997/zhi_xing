@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   isDailyRecordEditorSnapshotCurrent,
   isDailyRecordSelectedDate,
+  persistDailyDraftBeforeAwaitingSave,
 } from '../src/modules/knowledge/services/dailyRecordSaveState.ts'
 
 test('a save completion for a previously selected date cannot update the active editor', () => {
@@ -25,4 +26,47 @@ test('only the unchanged selected-date snapshot may clear the editor dirty state
     isDailyRecordEditorSnapshotCurrent('2026-12-20', 'saved content', '2026-12-20', 'saved content'),
     true,
   )
+})
+
+test('persists the latest daily snapshot locally before waiting for an in-flight cloud save', async () => {
+  const events: string[] = []
+  let finishCloudSave!: () => void
+  const cloudSave = new Promise<void>((resolve) => {
+    finishCloudSave = resolve
+  }).then(() => {
+    events.push('cloud-save-finished')
+  })
+
+  const operation = persistDailyDraftBeforeAwaitingSave(async () => {
+    events.push('local-draft-started')
+    await Promise.resolve()
+    events.push('local-draft-persisted')
+  }, cloudSave)
+
+  await Promise.resolve()
+  assert.deepEqual(events, ['local-draft-started', 'local-draft-persisted'])
+
+  finishCloudSave()
+  await operation
+  assert.deepEqual(events, [
+    'local-draft-started',
+    'local-draft-persisted',
+    'cloud-save-finished',
+  ])
+})
+
+test('does not wait for the cloud save when persisting the latest snapshot fails', async () => {
+  let finishCloudSave!: () => void
+  const cloudSave = new Promise<void>((resolve) => {
+    finishCloudSave = resolve
+  })
+
+  await assert.rejects(
+    persistDailyDraftBeforeAwaitingSave(
+      async () => { throw new Error('local draft write failed') },
+      cloudSave,
+    ),
+    /local draft write failed/,
+  )
+  finishCloudSave()
 })
