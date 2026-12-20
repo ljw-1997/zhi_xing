@@ -1,4 +1,4 @@
-import { isSafeRelativePath } from './backupValidation'
+import { isSafeRelativePath } from './backupValidation.ts'
 
 export type BackupStorageRecoveryStatus = 'committing' | 'committed' | 'cleanup-only'
 
