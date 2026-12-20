@@ -156,7 +156,7 @@ export function DailyRecordsWorkspace({
     }
 
     const task = (async () => {
-      if (baseVersionRef.current === 0 && currentContent.trim().length === 0) {
+      if (expectedVersion === 0 && currentContent.trim().length === 0) {
         if (isDailyRecordEditorSnapshotCurrent(
           selectedDateRef.current, contentRef.current, recordDate, currentContent,
         )) {
