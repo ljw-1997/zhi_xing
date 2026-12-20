@@ -191,17 +191,24 @@ export function DailyRecordsWorkspace({
 
         if (result.status === 'empty') {
           updateMonthRecords((current) => current.filter((item) => item.record_date !== recordDate))
-          if (isDailyRecordEditorSnapshotCurrent(
-            selectedDateRef.current, contentRef.current, recordDate, currentContent,
-          )) {
+          if (isDailyRecordSelectedDate(selectedDateRef.current, recordDate)) {
             currentRecordRef.current = null
             setCurrentRecord(null)
             baseVersionRef.current = 0
             setBaseVersion(0)
-            dirtyRef.current = false
-            setDirty(false)
-            setSaveState('saved')
-            setLocalDraftAvailable(false)
+            if (contentRef.current === currentContent) {
+              dirtyRef.current = false
+              setDirty(false)
+              setSaveState('saved')
+              setLocalDraftAvailable(false)
+            } else {
+              // The older save deleted the now-empty cloud row, but newer text
+              // was typed while it was in flight. Keep that text dirty so the
+              // next save recreates the row using base version 0.
+              dirtyRef.current = true
+              setDirty(true)
+              setSaveState('saving')
+            }
           }
           await deleteDailyOfflineDraftIfMatches(userId, recordDate, currentContent, expectedVersion)
           return true
