@@ -58,7 +58,6 @@ export function DailyRecordsWorkspace({
   const [datePickerLoading, setDatePickerLoading] = useState(false)
   const [datePickerError, setDatePickerError] = useState('')
   const [datePickerReloadToken, setDatePickerReloadToken] = useState(0)
-  const datePickerRef = useRef<HTMLDivElement>(null)
   const selectedDateRef = useRef(today)
   const [records, setRecords] = useState<DailyRecord[]>([])
   const recordsRef = useRef<DailyRecord[]>([])
@@ -274,7 +273,8 @@ export function DailyRecordsWorkspace({
   useEffect(() => {
     if (!datePickerOpen) return
     const handlePointerDown = (event: PointerEvent) => {
-      if (datePickerRef.current && !datePickerRef.current.contains(event.target as Node)) {
+      const target = event.target
+      if (!(target instanceof Element) || !target.closest('.daily-date-picker-anchor')) {
         setDatePickerOpen(false)
       }
     }
@@ -530,6 +530,68 @@ export function DailyRecordsWorkspace({
         ? <RefreshCw size={14}/>
         : <Cloud size={14}/>
 
+  const renderDatePicker = (isMobile = false) => (
+    <div className="daily-date-picker-anchor">
+      <button
+        type="button"
+        className={isMobile ? 'daily-date-picker-button is-mobile' : 'daily-date-picker-button'}
+        onClick={toggleDatePicker}
+        aria-haspopup="dialog"
+        aria-expanded={datePickerOpen}
+        aria-label="选择日常记录日期"
+        title="选择日期"
+      >
+        <CalendarDays size={15}/>
+        <span>{isMobile ? '日期' : '选择日期'}</span>
+      </button>
+      {datePickerOpen && <div
+        className={isMobile ? 'daily-date-picker-popover is-mobile-date-picker' : 'daily-date-picker-popover'}
+        role="dialog"
+        aria-label="选择日常记录日期"
+      >
+        <div className="daily-date-picker-titlebar">
+          <strong>{formatMonthTitle(datePickerMonthAnchor)}</strong>
+          <div className="daily-calendar-month-actions">
+            <button type="button" onClick={() => moveDatePickerMonth(-1)} aria-label="上个月" title="上个月"><ChevronLeft size={17}/></button>
+            <button type="button" className="daily-date-picker-close" onClick={() => setDatePickerOpen(false)} aria-label="关闭日期选择" title="关闭"><X size={15}/></button>
+            <button type="button" onClick={() => moveDatePickerMonth(1)} aria-label="下个月" title="下个月"><ChevronRight size={17}/></button>
+          </div>
+        </div>
+        <div className="daily-calendar-grid daily-weekday-row" aria-hidden="true">
+          {['日', '一', '二', '三', '四', '五', '六'].map((day) => <span key={day}>{day}</span>)}
+        </div>
+        <div className="daily-calendar-grid daily-calendar-days">
+          {datePickerCalendarDays.map((day) => <button
+            type="button"
+            key={day.date}
+            className={[
+              'daily-calendar-day',
+              !day.isCurrentMonth && 'is-other-month',
+              day.date === selectedDate && 'is-selected',
+              day.date === today && 'is-today',
+              datePickerRecordDates.has(day.date) && 'has-record',
+            ].filter(Boolean).join(' ')}
+            onClick={() => {
+              setDatePickerOpen(false)
+              chooseDate(day.date)
+            }}
+            aria-label={formatDailyDate(day.date) + (datePickerRecordDates.has(day.date) ? '，已有记录' : '，无记录')}
+            aria-pressed={day.date === selectedDate}
+          >
+            <span>{day.day}</span>
+            {datePickerRecordDates.has(day.date) && <i aria-hidden="true"/>}
+          </button>)}
+        </div>
+        <div className="daily-calendar-legend"><i aria-hidden="true"/>已有日常记录</div>
+        {datePickerLoading && <p className="daily-date-picker-hint">正在读取当月记录…</p>}
+        {datePickerError && <div className="daily-month-error" role="alert">
+          <span>{datePickerError}</span>
+          <button type="button" onClick={() => setDatePickerReloadToken((value) => value + 1)}>重试</button>
+        </div>}
+      </div>}
+    </div>
+  )
+
   return <section className="daily-records-workspace" aria-label="日常记录">
     <header className="mobile-appbar daily-mobile-appbar">
       <button type="button" className="mobile-appbar-button" onClick={onOpenFileDrawer} aria-label="打开工作空间侧栏" title="工作空间"><Folder size={19}/></button>
@@ -537,7 +599,11 @@ export function DailyRecordsWorkspace({
         <strong>日常记录</strong>
         <small>{selectedDateLabel}</small>
       </div>
-      <button type="button" className="mobile-appbar-button" onClick={onOpenMore} aria-label="更多操作" title="更多"><MoreHorizontal size={20}/></button>
+      <div className="daily-mobile-appbar-actions">
+        {renderDatePicker(true)}
+        <button type="button" className="daily-mobile-today-button" onClick={goToToday}>今天</button>
+        <button type="button" className="mobile-appbar-button" onClick={onOpenMore} aria-label="更多操作" title="更多"><MoreHorizontal size={20}/></button>
+      </div>
     </header>
 
     <div className="daily-desktop-header">
@@ -546,59 +612,7 @@ export function DailyRecordsWorkspace({
         <p>把每天值得记住的事情，简单写下来。</p>
       </div>
       <div className="daily-desktop-header-actions">
-        <div className="daily-date-picker-anchor" ref={datePickerRef}>
-          <button
-            type="button"
-            className="daily-date-picker-button"
-            onClick={toggleDatePicker}
-            aria-haspopup="dialog"
-            aria-expanded={datePickerOpen}
-          >
-            <CalendarDays size={15}/>
-            <span>选择日期</span>
-          </button>
-          {datePickerOpen && <div className="daily-date-picker-popover" role="dialog" aria-label="选择日常记录日期">
-            <div className="daily-date-picker-titlebar">
-              <strong>{formatMonthTitle(datePickerMonthAnchor)}</strong>
-              <div className="daily-calendar-month-actions">
-                <button type="button" onClick={() => moveDatePickerMonth(-1)} aria-label="上个月" title="上个月"><ChevronLeft size={17}/></button>
-                <button type="button" className="daily-date-picker-close" onClick={() => setDatePickerOpen(false)} aria-label="关闭日期选择" title="关闭"><X size={15}/></button>
-                <button type="button" onClick={() => moveDatePickerMonth(1)} aria-label="下个月" title="下个月"><ChevronRight size={17}/></button>
-              </div>
-            </div>
-            <div className="daily-calendar-grid daily-weekday-row" aria-hidden="true">
-              {['日', '一', '二', '三', '四', '五', '六'].map((day) => <span key={day}>{day}</span>)}
-            </div>
-            <div className="daily-calendar-grid daily-calendar-days">
-              {datePickerCalendarDays.map((day) => <button
-                type="button"
-                key={day.date}
-                className={[
-                  'daily-calendar-day',
-                  !day.isCurrentMonth && 'is-other-month',
-                  day.date === selectedDate && 'is-selected',
-                  day.date === today && 'is-today',
-                  datePickerRecordDates.has(day.date) && 'has-record',
-                ].filter(Boolean).join(' ')}
-                onClick={() => {
-                  setDatePickerOpen(false)
-                  chooseDate(day.date)
-                }}
-                aria-label={formatDailyDate(day.date) + (datePickerRecordDates.has(day.date) ? '，已有记录' : '，无记录')}
-                aria-pressed={day.date === selectedDate}
-              >
-                <span>{day.day}</span>
-                {datePickerRecordDates.has(day.date) && <i aria-hidden="true"/>}
-              </button>)}
-            </div>
-            <div className="daily-calendar-legend"><i aria-hidden="true"/>已有日常记录</div>
-            {datePickerLoading && <p className="daily-date-picker-hint">正在读取当月记录…</p>}
-            {datePickerError && <div className="daily-month-error" role="alert">
-              <span>{datePickerError}</span>
-              <button type="button" onClick={() => setDatePickerReloadToken((value) => value + 1)}>重试</button>
-            </div>}
-          </div>}
-        </div>
+        {renderDatePicker(false)}
         <button type="button" className="daily-today-button" onClick={goToToday}>今天</button>
         <button type="button" className="daily-data-button" onClick={() => void openDataManager()}>数据与备份</button>
       </div>

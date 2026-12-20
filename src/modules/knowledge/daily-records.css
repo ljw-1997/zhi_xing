@@ -415,22 +415,16 @@
 
   .daily-records-content {
     display: flex;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     flex-direction: column;
-    gap: 11px;
+    gap: 0;
+    min-height: 0;
     overflow: visible;
     padding: 10px 10px calc(18px + env(safe-area-inset-bottom, 0px));
   }
 
   .daily-calendar-panel {
-    display: block;
-    align-self: stretch;
-    padding: 12px 11px 10px;
-    border-radius: 14px;
-  }
-
-  .daily-calendar-heading {
-    margin-bottom: 8px;
+    display: none;
   }
 
   .daily-calendar-grid {
@@ -465,9 +459,9 @@
 
   .daily-editor-panel {
     width: 100%;
-    min-height: 350px;
-    padding: 14px 13px 10px;
-    border-radius: 14px;
+    min-height: max(460px, calc(100dvh - 88px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    padding: 18px 15px 12px;
+    border-radius: 15px;
   }
 
   .daily-editor-heading {
@@ -479,8 +473,9 @@
   }
 
   .daily-textarea-wrap textarea {
-    min-height: 230px;
-    font-size: 13px;
+    min-height: 320px;
+    font-size: 14px;
+    line-height: 1.95;
   }
 
   .daily-conflict-banner {
@@ -491,15 +486,6 @@
 @media (max-width: 380px) {
   .daily-records-content {
     padding-inline: 8px;
-  }
-
-  .daily-calendar-panel {
-    padding-inline: 8px;
-  }
-
-  .daily-calendar-day {
-    height: 31px;
-    font-size: 9px;
   }
 
   .daily-save-status {
@@ -746,10 +732,92 @@
   }
 }
 
+
+
 @media (max-width: 760px) {
-  .daily-date-picker-anchor,
-  .daily-date-picker-button,
-  .daily-date-picker-popover {
-    display: none;
+  .daily-mobile-appbar {
+    gap: 7px;
+    overflow: visible;
+  }
+
+  .daily-mobile-appbar-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .daily-mobile-appbar .daily-date-picker-button {
+    min-height: 34px;
+    gap: 4px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: 10px;
+  }
+
+  .daily-mobile-appbar .daily-date-picker-button svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .daily-mobile-today-button {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    border: 1px solid #e1e9de;
+    border-radius: 9px;
+    background: #f4f8f2;
+    color: #58765d;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .daily-mobile-today-button:active {
+    background: #eaf3e7;
+  }
+
+  .daily-mobile-today-button:focus-visible {
+    outline: 2px solid #83a588;
+    outline-offset: 2px;
+  }
+
+  .daily-date-picker-popover.is-mobile-date-picker {
+    position: fixed;
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    right: 10px;
+    left: auto;
+    width: min(326px, calc(100vw - 20px));
+    max-height: calc(100dvh - 78px - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 100;
+  }
+
+  .daily-editor-panel {
+    min-height: max(460px, calc(100dvh - 88px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+@media (max-width: 380px) {
+  .daily-mobile-appbar {
+    gap: 5px;
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .daily-mobile-appbar-actions {
+    gap: 3px;
+  }
+
+  .daily-mobile-appbar .daily-date-picker-button {
+    padding-inline: 6px;
+  }
+
+  .daily-mobile-today-button {
+    padding-inline: 6px;
   }
 }
