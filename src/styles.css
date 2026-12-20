@@ -43,11 +43,11 @@
 .sidebar-bottom{margin-top:auto;padding-top:18px;border-top:1px solid var(--line)}.cloud-state{display:flex;align-items:center;gap:8px;padding:0 6px 16px;color:#5f7266;font-size:10px}
 .cloud-dot{width:7px;height:7px;border-radius:50%;background:#7eaa83;box-shadow:0 0 0 4px #7eaa831c}
 .sidebar-account{display:flex;align-items:center;gap:9px;padding:6px}.avatar{width:29px;height:29px;display:grid;place-items:center;flex:none;border-radius:10px;background:#e8eee7;color:#4d7058;font-size:12px;font-weight:700}
-.account-email{flex:1;overflow:hidden;color:#7d8b81;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.account-email{flex:1;overflow:hidden;color:#5f7266;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
 .sidebar-account button,.mobile-signout{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#86958b}.sidebar-account button:hover,.mobile-signout:hover{background:#f0f3ef;color:#405e4a}
 .knowledge-main{min-width:0;display:flex;flex-direction:column}
 .knowledge-topbar{height:72px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 36px;border-bottom:1px solid var(--line);background:#ffffff8a}
-.breadcrumbs{display:flex;align-items:center;gap:9px;color:#98a49b;font-size:11px}.breadcrumbs b{color:#52675a;font-weight:600}
+.breadcrumbs{display:flex;align-items:center;gap:9px;color:#5f7266;font-size:11px}.breadcrumbs b{color:#52675a;font-weight:600}
 .knowledge-search{width:min(300px,35vw);height:36px;display:flex;align-items:center;gap:9px;padding:0 11px;border:1px solid #e7ece6;border-radius:9px;background:#ffffffa8;color:#9ba79e}
 .knowledge-search:focus-within{border-color:#9bb6a0;box-shadow:0 0 0 3px #71967b17}.knowledge-search input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:var(--ink);font-size:11px}.knowledge-search input::placeholder{color:#adb8af}
 .mobile-signout{display:none}
@@ -60,7 +60,7 @@
 .knowledge-workarea{min-height:580px;display:grid;grid-template-columns:minmax(245px,.72fr) minmax(0,1.55fr);gap:14px}
 .notes-panel,.editor-panel{min-width:0;border:1px solid #e8eee7;border-radius:16px;background:#ffffffd9;box-shadow:0 10px 34px #233e5108}
 .notes-panel{display:flex;flex-direction:column;overflow:hidden}.panel-heading{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 17px;border-bottom:1px solid #edf1ec;color:#7f8f83}
-.panel-heading>div{display:flex;align-items:center;gap:9px}.panel-heading b{color:#52675a;font-size:11px}.panel-heading span{padding:3px 7px;border-radius:6px;background:#f0f4ef;color:#98a59b;font-size:9px}
+.panel-heading>div{display:flex;align-items:center;gap:9px}.panel-heading b{color:#52675a;font-size:11px}.panel-heading span{padding:3px 7px;border-radius:6px;background:#f0f4ef;color:#5c7063;font-size:9px}
 .notes-list{display:flex;flex-direction:column;padding:7px}
 .note-item{display:block;width:100%;padding:12px 12px 11px;border:1px solid transparent;border-radius:10px;background:transparent;text-align:left;transition:.18s}
 .note-item:hover{background:#f8faf7}.note-item.active{border-color:#e1eadf;background:#f1f6ef;box-shadow:inset 2px 0 #739477}
