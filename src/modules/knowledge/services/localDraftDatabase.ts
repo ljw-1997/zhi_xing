@@ -15,8 +15,8 @@ export function openLocalDraftDatabase(): Promise<IDBDatabase> {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
     request.onupgradeneeded = () => {
       const database = request.result
-      if (!database.objectStoreNames.contains(STORE_NAME)) {
-        database.createObjectStore(STORE_NAME, { keyPath: 'key' })
+      if (!database.objectStoreNames.contains(LOCAL_DRAFT_STORE_NAME)) {
+        database.createObjectStore(LOCAL_DRAFT_STORE_NAME, { keyPath: 'key' })
       }
     }
     request.onsuccess = () => {
