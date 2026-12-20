@@ -16,7 +16,7 @@ import {
   deleteDailyOfflineDraft, deleteDailyOfflineDraftIfMatches,
   readDailyOfflineDraft, saveDailyOfflineDraft,
 } from '../services/dailyOfflineDrafts'
-import './daily-records.css'
+import '../daily-records.css'
 
 type Props = {
   client: SupabaseClient
