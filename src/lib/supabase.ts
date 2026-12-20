@@ -1,20 +1,28 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim()
 export const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey)
 
+let client: SupabaseClient | null | undefined
+
 /**
- * The Publishable Key is intended for browser use. RLS must protect every
- * user-owned table and Storage object. Never use a Secret/service_role key here.
+ * Construct the cloud client only when the user explicitly opens cloud mode.
+ * Local mode can therefore start without Supabase Auth or network activity.
  */
-export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl!, supabasePublishableKey!, {
-      auth: {
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: true,
-      },
-    })
-  : null
+export function getSupabaseClient(): SupabaseClient | null {
+  if (client !== undefined) return client
+  if (!isSupabaseConfigured) {
+    client = null
+    return client
+  }
+  client = createClient(supabaseUrl!, supabasePublishableKey!, {
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+    },
+  })
+  return client
+}

@@ -1010,3 +1010,70 @@
     font-size: 8px;
   }
 }
+
+
+.local-entry-existing {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid #e8eee6;
+}
+
+.local-entry-existing > strong {
+  margin-bottom: 3px;
+  color: #7a8c7e;
+  font-size: 9px;
+}
+
+.local-entry-existing > button {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid #e5ece3;
+  border-radius: 8px;
+  background: #fff;
+  color: #5e7563;
+  text-align: left;
+  font-size: 9px;
+}
+
+.local-entry-existing > button:hover {
+  border-color: #cfdccc;
+  background: #f4f8f2;
+}
+
+.local-entry-existing > button > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.local-entry-existing > button > small {
+  flex: 0 0 auto;
+  color: #a0aaa2;
+  font-size: 8px;
+}
+
+.local-cloud-cancel {
+  display: block;
+  margin: 11px auto 0;
+  border: 0;
+  background: transparent;
+  color: #859389;
+  font-size: 10px;
+}
+
+.local-cloud-cancel:hover {
+  color: #4e6e55;
+  text-decoration: underline;
+}
+
+.local-cloud-card .primary {
+  width: 100%;
+}

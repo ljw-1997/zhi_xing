@@ -1,7 +1,7 @@
 import JSZip from 'jszip'
 import type { KnowledgeDocument, KnowledgeFolder, TiptapDocument } from '../types'
 import type { DailyRecord } from './dailyRecords'
-import { inspectBackup, type PreparedBackup } from './backup'
+import type { PreparedBackup } from './backup'
 import { MAX_ATTACHMENT_BYTES } from './attachmentLimits'
 import { encodeStorageFileName, getStoredAttachmentDisplayName, normalizeAttachmentFileName, resolveAttachmentContentType } from './attachmentValidation'
 
@@ -411,7 +411,7 @@ export async function deleteLocalAttachment(workspaceId: string, attachmentId: s
   await done(transaction)
 }
 
-function rewriteMediaPaths<T>(value: T, map: Map<string, string>, mode: 'to-local' | 'to-archive', workspaceId: string): T {
+export function rewriteMediaPaths<T>(value: T, map: Map<string, string>, mode: 'to-local' | 'to-archive', workspaceId: string): T {
   if (Array.isArray(value)) return value.map((item) => rewriteMediaPaths(item, map, mode, workspaceId)) as T
   if (!value || typeof value !== 'object') return value
   const output: Record<string, unknown> = {}
@@ -419,7 +419,8 @@ function rewriteMediaPaths<T>(value: T, map: Map<string, string>, mode: 'to-loca
     if (key === 'path' && typeof entry === 'string') {
       if (mode === 'to-local') {
         const relativePath = entry.startsWith(workspaceId + '/') ? entry.slice(workspaceId.length + 1) : entry
-        output[key] = map.get(relativePath) ?? entry
+        const attachmentId = map.get(relativePath)
+        output[key] = attachmentId ? 'local:' + attachmentId : entry
       } else if (entry.startsWith('local:')) {
         output[key] = map.get(entry.slice(6)) ?? entry
       } else output[key] = entry
@@ -475,6 +476,7 @@ export async function importLocalBackup(file: File): Promise<LocalWorkspace> {
   catch { throw new Error('备份清单格式无效。') }
   const sourceUserId = manifest.source_user_id
   if (typeof sourceUserId !== 'string' || !/^[0-9a-f-]{36}$/i.test(sourceUserId)) throw new Error('备份中缺少有效的数据来源标识。')
+  const { inspectBackup } = await import('./backup')
   const prepared = await inspectBackup(file, sourceUserId)
   const displayName = prepared.profile?.display_name?.trim() || '导入的本机空间'
   const timestamp = nowIso()

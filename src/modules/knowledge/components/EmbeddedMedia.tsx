@@ -4,7 +4,6 @@ import { Node, ResizableNodeView, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react'
 import type { NodeViewProps } from '@tiptap/react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createEmbeddedMediaSignedUrl } from '../services/attachments'
 import { getLocalAttachmentBlob } from '../services/localWorkspace'
 
 export type EmbeddedMediaOptions = {
@@ -51,6 +50,7 @@ function useMediaUrl(
           nextUrl = objectUrl
         } else {
           if (!client) throw new Error('Storage client is unavailable')
+          const { createEmbeddedMediaSignedUrl } = await import('../services/attachments')
           nextUrl = await createEmbeddedMediaSignedUrl(client, userId, documentId, path, downloadName)
         }
         if (!cancelled) {
@@ -284,6 +284,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
             localObjectUrl = imageUrl
           } else {
             if (!client) throw new Error('Storage client is unavailable')
+            const { createEmbeddedMediaSignedUrl } = await import('../services/attachments')
             imageUrl = await createEmbeddedMediaSignedUrl(client, userId, getDocumentId(), path)
           }
           if (!destroyed) image.src = imageUrl
