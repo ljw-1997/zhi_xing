@@ -493,12 +493,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       if (requestId === searchIndexRequestRef.current) setSearchIndexLoading(false)
     })
     return () => {
-      if (requestId === searchIndexRequestRef.current) {
-        searchIndexRequestRef.current += 1
-        setSearchIndexLoading(false)
-      }
+      if (requestId === searchIndexRequestRef.current) searchIndexRequestRef.current += 1
     }
   }, [isSearchActive, searchTextById, client, userId])
+
+  useEffect(() => {
+    if (isSearchActive) return
+    setSearchIndexLoading(false)
+    setSearchIndexError('')
+    setSearchTextById(null)
+  }, [isSearchActive])
 
   const visibleDocuments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase()
