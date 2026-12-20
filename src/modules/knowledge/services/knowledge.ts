@@ -8,7 +8,7 @@ import {
 } from '../types'
 
 const DOCUMENT_LIST_COLUMNS = 'id,user_id,folder_id,title,summary,tags,is_favorite,is_archived,is_pinned,version,created_at,updated_at'
-const DOCUMENT_COLUMNS = DOCUMENT_LIST_COLUMNS + ',content_json'
+const DOCUMENT_COLUMNS = 'id,user_id,folder_id,title,summary,tags,is_favorite,is_archived,is_pinned,version,created_at,updated_at,content_json'
 const DOCUMENT_LIST_PAGE_SIZE = 200
 const DOCUMENT_CONTENT_PAGE_SIZE = 50
 
