@@ -484,13 +484,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setSearchIndexLoading(true)
     setSearchIndexError('')
     void listKnowledgeDocumentSearchTexts(client, userId).then((searchText) => {
-      if (requestId === searchIndexRequestRef.current) setSearchTextById(searchText)
+      if (requestId === searchIndexRequestRef.current) {
+        setSearchTextById(searchText)
+        setSearchIndexLoading(false)
+      }
     }).catch((searchError: unknown) => {
       if (requestId === searchIndexRequestRef.current) {
         setSearchIndexError('全文搜索内容加载失败：' + getErrorMessage(searchError))
+        setSearchIndexLoading(false)
       }
-    }).finally(() => {
-      if (requestId === searchIndexRequestRef.current) setSearchIndexLoading(false)
     })
     return () => {
       if (requestId === searchIndexRequestRef.current) searchIndexRequestRef.current += 1
