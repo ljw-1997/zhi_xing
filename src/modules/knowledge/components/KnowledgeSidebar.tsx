@@ -22,7 +22,6 @@ type KnowledgeSidebarProps = {
   onOpenFolderDialog: (folder?: KnowledgeFolder) => void
   onDeleteFolder: (folder: KnowledgeFolder) => void
   onSignOut: () => void
-  onOpenMobileList: () => void
   mobileFileDrawerOpen: boolean
   onCloseMobileFileDrawer: () => void
   isOnline: boolean
@@ -44,7 +43,6 @@ export function KnowledgeSidebar({
   onOpenFolderDialog,
   onDeleteFolder,
   onSignOut,
-  onOpenMobileList,
   mobileFileDrawerOpen,
   onCloseMobileFileDrawer,
   isOnline,
