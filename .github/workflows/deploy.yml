@@ -36,6 +36,7 @@ jobs:
         run: npm run test:e2e
       - name: Validate Supabase frontend configuration
         env:
+          VITE_BASE_PATH: /zhi_xing/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
