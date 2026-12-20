@@ -793,7 +793,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       .subscribe()
 
     return () => { void client.removeChannel(channel) }
-  }, [client, session.access_token, userId, refresh, clearDocumentDraft, setDocumentConflict])
+  }, [client, session.access_token, userId, refresh, applyDocumentRecord, clearDocumentDraft, setDocumentConflict])
 
   useEffect(() => {
     if (loading) return
