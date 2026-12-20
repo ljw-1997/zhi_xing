@@ -72,12 +72,11 @@ begin
      where schemaname = 'public'
        and tablename = v_table
        and roles @> array['authenticated']::name[]
-       and coalesce(qual, '') like '%auth.uid%'
        and (
-         (cmd = 'SELECT' and qual is not null)
-         or (cmd = 'INSERT' and with_check is not null)
-         or (cmd = 'UPDATE' and qual is not null and with_check is not null)
-         or (cmd = 'DELETE' and qual is not null)
+         (cmd = 'SELECT' and qual like '%auth.uid%')
+         or (cmd = 'INSERT' and with_check like '%auth.uid%')
+         or (cmd = 'UPDATE' and qual like '%auth.uid%' and with_check like '%auth.uid%')
+         or (cmd = 'DELETE' and qual like '%auth.uid%')
        );
     if v_count <> 4 then
       raise exception 'Expected four owner-scoped CRUD policies on public.%, found %', v_table, v_count;
