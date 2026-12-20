@@ -1,8 +1,12 @@
 # 知行（zhi_xing）
 
-个人知识与信息管理网站。前端使用 GitHub Pages，身份认证、数据库和文件存储由 Supabase 提供；不使用 Cloudflare，不自建服务器。
+个人知识与信息管理网站。前端通过 GitHub Pages 提供静态应用；既可使用不依赖云端的本机空间，也可选择通过 Supabase 登录使用独立云端空间。不使用 Cloudflare，不自建服务器。
 
 ## 当前能力
+
+- 本机独立空间（第一阶段）：无需 Supabase 配置或账号即可创建本机空间，笔记、文件夹、日常记录与附件保存在独立 IndexedDB 数据库；支持富文本、图片/附件本机读取、下载和删除。
+- 本机 ZIP 导入/导出：可将现有云端完整 ZIP v2 导入为本机空间；导出本机 ZIP v2，兼容现有备份文件清单和 SHA-256 校验。云端空间和本机空间目前相互独立，跨模式迁移通过 ZIP 完成，自动双向同步尚未实现。
+- PWA 离线应用壳：首次联网访问并成功安装 Service Worker 后，缓存应用入口及构建资源；之后可在断网状态重新打开已缓存的应用并进入本机空间。首次访问/首次缓存仍需要网络。
 
 - 登录后进入个人工作空间，包含独立的「知识库」和「日常记录」两个模块；未登录时显示品牌登录页。
 - 个人账号登录，不开放公开注册；已登录会话刷新后直接恢复知识库。
@@ -15,7 +19,7 @@
 - 正文内可插入图片和文件附件；图片支持拖拽四角按比例调整尺寸，删除媒体节点并成功同步正文后会清理对应私有 Storage 对象。
 - 约 0.9 秒防抖自动保存、手动保存和 Ctrl/⌘ + S。
 - Supabase Realtime 多端变更通知及版本冲突提示。
-- IndexedDB 本机离线草稿，重新打开时支持恢复；联网后按版本号保护同步。
+- 云端工作区保留 IndexedDB 离线草稿，重新打开时支持恢复；联网后按版本号保护同步。该草稿机制与新的完整本机空间使用不同数据库，互不覆盖。
 - PC / 手机响应式工作台；手机端采用 Obsidian 式单视图、左侧文件抽屉与顶部文件/列表/搜索/更多入口；收藏和归档通过文件抽屉访问，更多面板保留数据与备份及账号操作；桌面端保留原双栏工作台。
 - 编辑区支持弹窗式大屏编辑：列表展开/折叠进入时布局一致；标题、属性与格式工具栏封闭吸附于弹窗顶部；手机端铺满可用视口。
 - 日常记录：按日期建立每日一条纯文本记录，提供月历、已有记录标记、自动保存、离线草稿和版本冲突保护。
@@ -29,6 +33,11 @@
 
 ## 技术栈
 
+- IndexedDB：本机空间完整数据主库与云端工作区离线草稿。
+- Service Worker + Cache Storage：缓存静态应用壳，支持首次缓存完成后的离线重新启动。
+- JSZip：本机和云端 ZIP v2 备份导入/导出。
+
+
 - React + TypeScript + Vite：浏览器端应用。
 - Supabase Auth：个人登录。
 - Supabase PostgreSQL：个人资料、文件夹和文章数据。
@@ -41,12 +50,14 @@
 需要 Node.js 22。
 
 1. 执行 npm ci。
-2. 复制 .env.example 为 .env.local，填写 Supabase URL 和 Publishable Key。
+2. 本机空间可直接使用，不需要 Supabase 环境变量；若要运行云端账号模式，再复制 .env.example 为 .env.local 并填写 Supabase URL 与 Publishable Key。
 3. 执行 npm run dev。
 
 质量检查：npm test、npm run typecheck、npm run build；依赖安全检查：npm audit --audit-level=high。仓库已提交 package-lock.json 锁定依赖版本；GitHub Actions 使用 npm ci，并执行上述自动化检查。
 
 ## 首次配置
+
+本机空间无需 Supabase 项目即可使用。若需要云端账号模式，再执行以下配置：
 
 1. Supabase Authentication → Users 中创建唯一个人账号。
 2. 创建账号后，在 Auth 设置中关闭公开注册。
@@ -65,7 +76,7 @@
 
 ## 安全
 
-这是公开仓库。前端代码、项目 URL 和 Publishable Key 均可能被查看；个人数据必须由 Supabase RLS 保护。不得提交 Secret Key、Service Role Key、数据库密码、个人备份或私密知识库内容。
+这是公开仓库。前端代码、项目 URL 和 Publishable Key 均可能被查看；云端个人数据由 Supabase RLS 保护。本机模式数据保存在浏览器 IndexedDB，不会由应用加密；清理浏览器站点数据、设备丢失或存储回收可能造成数据丢失，必须定期导出 ZIP 并妥善保管。不得提交 Secret Key、Service Role Key、数据库密码、个人备份或私密知识库内容。
 
 
 ## 工程质量与审计

@@ -5,7 +5,7 @@
 - GitHub：ljw-1997/zhi_xing（公开仓库，main）
 - Supabase：zhi_xing；Project Ref nmaljzkxfaqnmwkdhscg；区域 eu-west-1
 - 网站地址：https://ljw-1997.github.io/zhi_xing/
-- 约束：不使用 Cloudflare；优先免费工具；PC 和手机浏览器共用同一云端数据。
+- 约束：不使用 Cloudflare；优先免费工具；保留 PC/手机云端共享，同时新增不依赖云端的本机独立空间。本机空间和云端空间当前通过 ZIP 手动迁移，双向自动同步尚未实现。
 
 ## 1. 产品目标
 
@@ -17,15 +17,21 @@
 
 PC / 手机浏览器
 → HTTPS
-GitHub Pages（React + TypeScript + Vite 静态站点）
-→ Supabase JS SDK + Publishable Key + 用户 JWT
+GitHub Pages（React + TypeScript + Vite 静态站点；Service Worker 缓存应用壳）
+
+本机独立模式：
+React 工作区 → IndexedDB（本机空间、文件夹、笔记、日常记录、附件 Blob）
+不请求 Supabase；数据仅在当前浏览器/设备。首次访问并缓存应用壳后，可离线重新启动。
+
+云端账号模式：
+React 工作区 → Supabase JS SDK + Publishable Key + 用户 JWT
 Supabase 项目 zhi_xing（eu-west-1）
 - Auth：身份认证与会话刷新
-- PostgreSQL：个人资料（profiles）、知识文档（knowledge_documents）和文件夹（knowledge_folders）；标签保存在文档记录中
-- Realtime：按用户过滤的 Postgres Changes（新增/更新通知）
+- PostgreSQL：个人资料、文档、文件夹、日常记录
+- Realtime：按用户过滤的 Postgres Changes
 - Storage：私有附件桶，按用户目录授权
 
-GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据。浏览器直连 Supabase；数据库和 Storage 通过 RLS 与对象策略授权。
+本机与云端当前为两套独立数据空间，通过兼容 ZIP v2 备份导入/导出迁移；尚无自动双向同步、统一冲突队列或账号绑定迁移向导。GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据。
 
 ## 3. 技术选型
 
@@ -40,8 +46,8 @@ GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据�
 | 富文本 | Tiptap 3.x OSS | StarterKit 基础工具栏，持久化 ProseMirror JSONB |
 | 动效 | CSS | 页面/面板/列表/弹窗轻量过渡，并尊重 prefers-reduced-motion |
 | 托管 | GitHub Pages + Actions | main 推送后自动构建发布 |
-| 本地缓存 | IndexedDB（已实现） | 设备本地离线草稿和恢复提示；云端仍为主副本 |
-| 备份 | 浏览器端 ZIP（已实现） | JSON、私有附件二进制、版本化 manifest、SHA-256 和校验预览 |
+| 本机数据库 | IndexedDB（第一阶段已实现） | 本机工作区完整数据主库；与云端草稿数据库分离 |
+| 备份 | 浏览器端 ZIP v2（已实现） | 云端/本机均可导入导出文件夹、笔记、日常记录与附件 Blob，使用 manifest 和 SHA-256 校验 |
 
 不引入 Cloudflare、付费主机、自建 API 服务器。浏览器端不得存放服务端私钥。
 
@@ -243,3 +249,16 @@ public schema 新建对象默认不给 anon、authenticated、service_role 权�
 ## 日常记录模块（Stage 65）
 
 日常记录是与知识库并列的独立模块。每个用户每天最多一条记录，使用 daily_records 独立数据表，日期列为 PostgreSQL date（YYYY-MM-DD）而非 UTC 时间戳；文本内容为纯文本，不依赖 Tiptap、笔记文件夹、标签、收藏或附件。页面由月历和单个多行文本框组成，有内容的日期显示圆点。停止输入约 0.9 秒后自动保存；本机 IndexedDB 按账号与日期保存草稿，云端版本冲突时要求用户明确选择云端或本机版本。旧版 ZIP（format_version 1）不含日常记录，恢复时保留现有日常记录；新版 ZIP（format_version 2）包含 daily_records.json，使用 SECURITY INVOKER restore_personal_snapshot 将笔记、文件夹和日常记录在同一事务中恢复。数据表启用 owner-scoped RLS。无 Storage 附件、富文本、心情、标签或统计功能。
+
+
+## 10. 本机优先架构第一阶段（Stage 66）
+
+本阶段在保留既有 Supabase 云端账号工作区的前提下，新增可独立运行的本机空间。入口位于未登录首页：用户可以直接创建本机空间，或导入已有的知行 ZIP v2。
+
+- 本机数据库名称为 `zhi-xing-workspace`，独立于旧的 `zhi-xing-local` 云端编辑草稿库；对象存储包含 workspaces、folders、documents、daily_records、attachments 与 sync_outbox（同步队列结构已预留，当前尚未启用自动同步）。
+- 本机身份使用独立 UUID，不依赖 Supabase Auth。导入 ZIP 时将原云端 user_id 映射为新的本机 workspace ID，并将正文嵌入媒体路径映射为 local attachment ID。
+- 本机模式复用 Tiptap 编辑器与已有的媒体节点；附件以 Blob 保存在 IndexedDB，通过本机 Object URL 读取，不生成 Supabase Storage 签名 URL。
+- 本机 ZIP 导出保持 format_version 2 数据形状，可包含文件夹、富文本笔记、日常记录、个人资料及附件二进制；导入继续复用原 ZIP 路径/大小/记录数/SHA-256 校验。
+- Service Worker 在首次联网访问时缓存应用入口和生产静态资源，Cache Storage 在后续断网访问时返回应用壳。首次安装/首次资源缓存必须先联网。
+- 本机空间与云端账号空间当前互相独立；跨模式迁移采用 ZIP。自动双向同步、账号绑定、Outbox 消费、跨设备冲突处理、加密和本机存储恢复机制尚未实现。IndexedDB 不由应用加密，浏览器站点数据清理可能删除本机数据；必须定期导出 ZIP。
+- 当前自动化构建覆盖 TypeScript/Vite 与现有单元测试；仍需真实浏览器验证首次在线 Service Worker 安装、离线硬刷新、图片/附件导入和重载、多次编辑/删除、浏览器存储容量以及 iOS Safari/Android Chrome 行为。

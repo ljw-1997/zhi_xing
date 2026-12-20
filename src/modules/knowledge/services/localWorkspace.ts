@@ -3,7 +3,7 @@ import type { KnowledgeDocument, KnowledgeFolder, TiptapDocument } from '../type
 import type { DailyRecord } from './dailyRecords'
 import { inspectBackup, type PreparedBackup } from './backup'
 import { MAX_ATTACHMENT_BYTES } from './attachmentLimits'
-import { getStoredAttachmentDisplayName, resolveAttachmentContentType } from './attachmentValidation'
+import { encodeStorageFileName, getStoredAttachmentDisplayName, normalizeAttachmentFileName, resolveAttachmentContentType } from './attachmentValidation'
 
 const DATABASE_NAME = 'zhi-xing-workspace'
 const DATABASE_VERSION = 1
@@ -259,7 +259,7 @@ export async function createLocalDocument(workspaceId: string, folderId: string 
 export async function saveLocalDocument(
   workspaceId: string,
   documentId: string,
-  patch: Pick<KnowledgeDocument, 'title' | 'content_json' | 'tags'>,
+  patch: Pick<KnowledgeDocument, 'title' | 'content_json' | 'tags' | 'folder_id'>,
 ): Promise<KnowledgeDocument> {
   const db = await openDatabase()
   const transaction = db.transaction([STORES.documents, STORES.workspaces], 'readwrite')
@@ -366,10 +366,11 @@ export async function saveLocalAttachment(
       transaction.abort()
       return
     }
+    const safeName = normalizeAttachmentFileName(file.name)
     attachment = {
       id: makeId(), user_id: workspaceId, document_id: documentId,
-      relative_path: documentId + '/' + makeId() + '-' + file.name.replace(/[\\/]/g, '_'),
-      name: file.name, content_type: contentType, size: file.size, blob: file,
+      relative_path: documentId + '/' + makeId() + '-' + encodeStorageFileName(safeName),
+      name: safeName, content_type: contentType, size: file.size, blob: file,
       created_at: nowIso(),
     }
     transaction.objectStore(STORES.attachments).add(attachment)

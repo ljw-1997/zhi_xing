@@ -42,6 +42,9 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   const [snapshot, setSnapshot] = useState<LocalWorkspaceSnapshot | null>(null)
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
+  const [folderFilterId, setFolderFilterId] = useState<string | null>(null)
+  const [folderId, setFolderId] = useState<string | null>(null)
+  const folderIdRef = useRef<string | null>(null)
   const [title, setTitle] = useState('')
   const titleRef = useRef('')
   const [contentJson, setContentJson] = useState<TiptapDocument>({ type: 'doc', content: [{ type: 'paragraph' }] })
@@ -59,6 +62,8 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   const [dailySaveStatus, setDailySaveStatus] = useState<SaveStatus>('saved')
   const [dailyError, setDailyError] = useState('')
   const savePromiseRef = useRef<Promise<boolean> | null>(null)
+  const snapshotRef = useRef<LocalWorkspaceSnapshot | null>(null)
+  snapshotRef.current = snapshot
   const [loadedDailyDate, setLoadedDailyDate] = useState('')
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({})
 
@@ -66,6 +71,9 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     () => snapshot?.documents.find((item) => item.id === selectedDocumentId) ?? null,
     [snapshot?.documents, selectedDocumentId],
   )
+  const visibleDocuments = useMemo(() => folderFilterId
+    ? (snapshot?.documents ?? []).filter((item) => item.folder_id === folderFilterId)
+    : snapshot?.documents ?? [], [folderFilterId, snapshot?.documents])
 
   const refreshSnapshot = useCallback(async (preferredId?: string | null) => {
     const next = await getLocalWorkspaceSnapshot(workspaceId)
@@ -82,6 +90,8 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     setContentJson(contentRef.current)
     tagsRef.current = [...(selected?.tags ?? [])]
     setTags(tagsRef.current)
+    folderIdRef.current = selected?.folder_id ?? null
+    setFolderId(folderIdRef.current)
     setError('')
     return next
   }, [workspaceId])
@@ -100,6 +110,8 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
       setContentJson(contentRef.current)
       tagsRef.current = [...(first?.tags ?? [])]
       setTags(tagsRef.current)
+      folderIdRef.current = first?.folder_id ?? null
+      setFolderId(folderIdRef.current)
     }).catch((loadError) => {
       if (active) setError(loadError instanceof Error ? loadError.message : '无法读取本机空间。')
     })
@@ -137,6 +149,11 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   const persistCurrentDocument = useCallback(async (): Promise<boolean> => {
     const documentId = selectedDocumentIdRef.current
     if (!documentId) return true
+    const savedDocument = snapshotRef.current?.documents.find((item) => item.id === documentId)
+    if (savedDocument && savedDocument.title === titleRef.current.trim() &&
+      JSON.stringify(savedDocument.content_json) === JSON.stringify(contentRef.current) &&
+      JSON.stringify(savedDocument.tags ?? []) === JSON.stringify(tagsRef.current) &&
+      savedDocument.folder_id === folderIdRef.current) return true
     if (savePromiseRef.current) return savePromiseRef.current
     const saveTitle = titleRef.current.trim()
     if (!saveTitle) {
@@ -152,6 +169,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
           title: saveTitle,
           content_json: saveContent,
           tags: saveTags,
+          folder_id: folderIdRef.current,
         })
         setSnapshot((current) => current ? ({
           ...current,
@@ -176,7 +194,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     if (!activeDocument) return
     const timer = window.setTimeout(() => { void persistCurrentDocument() }, 450)
     return () => window.clearTimeout(timer)
-  }, [activeDocument?.id, title, contentJson, tags, persistCurrentDocument])
+  }, [activeDocument?.id, title, contentJson, tags, folderId, persistCurrentDocument])
 
   useEffect(() => {
     if (activeSection !== 'daily') return
@@ -220,6 +238,8 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     const saved = await persistCurrentDocument()
     if (!saved) return
     const next = snapshot?.documents.find((item) => item.id === documentId)
+    folderIdRef.current = next?.folder_id ?? null
+    setFolderId(folderIdRef.current)
     selectedDocumentIdRef.current = documentId
     setSelectedDocumentId(documentId)
     titleRef.current = next?.title ?? ''
@@ -235,7 +255,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
     const saved = await persistCurrentDocument()
     if (!saved) return
     try {
-      const created = await createLocalDocument(workspaceId)
+      const created = await createLocalDocument(workspaceId, folderFilterId)
       await refreshSnapshot(created.id)
       setActiveSection('notes')
     } catch (createError) {
@@ -327,12 +347,22 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
   async function removeFolder(folderId: string, folderName: string) {
     if (!window.confirm('删除文件夹「' + folderName + '」？其中的笔记会保留并移至未分类。')) return
     await deleteLocalFolder(workspaceId, folderId)
+    if (folderFilterId === folderId) setFolderFilterId(null)
+    if (folderIdRef.current === folderId) {
+      folderIdRef.current = null
+      setFolderId(null)
+    }
     await refreshSnapshot(selectedDocumentIdRef.current)
   }
 
   function changeTitle(value: string) {
     titleRef.current = value
     setTitle(value)
+  }
+
+  function changeFolder(value: string) {
+    folderIdRef.current = value || null
+    setFolderId(folderIdRef.current)
   }
 
   function changeContent(value: TiptapDocument) {
@@ -369,14 +399,15 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
         <button type="button" className="local-create-folder" onClick={() => void createFolder()}><FolderPlus size={14}/>新建文件夹</button>
         <div className="local-folder-list">
           <div className="local-folder-heading"><Folder size={13}/>文件夹</div>
-          {snapshot?.folders.map((folder) => <div className="local-folder-row" key={folder.id}>
-            <span>{folder.name}</span>
-            <button type="button" onClick={() => void removeFolder(folder.id, folder.name)} aria-label={'删除文件夹 ' + folder.name}><Trash2 size={12}/></button>
+          <button type="button" className={folderFilterId === null ? 'local-folder-row active' : 'local-folder-row'} onClick={() => setFolderFilterId(null)}><span>全部笔记</span></button>
+          {snapshot?.folders.map((folder) => <div className={folderFilterId === folder.id ? 'local-folder-row active' : 'local-folder-row'} key={folder.id}>
+            <button type="button" className="local-folder-select" onClick={() => setFolderFilterId(folder.id)}>{folder.name}</button>
+            <button type="button" className="local-folder-remove" onClick={() => void removeFolder(folder.id, folder.name)} aria-label={'删除文件夹 ' + folder.name}><Trash2 size={12}/></button>
           </div>)}
           {!snapshot?.folders.length && <p className="local-muted">尚未创建文件夹</p>}
         </div>
         <div className="local-document-list">
-          {snapshot?.documents.map((document) => <button
+          {visibleDocuments.map((document) => <button
             type="button"
             key={document.id}
             className={document.id === selectedDocumentId ? 'local-document-item selected' : 'local-document-item'}
@@ -386,7 +417,7 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
             <span>{previewText(document)}</span>
             <small>{new Date(document.updated_at).toLocaleDateString('zh-CN')}</small>
           </button>)}
-          {!snapshot?.documents.length && <div className="local-empty"><BookOpenText size={23}/><b>还没有笔记</b><span>创建第一篇本机笔记。</span></div>}
+          {!visibleDocuments.length && <div className="local-empty"><BookOpenText size={23}/><b>还没有笔记</b><span>创建第一篇本机笔记。</span></div>}
         </div>
       </aside>
 
@@ -394,6 +425,10 @@ export function LocalWorkspace({ workspaceId, onExit }: Props) {
         {activeDocument ? <>
           <div className="local-note-heading">
             <input value={title} onChange={(event) => changeTitle(event.target.value)} maxLength={180} aria-label="笔记标题" placeholder="无标题笔记"/>
+            <select className="local-note-folder-select" aria-label="笔记文件夹" value={folderId ?? ''} onChange={(event) => changeFolder(event.target.value)}>
+              <option value="">未分类</option>
+              {snapshot?.folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+            </select>
             <div className="local-note-heading-actions">
               <span className="local-save-state"><Check size={13}/>{statusLabel}</span>
               <button type="button" className="local-delete-note" onClick={() => void removeNote()}><Trash2 size={14}/>删除</button>

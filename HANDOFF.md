@@ -587,3 +587,20 @@ The five-item mobile bottom navigation has been fully removed from JSX and its d
 工作空间新增与知识库并列的「日常记录」模块。每个用户每天最多一条记录，按 PostgreSQL date 存储；界面为月历 + 纯文本多行输入框，不使用 Tiptap、文件夹、标签、心情或附件。已有内容的日期显示圆点；支持月份切换、今天快捷返回、约 0.9 秒自动保存、IndexedDB 账号/日期隔离草稿、版本冲突时手动选择云端/本机内容，以及删除当天记录。
 
 生产 Supabase 已应用 migration 20261220004318_create_daily_records；daily_records 表启用 RLS，SELECT/INSERT/UPDATE/DELETE 均限定 auth.uid() = user_id，record_date + user_id 唯一。新 ZIP 为 format_version 2，新增 data/daily_records.json；旧 format_version 1 导入不删除/覆盖当前日常记录；重置个人数据会清空日常记录。通过 SECURITY INVOKER restore_personal_snapshot 调用原 restore_knowledge_snapshot 并在同一事务内替换日常记录。未修改既有笔记行、附件 Storage 对象或历史迁移。CI 与 Pages 发布结果待本阶段完成。
+
+
+## Current handoff — Stage 66 — 本机优先工作区基础
+
+新增独立「本机空间」入口，不需要 Supabase 客户端、云端登录或在线数据库即可创建本机空间。主要数据保存在独立 IndexedDB 数据库 `zhi-xing-workspace`；旧的 `zhi-xing-local` 继续只承担云端账号模式的离线草稿，不会被本机数据层升级或覆盖。
+
+本机模式当前支持：
+- 文件夹创建/删除；笔记创建、Tiptap 富文本编辑、本机自动保存和删除。
+- 日常记录按日期本机保存。
+- 正文图片/附件及独立附件清单的 Blob 本机保存、预览/下载/删除；媒体节点路径使用 `local:<attachmentId>`，不需要 Supabase 签名 URL。
+- 从既有云端 ZIP v2 导入；将原 `user_id` 映射为新本机 workspace UUID，并将正文媒体路径转换为本机附件 ID。
+- 导出兼容的 ZIP v2，包含笔记、文件夹、日常记录、个人资料和附件二进制。
+- PWA Service Worker + Cache Storage 缓存应用 shell 和静态资源；首次联网并完成安装缓存后，可断网重启应用。
+
+云端账号工作区仍保留原有 Supabase Auth/Postgres/Storage 逻辑，未对生产数据库、RLS、Storage 或云端用户数据执行修改。本机与云端现在是两个独立空间，跨模式迁移通过 ZIP 完成；自动双向同步、连接账号后的合并/冲突处理尚未实现。本机 IndexedDB 不由应用加密，浏览器清理站点数据仍可能导致数据丢失，用户应定期保存 ZIP 备份。
+
+验证：commit `6e702f0139d552d60c695ce1567359160a0c7bf2` 对应 GitHub Actions Run 50581283186 已全部成功（22/22 tests、npm audit 0 vulnerabilities、严格 TypeScript/Vite build、Pages deploy）。自动化 CI 不等于设备验收；Service Worker 首次安装、离线硬刷新、附件导入重载及 iOS/Android 实机测试仍待完成。

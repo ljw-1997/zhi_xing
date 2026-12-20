@@ -932,3 +932,81 @@
     gap: 3px;
   }
 }
+
+
+.local-folder-row.active {
+  background: #eaf1e9;
+  color: #355744;
+  font-weight: 650;
+}
+
+.local-folder-select {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.local-folder-remove {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #a0aaa1;
+}
+
+.local-folder-remove:hover {
+  background: #fff1ed;
+  color: #a76053;
+}
+
+.local-note-folder-select {
+  max-width: 150px;
+  min-width: 90px;
+  height: 31px;
+  padding: 0 8px;
+  border: 1px solid #e5ebe2;
+  border-radius: 8px;
+  outline: 0;
+  background: #fbfcfa;
+  color: #718275;
+  font-size: 9px;
+}
+
+.local-note-folder-select:focus-visible {
+  border-color: #9bb99b;
+  outline: 2px solid #dcebdd;
+  outline-offset: 1px;
+}
+
+@media (max-width: 760px) {
+  .local-folder-select {
+    width: auto;
+    max-width: 120px;
+    flex: 0 1 auto;
+  }
+
+  .local-folder-remove {
+    display: none;
+  }
+
+  .local-note-folder-select {
+    max-width: 98px;
+    min-width: 70px;
+    height: 28px;
+    padding-inline: 5px;
+    font-size: 8px;
+  }
+}

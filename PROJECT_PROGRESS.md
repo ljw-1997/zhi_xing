@@ -761,3 +761,18 @@
 - [x] ZIP 备份升级为 format_version 2，新增 daily_records.json；旧版 format_version 1 导入时保留当前日常记录。个人数据重置则同时清除笔记和日常记录。
 - [x] 更新产品与交接文档；未修改既有笔记表数据、Storage 对象、RLS 策略或历史迁移。
 - [ ] 完成 npm test、npm audit、严格 TypeScript/Vite 生产构建、GitHub Pages 部署及线上 SHA 核对；真实手机触控/视觉验收仍需设备完成。
+
+
+## Stage 66 — 本机优先工作区基础（2026-12-20）
+
+- [x] 新增独立 IndexedDB 数据库 `zhi-xing-workspace`，不升级或复用现有云端草稿数据库；对象存储为 workspaces、folders、documents、daily_records、attachments、sync_outbox。
+- [x] 首页新增「创建本机空间」与「导入现有知行 ZIP 备份」入口；本机模式不需要 Supabase URL、Publishable Key、云端登录或在线数据库。
+- [x] 本机知识库实现文件夹创建/删除、笔记新建、富文本编辑、删除及本机自动保存；日常记录按日期存取纯文本。
+- [x] 图片与附件 Blob 存入本机 IndexedDB；Tiptap 媒体节点支持 `local:<attachmentId>` 本机路径，通过 Object URL 读取；附件可在本机下载/删除。
+- [x] 现有云端 ZIP v2 可直接导入本机；导入时将 source user ID 映射为新的 local workspace ID，重写嵌入媒体路径；本机空间可导出同格式 ZIP v2。
+- [x] 添加 Service Worker、Web App Manifest 与 Cache Storage；首次联网并完成缓存后，可离线重新加载已缓存的应用 shell。
+- [x] 保留原 Supabase 登录工作区，不修改既有云端表、Storage、RLS、migration 或用户云端数据。
+- [x] 自动化验证：Actions Run 50581283186（commit 6e702f0139d552d60c695ce1567359160a0c7bf2）build 与 deploy 均 success；npm audit 0 vulnerabilities，22/22 tests pass，TypeScript/Vite build success，Pages reported success。
+- [ ] 本机模式和云端模式目前是两套独立空间；自动双向同步、云端账号绑定、Outbox 消费与冲突处理尚未实现。
+- [ ] 本机数据尚未加密；IndexedDB 仍可能被浏览器清理。需要定期导出 ZIP；后续需增加存储估算/持久化状态/恢复提示。
+- [ ] 需要在真实 Chrome/Firefox/Safari 与 iOS Safari/Android Chrome 验收：Service Worker 首次安装、离线硬刷新、ZIP 导入/导出、附件 Blob 重载、存储回收、浏览器重启和大附件容量。
