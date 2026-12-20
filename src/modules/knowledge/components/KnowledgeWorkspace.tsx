@@ -14,6 +14,7 @@ import {
 import {
   beginDocumentRefreshRequest, isCurrentDocumentRefreshRequest,
 } from '../services/documentRefreshRequests'
+import { runDocumentSaveOnce } from '../services/documentSaveRegistry'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
@@ -714,88 +715,82 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     const baseVersion = activeDocument.version
     const sourceDocument = activeDocument
 
-    const task = (async () => {
+    return runDocumentSaveOnce(savingPromisesRef.current, documentId, async () => {
+      let localSaved = false
       try {
-        let localSaved = false
+        await saveOfflineDraft(userId, documentId, baseVersion, saveTitle, saveContent, saveTags)
+        localSaved = true
+        setLocalDraftError('')
+      } catch (draftError) {
+        setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
+        if (!navigator.onLine) return false
+      }
+
+      if (!navigator.onLine) {
+        if (!localSaved) return false
+        setDocumentRecoveryPending(documentId, false)
+        if (showSaveNotice) setNotice('当前离线：修改已保存在本机，联网后会尝试同步。')
+        return true
+      }
+
+      savingDocumentIdsRef.current.add(documentId)
+      setSavingDocumentIds((current) => current.includes(documentId) ? current : [...current, documentId])
+      setError('')
+      try {
+        const updated = await updateKnowledgeDocument(client, userId, sourceDocument, {
+          title: saveTitle,
+          content_json: saveContent,
+          tags: saveTags,
+        })
+        if (!updated) {
+          if (selectedDocumentIdRef.current === documentId) {
+            setDocumentConflict(documentId, true)
+            setError('检测到这篇笔记已在其他窗口或设备更新。本地内容已保留，请载入云端版本或检查本机草稿。')
+          }
+          return false
+        }
+        if (draftRef.current.documentId === documentId) {
+          draftRef.current.version = Math.max(draftRef.current.version, updated.version)
+        }
+        applyDocumentRecord(updated)
+        // Do not write the captured save snapshot back into the editable draft:
+        // newer keystrokes typed during the request must remain pending.
+        setDocumentRecoveryPending(documentId, false)
+
+        const pendingForDocument = stageDocumentMediaCleanup({
+          userId,
+          documentId,
+          previousContent: sourceDocument.content_json,
+          nextContent: saveContent,
+          tracking: {
+            uncommittedPaths: uncommittedMediaPathsRef.current,
+            pendingRemovalPaths: pendingMediaRemovalPathsRef.current,
+          },
+        })
+        if (pendingForDocument.length > 0) {
+          try {
+            await removeEmbeddedMediaObjects(client, userId, documentId, pendingForDocument)
+            completeEmbeddedMediaCleanup(pendingForDocument, pendingMediaRemovalPathsRef.current)
+          } catch (cleanupError) {
+            setError('笔记已保存，但已移除的图片或附件未能从云端清理：' + getErrorMessage(cleanupError))
+          }
+        }
         try {
-          await saveOfflineDraft(userId, documentId, baseVersion, saveTitle, saveContent, saveTags)
-          localSaved = true
+          await deleteOfflineDraftIfMatches(userId, documentId, saveTitle, saveContent, saveTags)
           setLocalDraftError('')
         } catch (draftError) {
-          setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
-          if (!navigator.onLine) return false
+          setLocalDraftError('云端已保存，但本机草稿未能清理：' + getErrorMessage(draftError))
         }
-
-        if (!navigator.onLine) {
-          if (!localSaved) return false
-          setDocumentRecoveryPending(documentId, false)
-          if (showSaveNotice) setNotice('当前离线：修改已保存在本机，联网后会尝试同步。')
-          return true
-        }
-
-        savingDocumentIdsRef.current.add(documentId)
-        setSavingDocumentIds((current) => current.includes(documentId) ? current : [...current, documentId])
-        setError('')
-        try {
-          const updated = await updateKnowledgeDocument(client, userId, sourceDocument, {
-            title: saveTitle,
-            content_json: saveContent,
-            tags: saveTags,
-          })
-          if (!updated) {
-            if (selectedDocumentIdRef.current === documentId) {
-              setDocumentConflict(documentId, true)
-              setError('检测到这篇笔记已在其他窗口或设备更新。本地内容已保留，请载入云端版本或检查本机草稿。')
-            }
-            return false
-          }
-          if (draftRef.current.documentId === documentId) {
-            draftRef.current.version = Math.max(draftRef.current.version, updated.version)
-          }
-          applyDocumentRecord(updated)
-          // Do not write the captured save snapshot back into the editable draft:
-          // newer keystrokes typed during the request must remain pending.
-          setDocumentRecoveryPending(documentId, false)
-
-          const pendingForDocument = stageDocumentMediaCleanup({
-            userId,
-            documentId,
-            previousContent: sourceDocument.content_json,
-            nextContent: saveContent,
-            tracking: {
-              uncommittedPaths: uncommittedMediaPathsRef.current,
-              pendingRemovalPaths: pendingMediaRemovalPathsRef.current,
-            },
-          })
-          if (pendingForDocument.length > 0) {
-            try {
-              await removeEmbeddedMediaObjects(client, userId, documentId, pendingForDocument)
-              completeEmbeddedMediaCleanup(pendingForDocument, pendingMediaRemovalPathsRef.current)
-            } catch (cleanupError) {
-              setError('笔记已保存，但已移除的图片或附件未能从云端清理：' + getErrorMessage(cleanupError))
-            }
-          }
-          try {
-            await deleteOfflineDraftIfMatches(userId, documentId, saveTitle, saveContent, saveTags)
-            setLocalDraftError('')
-          } catch (draftError) {
-            setLocalDraftError('云端已保存，但本机草稿未能清理：' + getErrorMessage(draftError))
-          }
-          if (showSaveNotice && selectedDocumentIdRef.current === documentId) setNotice('已保存到云端')
-          return true
-        } catch (saveError) {
-          setError('云端保存失败；本机草稿已保留。' + getErrorMessage(saveError))
-          return false
-        } finally {
-          savingDocumentIdsRef.current.delete(documentId)
-          setSavingDocumentIds((current) => current.filter((id) => id !== documentId))
-        }
+        if (showSaveNotice && selectedDocumentIdRef.current === documentId) setNotice('已保存到云端')
+        return true
+      } catch (saveError) {
+        setError('云端保存失败；本机草稿已保留。' + getErrorMessage(saveError))
+        return false
       } finally {
-        savingPromisesRef.current.delete(documentId)
+        savingDocumentIdsRef.current.delete(documentId)
+        setSavingDocumentIds((current) => current.filter((id) => id !== documentId))
       }
-    })()
-    savingPromisesRef.current.set(documentId, task)
-    return task
+    })
   }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, applyDocumentRecord, setDocumentConflict, setDocumentRecoveryPending])
 
   useEffect(() => {
