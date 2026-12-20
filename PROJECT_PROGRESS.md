@@ -786,7 +786,7 @@
 - [x] 日常记录升级为 42 格月历，支持月份切换、回到今天、跨月日期选择和已有记录标记。
 - [x] 切换日期/模块、退出本机空间和导出 ZIP 前主动保存当前笔记/日常记录；日期记录加载完成前禁用编辑，避免旧内容误写至新日期。
 - [x] 本机筛选逻辑抽离为纯函数模块，并新增单元测试覆盖标题/正文/标签搜索、归档视图、收藏视图、组合过滤和标签去重排序。
-- [ ] 完成 npm audit、全部单元测试、严格 TypeScript/Vite build；完成后再将 PR 合入 main 并核对 GitHub Pages 部署 SHA。
+- [x] 自动化检查与正式部署完成：Actions Run 50585522206（commit 3d59c5fb145db591e2f581928a9c26cd54b5df3b）与 Run 50585596373（最新 main HEAD e09fcaac5ab69c5765456f5790d38b24e498b89a）均 build/deploy success；npm audit 0 vulnerabilities、29/29 tests pass、Supabase 前端配置校验、TypeScript/Vite 8.4.4 production build、Pages artifact upload 和 deploy 全部成功；Deploy log `Reported success!`，Pages URL 为 https://ljw-1997.github.io/zhi_xing/。
 - [ ] 真实桌面浏览器、iOS Safari 与 Android Chrome 验收搜索、标签输入、属性持久化、月历标记/切换、自动保存、离线重载与 ZIP 附件恢复；CI 不代替 E2E。
 
 
@@ -795,4 +795,4 @@
 
 - [x] Actions Run 50585408607（合并提交 90d0cf80368401451a37cd4c1490cac3c4ae690f）定位失败：npm audit 成功（0 vulnerabilities），25 项既有测试通过，但新增 localDocumentFilters 测试因 Node 22 无法解析 extensionless runtime import 而未加载；build/deploy 被前置测试步骤跳过。
 - [x] 修复 localDocumentFilters.ts 的运行时导入为显式 ../types.ts，修复提交 3d59c5fb145db591e2f581928a9c26cd54b5df3 已合入 main。
-- [ ] 修复提交对应 Actions / Pages 部署结果尚未返回；必须以完整 push workflow 的 npm test、typecheck/build 和 deploy 成功结论为准，不将代码合入视为部署成功。
+- [x] 修复提交 Run 50585522206（commit 3d59c5fb）完整成功；最新 main 文档提交 Run 50585596373（commit e09fcaac）再次完整成功，build 与 deploy jobs 均 success，部署记录 SHA 对齐最新 main HEAD。
