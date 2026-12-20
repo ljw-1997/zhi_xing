@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import JSZip from 'jszip'
 import {
+  createBackupArchive,
   createBackupAttachmentDescriptor,
   generateBackupArchive,
   readBackupArchiveAttachment,
@@ -108,6 +109,96 @@ test('streamed ZIP output also supports the non-file-picker Blob fallback', asyn
   assert.equal(archive.type, 'application/zip')
   const reopened = await JSZip.loadAsync(await archive.arrayBuffer())
   assert.equal(await reopened.file('hello.txt')!.async('string'), 'hello zip')
+})
+
+test('native streaming ZIP writes source Blobs sequentially with valid CRC and UTF-8 names', async () => {
+  const sourceOne = new Blob(['第一份附件内容'.repeat(4000)])
+  const sourceTwo = new Blob([new Uint8Array(256 * 1024).fill(37)])
+  let activeSource = 0
+  let maximumActiveSources = 0
+
+  async function* files() {
+    for (const [path, blob] of [
+      ['attachments/中文资料/第一份.txt', sourceOne],
+      ['attachments/中文资料/second.bin', sourceTwo],
+    ] as const) {
+      activeSource += 1
+      maximumActiveSources = Math.max(maximumActiveSources, activeSource)
+      yield { path, blob }
+      activeSource -= 1
+    }
+  }
+
+  const archive = await createBackupArchive(files())
+  assert.ok(archive instanceof Blob)
+  assert.equal(maximumActiveSources, 1)
+
+  const reopened = await JSZip.loadAsync(await archive.arrayBuffer(), { checkCRC32: true })
+  assert.equal(
+    await reopened.file('attachments/中文资料/第一份.txt')!.async('string'),
+    '第一份附件内容'.repeat(4000),
+  )
+  assert.equal(
+    (await reopened.file('attachments/中文资料/second.bin')!.async('uint8array')).byteLength,
+    256 * 1024,
+  )
+})
+
+test('native streaming ZIP sink applies backpressure and closes after the central directory', async () => {
+  const chunks: Uint8Array[] = []
+  let writesInFlight = 0
+  let maximumWritesInFlight = 0
+  let closed = false
+  let aborted = false
+
+  async function* files() {
+    yield { path: 'data/records.json', blob: new Blob(['{"ok":true}']) }
+    yield { path: 'attachments/sample.bin', blob: new Blob([new Uint8Array(128 * 1024).fill(9)]) }
+  }
+
+  const result = await createBackupArchive(files(), {
+    async write(chunk) {
+      writesInFlight += 1
+      maximumWritesInFlight = Math.max(maximumWritesInFlight, writesInFlight)
+      await new Promise((resolve) => setImmediate(resolve))
+      chunks.push(chunk.slice())
+      writesInFlight -= 1
+    },
+    async close() { closed = true },
+    async abort() { aborted = true },
+  })
+
+  assert.equal(result, null)
+  assert.equal(closed, true)
+  assert.equal(aborted, false)
+  assert.equal(maximumWritesInFlight, 1)
+  const archive = new Blob(chunks, { type: 'application/zip' })
+  const reopened = await JSZip.loadAsync(await archive.arrayBuffer(), { checkCRC32: true })
+  assert.equal(await reopened.file('data/records.json')!.async('string'), '{"ok":true}')
+  assert.equal(
+    (await reopened.file('attachments/sample.bin')!.async('uint8array')).byteLength,
+    128 * 1024,
+  )
+})
+
+test('native streaming ZIP aborts the destination when the archive size limit is exceeded', async () => {
+  let aborted = false
+  let closed = false
+
+  async function* files() {
+    yield { path: 'large.txt', blob: new Blob(['large'.repeat(1024)]) }
+  }
+
+  await assert.rejects(
+    () => createBackupArchive(files(), {
+      async write() {},
+      async close() { closed = true },
+      async abort() { aborted = true },
+    }, 100),
+    /ZIP 文件超过安全上限/,
+  )
+  assert.equal(aborted, true)
+  assert.equal(closed, false)
 })
 
 test('streamed ZIP output aborts the sink when the archive size limit is exceeded', async () => {
