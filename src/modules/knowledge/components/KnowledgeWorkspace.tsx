@@ -456,6 +456,27 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     ? editorBinding.editor
     : null
 
+  const isSearchActive = Boolean(searchQuery.trim())
+
+  useEffect(() => {
+    if (!isSearchActive || searchTextById !== null) return
+    const requestId = ++searchIndexRequestRef.current
+    setSearchIndexLoading(true)
+    setSearchIndexError('')
+    void listKnowledgeDocumentSearchTexts(client, userId).then((searchText) => {
+      if (requestId === searchIndexRequestRef.current) setSearchTextById(searchText)
+    }).catch((searchError: unknown) => {
+      if (requestId === searchIndexRequestRef.current) {
+        setSearchIndexError('全文搜索内容加载失败：' + getErrorMessage(searchError))
+      }
+    }).finally(() => {
+      if (requestId === searchIndexRequestRef.current) setSearchIndexLoading(false)
+    })
+    return () => {
+      if (requestId === searchIndexRequestRef.current) searchIndexRequestRef.current += 1
+    }
+  }, [isSearchActive, searchTextById, client, userId])
+
   const visibleDocuments = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase()
     return documents.filter((document) => {
@@ -466,10 +487,41 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       if (filterMode === 'folder' && document.folder_id !== activeFolderId) return false
       if (filterMode === 'tag' && (!activeTag || !document.tags?.includes(activeTag))) return false
       if (!query) return true
-      const text = document.title + ' ' + documentToPlainText(document.content_json) + ' ' + (document.tags ?? []).join(' ')
+      if (!searchTextById) return false
+      const text = document.title + ' ' + (searchTextById[document.id] ?? '') + ' ' + (document.tags ?? []).join(' ')
       return text.toLocaleLowerCase().includes(query)
     })
-  }, [documents, filterMode, activeFolderId, activeTag, searchQuery])
+  }, [documents, filterMode, activeFolderId, activeTag, searchQuery, searchTextById])
+
+  const pagedDocuments = visibleDocuments.slice(0, visibleNoteLimit)
+  const missingPreviewIds = isSearchActive ? [] : pagedDocuments
+    .filter((document) => !document.summary?.trim() &&
+      previewTexts[document.id]?.version !== document.version &&
+      !previewRequestsRef.current.has(document.id))
+    .map((document) => document.id)
+  const previewRequestKey = missingPreviewIds.join('|')
+
+  useEffect(() => {
+    if (!previewRequestKey) return
+    const ids = previewRequestKey.split('|')
+    ids.forEach((id) => previewRequestsRef.current.add(id))
+    setPreviewLoadingIds((current) => [...new Set([...current, ...ids])])
+    void getKnowledgeDocumentPreviewTexts(client, userId, ids).then((previews) => {
+      setPreviewTexts((current) => {
+        const next = { ...current }
+        for (const preview of previews) {
+          next[preview.id] = { version: preview.version, text: preview.text }
+        }
+        return next
+      })
+    }).catch((previewError: unknown) => {
+      setError('笔记列表预览加载失败：' + getErrorMessage(previewError))
+    }).finally(() => {
+      ids.forEach((id) => previewRequestsRef.current.delete(id))
+      setPreviewLoadingIds((current) => current.filter((id) => !ids.includes(id)))
+    })
+  }, [previewRequestKey, client, userId])
+
 
   const selectedVisibleCount = visibleDocuments.reduce(
     (count, document) => count + (selectedNoteIds.includes(document.id) ? 1 : 0), 0,
@@ -481,6 +533,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setSelectedNoteIds([])
     setNoteSelectionMode(false)
     setShowBulkDeleteDialog(false)
+    setVisibleNoteLimit(30)
   }, [filterMode, activeFolderId, activeTag, searchQuery])
 
   const availableTags = useMemo(
