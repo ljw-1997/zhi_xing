@@ -167,7 +167,13 @@ async function createAuthenticatedPage(viewport = { width: 1280, height: 900 }) 
   await page.getByLabel('邮箱地址').fill(testEmail)
   await page.getByLabel('登录密码').fill('e2e-test-password')
   await page.getByRole('button', { name: /进入个人空间/ }).click()
-  await page.getByRole('navigation', { name: '知识库导航' }).waitFor({ state: 'visible', timeout: 10_000 })
+  if (viewport.width <= 760) {
+    // The desktop sidebar is intentionally hidden on mobile; the app bar is
+    // the visible navigation entry point at this breakpoint.
+    await page.locator('.mobile-appbar').waitFor({ state: 'visible', timeout: 10_000 })
+  } else {
+    await page.getByRole('navigation', { name: '知识库导航' }).waitFor({ state: 'visible', timeout: 10_000 })
+  }
   return { context, page }
 }
 
@@ -286,7 +292,7 @@ test('authenticated workspace loads with isolated mocked Supabase data', async (
 test('mobile workspace has no horizontal overflow', async () => {
   const { context, page } = await createAuthenticatedPage({ width: 390, height: 844 })
   try {
-    await page.getByRole('navigation', { name: '知识库导航' }).waitFor()
+    await page.locator('.mobile-appbar').waitFor({ state: 'visible', timeout: 10_000 })
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
@@ -304,7 +310,7 @@ test('mobile workspace has no horizontal overflow', async () => {
 test('authenticated workspace has no automated WCAG A/AA accessibility violations', async () => {
   const { context, page } = await createAuthenticatedPage()
   try {
-    await page.getByRole('heading', { name: '笔记列表' }).waitFor()
+    await page.locator('.panel-heading .notes-heading-label b').waitFor({ state: 'visible', timeout: 10_000 })
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze()
