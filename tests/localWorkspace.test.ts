@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rewriteMediaPaths } from '../src/modules/knowledge/services/localWorkspace.ts'
+import { rewriteMediaPaths } from '../src/modules/knowledge/services/mediaPathMapping.ts'
 
 test('maps cloud media paths to local attachment IDs', () => {
   const cloudUserId = 'cloud-user'
