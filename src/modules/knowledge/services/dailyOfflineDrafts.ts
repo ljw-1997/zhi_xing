@@ -1,6 +1,4 @@
-const DATABASE_NAME = 'zhi-xing-local'
-const DATABASE_VERSION = 1
-const STORE_NAME = 'offline-drafts'
+import { awaitLocalDraftTransaction, openLocalDraftDatabase, readLocalDraftRequest } from './localDraftDatabase'
 
 export type DailyOfflineDraft = {
   key: string
@@ -61,9 +59,9 @@ export async function saveDailyOfflineDraft(
   baseVersion: number,
   content: string,
 ): Promise<void> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readwrite')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   const draft: DailyOfflineDraft = {
     key: keyFor(userId, recordDate),
     kind: 'daily-record',
@@ -81,25 +79,21 @@ export async function readDailyOfflineDraft(
   userId: string,
   recordDate: string,
 ): Promise<DailyOfflineDraft | null> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readonly')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   const request = transaction.objectStore(STORE_NAME).get(keyFor(userId, recordDate)) as IDBRequest<DailyOfflineDraft | undefined>
-  const draft = await new Promise<DailyOfflineDraft | null>((resolve, reject) => {
-    request.onsuccess = () => {
-      const value = request.result
-      resolve(value?.kind === 'daily-record' ? value : null)
-    }
-    request.onerror = () => reject(request.error ?? new Error('读取日常记录本机草稿失败。'))
-  })
-  await done
-  return draft
+  const [draft] = await Promise.all([
+    readLocalDraftRequest(request, '读取日常记录本机草稿失败。'),
+    done,
+  ])
+  return draft?.kind === 'daily-record' ? draft : null
 }
 
 export async function deleteDailyOfflineDraft(userId: string, recordDate: string): Promise<void> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readwrite')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   transaction.objectStore(STORE_NAME).delete(keyFor(userId, recordDate))
   await done
 }
@@ -110,9 +104,9 @@ export async function deleteDailyOfflineDraftIfMatches(
   content: string,
   baseVersion: number,
 ): Promise<boolean> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readwrite')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   const store = transaction.objectStore(STORE_NAME)
   const request = store.get(keyFor(userId, recordDate)) as IDBRequest<DailyOfflineDraft | undefined>
   const removed = await new Promise<boolean>((resolve, reject) => {
@@ -131,9 +125,9 @@ export async function deleteDailyOfflineDraftIfMatches(
 }
 
 export async function clearDailyOfflineDrafts(userId: string): Promise<void> {
-  const database = await openDatabase()
+  const database = await openLocalDraftDatabase()
   const transaction = database.transaction(STORE_NAME, 'readwrite')
-  const done = transactionDone(transaction)
+  const done = awaitLocalDraftTransaction(transaction)
   const store = transaction.objectStore(STORE_NAME)
   const prefix = userId + ':daily:'
   await new Promise<void>((resolve, reject) => {
