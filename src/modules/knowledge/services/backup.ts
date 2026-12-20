@@ -5,6 +5,10 @@ import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLim
 import { getStoredAttachmentDisplayName, resolveAttachmentContentType } from './attachmentValidation'
 import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
 import { isValidDateKey } from './dailyCalendar'
+import {
+  clearBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
+  type BackupStorageRecovery, type BackupStorageRecoveryFile,
+} from './backupRestoreRecovery'
 
 const BUCKET = 'knowledge-attachments'
 const PAGE_SIZE = 500
