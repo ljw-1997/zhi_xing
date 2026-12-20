@@ -32,7 +32,7 @@ GitHub Actions 的 Pages 构建显式设置 `VITE_BASE_PATH=/zhi_xing/`；Cloudf
 
 ## 静态交付策略
 
-- `public/_redirects` 将 SPA 深层路径回退到 `/index.html`。
+- 不添加顶层 `404.html` 或自定义 `_redirects` 回退规则；Cloudflare Pages 会自动将未匹配静态资源及自定义 404 的请求回退到根目录 `index.html`，供 React SPA 路由处理。
 - `public/_headers` 设置基础安全响应头。
 - `/index.html` 不长期缓存，确保部署后能获取最新资源引用。
 - Vite 生成的 `/assets/*` 使用一年 immutable 缓存，因为文件名带内容哈希。
