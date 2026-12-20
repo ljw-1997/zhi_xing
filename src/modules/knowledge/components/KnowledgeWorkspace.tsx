@@ -916,10 +916,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           }
 
           const sourceDocument = documentsRef.current.find((item) => item.id === changedDocumentId)
+          const sourceContent = documentContentsRef.current[changedDocumentId]
           const localDraft = documentDraftsRef.current[changedDocumentId]
-          const localDraftHasChanges = Boolean(sourceDocument && localDraft && (
+          const localDraftHasChanges = Boolean(localDraft && (
+            !sourceDocument ||
+            !sourceContent ||
+            sourceContent.version !== sourceDocument.version ||
             localDraft.title !== sourceDocument.title ||
-            stableSerialize(localDraft.contentJson) !== stableSerialize(sourceDocument.content_json) ||
+            stableSerialize(localDraft.contentJson) !== stableSerialize(sourceContent.contentJson) ||
             stableSerialize(localDraft.tags) !== stableSerialize(sourceDocument.tags ?? [])
           ))
           const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
@@ -1689,15 +1693,23 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               </button>
             </div>}
             {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
+              isSearchActive && searchIndexLoading ? <div className="panel-placeholder"><span className="loading-dot"/>正在按需读取笔记正文以完成全文搜索…</div> :
+              isSearchActive && searchIndexError ? <div className="notes-empty"><div className="empty-icon"><Search size={23}/></div><b>全文搜索暂不可用</b><p>{searchIndexError}</p><p>清空搜索词后重新输入，可以再次尝试。</p></div> :
               visibleDocuments.length === 0 ?
-                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={15}/>新建第一篇</button>}</div> :
-                <div className="notes-list">{visibleDocuments.map((document) => {
+                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={15}/>新建第一篇</button>}</div> : <>
+                <div className="notes-list">{pagedDocuments.map((document) => {
                   const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
                   const noteSelected = selectedNoteIds.includes(document.id)
                   const rowClasses = [
                     selectedDocumentId === document.id ? 'active' : '',
                     noteSelected ? 'is-bulk-selected' : '',
                   ].filter(Boolean).join(' ')
+                  const preview = isSearchActive
+                    ? searchTextById?.[document.id]
+                    : previewTexts[document.id]?.version === document.version
+                      ? previewTexts[document.id]?.text
+                      : undefined
+                  const fallbackPreview = previewLoadingIds.includes(document.id) ? '正在加载预览…' : undefined
                   return <div className={rowClasses ? 'note-item-row ' + rowClasses : 'note-item-row'} key={document.id}>
                     {noteSelectionMode && <button
                       type="button"
@@ -1714,7 +1726,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       else void selectDocument(document.id)
                     }} aria-pressed={noteSelectionMode ? noteSelected : undefined}>
                       <b className="note-item-title">{document.title || '未命名笔记'}</b>
-                      <p className="note-item-preview">{getDocumentPreviewText(document)}</p>
+                      <p className="note-item-preview">{getDocumentPreviewText(document, preview || fallbackPreview)}</p>
                       <div className="note-item-meta">
                         <span className="note-item-folder" title={folderName}>{folderName}</span>
                         <time dateTime={document.updated_at}>{formatDate(document.updated_at)}</time>
@@ -1731,7 +1743,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                       <Pin size={14} fill={document.is_pinned ? 'currentColor' : 'none'}/>
                     </button>
                   </div>
-                })}</div>}
+                })}</div>
+                {visibleDocuments.length > pagedDocuments.length && <button
+                  type="button"
+                  className="notes-load-more"
+                  onClick={() => setVisibleNoteLimit((current) => current + 30)}
+                >加载更多笔记（还有 {visibleDocuments.length - pagedDocuments.length} 篇）</button>}
+              </>}
           </section>}
 
           <section className="editor-panel">
