@@ -417,3 +417,22 @@ alter default privileges for role postgres
 ### 本轮结论
 
 没有安全证据支持删除独立源码文件、service、测试、依赖或数据库迁移。清理仅针对当前 DOM 已不再使用或与 DOM 层级不匹配的旧 CSS；生产数据库仅做只读审查，发现的外部 keepalive 安全项已明确记录并保留给项目所有者决策。
+
+
+## 2026-12-20 — Production privilege hardening and private Realtime
+
+### Changes applied
+
+- Applied migration `20261220105517_tighten_table_privileges_and_private_realtime` to production.
+- Removed browser-role table-level `TRUNCATE`, `REFERENCES`, `TRIGGER` and `MAINTAIN` privileges on `profiles`, `knowledge_folders` and `knowledge_documents`; required CRUD grants are unchanged. `daily_records` already had only CRUD.
+- Added a private per-user Broadcast path for document, folder and daily-record INSERT/UPDATE/DELETE events. Topic authorization is tied to `auth.uid()`.
+- Trigger function is SECURITY DEFINER, isolated in unexposed `app_private`, uses `search_path = pg_catalog, realtime`, and is not directly executable by API roles. It emits metadata only.
+- The frontend no longer relies on Postgres Changes DELETE filtering. Daily-record broadcasts trigger version-aware refresh; pending local drafts are retained and surfaced as conflicts.
+
+### Verification
+
+- Production SQL confirms required authenticated CRUD grants remain and excess privileges are absent.
+- Production SQL confirms RLS remains enabled on all four business tables, private Broadcast policy exists, and exactly three user-owned table triggers exist.
+- Production SQL confirms trigger function isolation and that anon/authenticated cannot use its schema or execute it.
+- `supabase/tests/business_security_and_realtime.sql` ran successfully against production with no row mutations.
+- A full two-browser/device end-to-end verification remains outstanding. The test SQL validates database configuration, not actual WebSocket delivery or visual UI behavior.

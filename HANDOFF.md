@@ -587,3 +587,18 @@ The five-item mobile bottom navigation has been fully removed from JSX and its d
 工作空间新增与知识库并列的「日常记录」模块。每个用户每天最多一条记录，按 PostgreSQL date 存储；界面为月历 + 纯文本多行输入框，不使用 Tiptap、文件夹、标签、心情或附件。已有内容的日期显示圆点；支持月份切换、今天快捷返回、约 0.9 秒自动保存、IndexedDB 账号/日期隔离草稿、版本冲突时手动选择云端/本机内容，以及删除当天记录。
 
 生产 Supabase 已应用 migration 20261220004318_create_daily_records；daily_records 表启用 RLS，SELECT/INSERT/UPDATE/DELETE 均限定 auth.uid() = user_id，record_date + user_id 唯一。新 ZIP 为 format_version 2，新增 data/daily_records.json；旧 format_version 1 导入不删除/覆盖当前日常记录；重置个人数据会清空日常记录。通过 SECURITY INVOKER restore_personal_snapshot 调用原 restore_knowledge_snapshot 并在同一事务内替换日常记录。未修改既有笔记行、附件 Storage 对象或历史迁移。CI 与 Pages 发布结果待本阶段完成。
+
+
+## Current authoritative handoff — 2026-12-20 — Least privilege and private Realtime
+
+This section supersedes earlier notes about the browser's Realtime transport and the production privilege baseline.
+
+- Production migration `20261220105517_tighten_table_privileges_and_private_realtime` is applied. It removes the unnecessary `TRUNCATE`, `REFERENCES`, `TRIGGER` and `MAINTAIN` table privileges from `authenticated` on `profiles`, `knowledge_folders` and `knowledge_documents`. Required CRUD remains: profiles SELECT/INSERT/UPDATE; folders, documents and daily_records SELECT/INSERT/UPDATE/DELETE. Existing owner-scoped RLS policies are preserved.
+- Private per-user Realtime Broadcast is now the application transport for `knowledge_documents`, `knowledge_folders` and `daily_records`. The topic is `user:<auth.uid()>`; a SELECT policy on `realtime.messages` grants access only when the topic matches the current user's UUID and the message extension is `broadcast`.
+- Three AFTER triggers call `app_private.broadcast_user_owned_changes()`. The function is SECURITY DEFINER with a fixed `search_path`, lives outside exposed schemas, and is not executable or schema-usable by anon/authenticated/service_role. Messages contain only table, operation, row ID, version and daily record date; never note or journal content.
+- `KnowledgeWorkspace` subscribes to one private topic and handles note/folder/journal notifications. `DailyRecordsWorkspace` refreshes the current month on incoming journal events; when a remote version differs from the local baseline, it preserves the local text in IndexedDB and presents the existing conflict-resolution UI instead of overwriting either copy.
+- Do not subscribe to unfiltered Postgres DELETE events to work around Postgres Changes' DELETE filtering limitation. Use the owner-scoped private Broadcast transport above. The existing `supabase_realtime` publication membership is retained for compatibility with older tabs/clients; the current frontend uses Broadcast.
+- Database regression assertions are in `supabase/tests/business_security_and_realtime.sql`. The script is plain PL/pgSQL (no pgTAP extension required), changes no rows, and can be run through the Supabase SQL Editor or MCP `execute_sql`. It checks RLS, CRUD grants, removal of excess table privileges, owner policies, Broadcast authorization, trigger coverage and function exposure.
+- This migration changes privileges, triggers and Realtime authorization only. It does not modify user rows, Auth users, Storage objects, backup payloads or note/journal content.
+- Supabase verification completed after application: authenticated CRUD is intact; the four excess privileges are false across business tables; all three Broadcast triggers exist; the private topic policy and fixed-search-path trigger function are present; the SQL regression script passes.
+

@@ -1,6 +1,6 @@
 # 项目实施进度
 
-最后更新：2026-12-18（Asia/Singapore）
+最后更新：2026-12-20（Asia/Taipei）
 
 ## 已确认决策
 
@@ -761,3 +761,15 @@
 - [x] ZIP 备份升级为 format_version 2，新增 daily_records.json；旧版 format_version 1 导入时保留当前日常记录。个人数据重置则同时清除笔记和日常记录。
 - [x] 更新产品与交接文档；未修改既有笔记表数据、Storage 对象、RLS 策略或历史迁移。
 - [ ] 完成 npm test、npm audit、严格 TypeScript/Vite 生产构建、GitHub Pages 部署及线上 SHA 核对；真实手机触控/视觉验收仍需设备完成。
+
+
+## 2026-12-20 — Production least privilege and private Realtime
+
+- [x] Applied migration `20261220105517_tighten_table_privileges_and_private_realtime` to production.
+- [x] Preserved required browser CRUD grants and removed `TRUNCATE`, `REFERENCES`, `TRIGGER` and `MAINTAIN` from authenticated access on profiles, folders and documents.
+- [x] Added an unexposed `app_private` SECURITY DEFINER trigger function with a fixed search path; revoked direct schema/function access from API roles.
+- [x] Added per-user private Broadcast authorization and triggers for knowledge documents, folders and daily records. Payloads contain metadata only.
+- [x] Switched the frontend Realtime subscription to the private user topic; journal notifications refresh the current month and preserve local draft conflicts.
+- [x] Added `supabase/tests/business_security_and_realtime.sql`; executed against production after the migration with all assertions passing.
+- [ ] Run a real-browser two-session test for note update/delete and daily-record update/delete, including a pending local draft conflict. CI/build success does not replace this device/browser verification.
+- [ ] Add database test execution to CI when a dedicated read-only/test database connection is available; do not put database owner credentials in the public frontend workflow.

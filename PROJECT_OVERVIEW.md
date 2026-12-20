@@ -243,3 +243,14 @@ public schema 新建对象默认不给 anon、authenticated、service_role 权�
 ## 日常记录模块（Stage 65）
 
 日常记录是与知识库并列的独立模块。每个用户每天最多一条记录，使用 daily_records 独立数据表，日期列为 PostgreSQL date（YYYY-MM-DD）而非 UTC 时间戳；文本内容为纯文本，不依赖 Tiptap、笔记文件夹、标签、收藏或附件。页面由月历和单个多行文本框组成，有内容的日期显示圆点。停止输入约 0.9 秒后自动保存；本机 IndexedDB 按账号与日期保存草稿，云端版本冲突时要求用户明确选择云端或本机版本。旧版 ZIP（format_version 1）不含日常记录，恢复时保留现有日常记录；新版 ZIP（format_version 2）包含 daily_records.json，使用 SECURITY INVOKER restore_personal_snapshot 将笔记、文件夹和日常记录在同一事务中恢复。数据表启用 owner-scoped RLS。无 Storage 附件、富文本、心情、标签或统计功能。
+
+
+## 13. Production privilege and private Realtime baseline (2026-12-20)
+
+The production database now follows least-privilege table grants for browser roles. `authenticated` has SELECT/INSERT/UPDATE on `profiles`; SELECT/INSERT/UPDATE/DELETE on `knowledge_folders`, `knowledge_documents` and `daily_records`. It does not have table-level TRUNCATE, REFERENCES, TRIGGER or MAINTAIN on these tables. The existing `auth.uid() = user_id` RLS model and UPDATE `WITH CHECK` policies remain the row-ownership boundary.
+
+Cross-device notifications use private Supabase Realtime Broadcast rather than unfiltered Postgres Changes DELETE events. A database trigger sends minimal metadata to `user:<user_id>`; `realtime.messages` has an authenticated SELECT policy requiring the topic to match `auth.uid()`. A fixed-search-path SECURITY DEFINER trigger function is kept in the unexposed `app_private` schema and is not directly executable by API roles. The payload contains table, operation, row ID, version and (for daily records) date only—never note or journal content.
+
+The frontend subscribes once per authenticated user. Knowledge note updates continue to use version conflict detection. Daily record events refresh the visible month and reconcile the selected date against its current version. When local edits are pending, the component saves the local draft to IndexedDB and exposes the existing cloud/local conflict resolution; it does not silently replace unsaved content.
+
+Regression assertions live in `supabase/tests/business_security_and_realtime.sql`. The file is executable as one SQL block through Supabase SQL Editor or MCP SQL execution and requires no pgTAP extension. Existing `supabase_realtime` publication membership for the knowledge tables remains for compatibility, but the current frontend uses private Broadcast.
