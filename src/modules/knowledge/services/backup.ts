@@ -536,7 +536,13 @@ export async function restoreBackup(
 
   const token = crypto.randomUUID()
   const stagePrefix = userId + '/.zhi-xing-stage-' + token
-  const staged: Array<{ source: string; relativePath: string; sizeBytes: number }> = []
+  // Include every planned path in cleanup/recovery records. A TUS request can
+  // reach Storage even when the browser loses the final success response.
+  const recoveryFiles = backup.attachments.map((attachment) => ({
+    relativePath: attachment.relativePath,
+    sizeBytes: attachment.blob.size,
+  }))
+  const stagePaths = recoveryFiles.map((file) => stagePrefix + '/' + file.relativePath)
   const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.blob.size, 0)
   let uploadedBeforeFile = 0
   try {
@@ -560,17 +566,19 @@ export async function restoreBackup(
             : 100,
         }),
       })
-      staged.push({ source: storedPath, relativePath: attachment.relativePath, sizeBytes: attachment.blob.size })
+      if (storedPath !== source) {
+        throw new Error('附件暂存路径与恢复任务记录不一致，已停止数据库替换。')
+      }
       uploadedBeforeFile += attachment.blob.size
     }
   } catch (error) {
-    const cleanupError = await cleanStaged(client, staged.map((item) => item.source))
+    const cleanupError = await cleanStaged(client, stagePaths)
     if (cleanupError) {
       const recovery: BackupStorageRecovery = {
         version: 1,
         userId,
         stagePrefix,
-        files: staged.map(({ relativePath, sizeBytes }) => ({ relativePath, sizeBytes })),
+        files: recoveryFiles,
         originalPaths: [],
         status: 'cleanup-only',
         createdAt: Date.now(),
@@ -588,7 +596,7 @@ export async function restoreBackup(
     version: 1,
     userId,
     stagePrefix,
-    files: staged.map(({ relativePath, sizeBytes }) => ({ relativePath, sizeBytes })),
+    files: recoveryFiles,
     originalPaths,
     status: 'committing',
     createdAt: Date.now(),
@@ -598,13 +606,13 @@ export async function restoreBackup(
     // storage is unavailable, abort before changing the user's database.
     writeBackupStorageRecovery(recovery)
   } catch (error) {
-    const cleanupError = await cleanStaged(client, staged.map((item) => item.source))
+    const cleanupError = await cleanStaged(client, stagePaths)
     if (cleanupError) {
       const cleanupRecovery: BackupStorageRecovery = {
         version: 1,
         userId,
         stagePrefix,
-        files: staged.map(({ relativePath, sizeBytes }) => ({ relativePath, sizeBytes })),
+        files: recoveryFiles,
         originalPaths: [],
         status: 'cleanup-only',
         createdAt: Date.now(),
