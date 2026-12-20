@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  AlertCircle, CalendarDays, Check, ChevronLeft, ChevronRight, Cloud, CloudOff,
+  AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Cloud, CloudOff,
   Folder, MoreHorizontal, RefreshCw, Trash2,
 } from 'lucide-react'
 import {
