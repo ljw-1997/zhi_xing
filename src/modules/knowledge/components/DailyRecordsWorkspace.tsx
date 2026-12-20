@@ -46,6 +46,8 @@ export function DailyRecordsWorkspace({
     const date = new Date()
     return new Date(date.getFullYear(), date.getMonth(), 1)
   })
+  const monthAnchorRef = useRef(monthAnchor)
+  monthAnchorRef.current = monthAnchor
   const monthKey = getMonthKey(monthAnchor)
   const monthKeyRef = useRef(monthKey)
   monthKeyRef.current = monthKey
@@ -61,6 +63,10 @@ export function DailyRecordsWorkspace({
   const [datePickerError, setDatePickerError] = useState('')
   const [datePickerReloadToken, setDatePickerReloadToken] = useState(0)
   const selectedDateRef = useRef(today)
+  // Tracks which date the textarea refs currently contain. Selection handlers
+  // switch selectedDateRef before the next row is loaded; realtime refresh must
+  // not associate the previous date's dirty text with the newly selected date.
+  const loadedRecordDateRef = useRef(today)
   const [records, setRecords] = useState<DailyRecord[]>([])
   const recordsRef = useRef<DailyRecord[]>([])
   const [monthLoading, setMonthLoading] = useState(true)
@@ -301,13 +307,16 @@ export function DailyRecordsWorkspace({
         // the new baseline, preventing our own Broadcast echo from looking like
         // a remote conflict.
         if (savePromiseRef.current) await savePromiseRef.current
-        const nextRecords = await listDailyRecords(client, userId, monthAnchor)
+        const nextRecords = await listDailyRecords(client, userId, monthAnchorRef.current)
         if (!active) return
 
         recordsRef.current = nextRecords
         setRecords(nextRecords)
 
         const recordDate = selectedDateRef.current
+        // The selection may have changed while its record is loading. The
+        // normal selected-date effect will hydrate it from recordsRef instead.
+        if (loadedRecordDateRef.current !== recordDate) return
         const remoteRecord = nextRecords.find((item) => item.record_date === recordDate) ?? null
         const remoteVersion = remoteRecord?.version ?? 0
         if (remoteVersion === baseVersionRef.current) return
@@ -340,7 +349,7 @@ export function DailyRecordsWorkspace({
     })()
 
     return () => { active = false }
-  }, [client, clearConflict, monthAnchor, realtimeReloadToken, setConflict, userId])
+  }, [client, clearConflict, realtimeReloadToken, setConflict, userId])
 
   useEffect(() => {
     if (loadedMonthKey !== monthKey) return
@@ -351,6 +360,7 @@ export function DailyRecordsWorkspace({
     const serverVersion = serverRecord?.version ?? 0
 
     selectedDateRef.current = recordDate
+    loadedRecordDateRef.current = recordDate
     currentRecordRef.current = serverRecord
     baseVersionRef.current = serverVersion
     contentRef.current = serverContent
