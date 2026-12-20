@@ -15,6 +15,10 @@ import {
   beginDocumentRefreshRequest, isCurrentDocumentRefreshRequest,
 } from '../services/documentRefreshRequests'
 import { runDocumentSaveOnce } from '../services/documentSaveRegistry'
+import {
+  hasOfflineDraftChangedSinceBaseline, hasUnsavedDocumentChanges,
+  isOfflineDraftSameAsCloud,
+} from '../services/documentDraftState'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
@@ -83,15 +87,6 @@ function sortKnowledgeDocuments(items: KnowledgeDocumentListItem[]): KnowledgeDo
 
 function normalizeTags(value: string): string[] {
   return value.split(/[,，\n]/g).map((tag) => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean)
-}
-
-function stableSerialize(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? String(value)
-  if (Array.isArray(value)) return '[' + value.map(stableSerialize).join(',') + ']'
-  const record = value as Record<string, unknown>
-  return '{' + Object.keys(record).sort()
-    .map((key) => JSON.stringify(key) + ':' + stableSerialize(record[key]))
-    .join(',') + '}'
 }
 
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
@@ -571,10 +566,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const isEmptyPrimaryCollectionSelection = !loading && activePrimaryCollectionNoteCount === 0
   const hideEmptyListNavigation = isEmptyFolderSelection || isEmptyPrimaryCollectionSelection
   const saving = Boolean(activeDocument && savingDocumentIds.includes(activeDocument.id))
-  const hasChanges = Boolean(activeDocument && (
-    title.trim() !== activeDocument.title ||
-    stableSerialize(contentJson) !== stableSerialize(activeDocument.content_json) ||
-    stableSerialize(tags) !== stableSerialize(activeDocument.tags ?? [])
+  const hasChanges = Boolean(activeDocument && hasUnsavedDocumentChanges(
+    { title, contentJson, tags },
+    {
+      title: activeDocument.title,
+      contentJson: activeDocument.content_json,
+      tags: activeDocument.tags ?? [],
+    },
   ))
   const preserveActiveDraftLocally = useCallback(() => {
     if (!activeDocument || !hasChanges) return
@@ -673,9 +671,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     let current = true
     void readOfflineDraft(userId, activeDocument.id).then((localDraft) => {
       if (!current || !localDraft) return
-      const cloudAlreadyHasDraft = localDraft.title === activeDocument.title &&
-        JSON.stringify(localDraft.content_json) === JSON.stringify(activeDocument.content_json) &&
-        JSON.stringify(localDraft.tags) === JSON.stringify(activeDocument.tags ?? [])
+      const cloudAlreadyHasDraft = isOfflineDraftSameAsCloud(
+        { title: localDraft.title, contentJson: localDraft.content_json, tags: localDraft.tags },
+        { title: activeDocument.title, contentJson: activeDocument.content_json, tags: activeDocument.tags ?? [] },
+      )
       if (cloudAlreadyHasDraft) {
         void deleteOfflineDraftIfMatches(userId, activeDocument.id, localDraft.title, localDraft.content_json, localDraft.tags)
         return
@@ -905,13 +904,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           const sourceDocument = documentsRef.current.find((item) => item.id === changedDocumentId)
           const sourceContent = documentContentsRef.current[changedDocumentId]
           const localDraft = documentDraftsRef.current[changedDocumentId]
-          const localDraftHasChanges = Boolean(localDraft && (
-            !sourceDocument ||
-            !sourceContent ||
-            sourceContent.version !== sourceDocument.version ||
-            localDraft.title !== sourceDocument.title ||
-            stableSerialize(localDraft.contentJson) !== stableSerialize(sourceContent.contentJson) ||
-            stableSerialize(localDraft.tags) !== stableSerialize(sourceDocument.tags ?? [])
+          const localDraftHasChanges = Boolean(localDraft && hasOfflineDraftChangedSinceBaseline(
+            localDraft,
+            sourceDocument ? {
+              title: sourceDocument.title,
+              version: sourceDocument.version,
+              tags: sourceDocument.tags ?? [],
+            } : null,
+            sourceContent,
           ))
           const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
           const activeDraftHasChanges = isActiveNow &&
