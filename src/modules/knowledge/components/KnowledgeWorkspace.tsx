@@ -292,6 +292,45 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     return { ...selectedMetadata, content_json: cached.contentJson } as KnowledgeDocument
   }, [selectedMetadata, documentContents])
 
+  useEffect(() => {
+    if (!selectedDocumentId || !selectedMetadata) {
+      setActiveDocumentLoading(false)
+      return
+    }
+    const cached = documentContentsRef.current[selectedDocumentId]
+    if (cached && cached.version === selectedMetadata.version) {
+      setActiveDocumentLoading(false)
+      return
+    }
+
+    const requestId = ++documentDetailRequestRef.current
+    const requestedDocumentId = selectedDocumentId
+    setActiveDocumentLoading(true)
+    void getKnowledgeDocument(client, userId, requestedDocumentId).then((remoteDocument) => {
+      if (
+        requestId !== documentDetailRequestRef.current ||
+        selectedDocumentIdRef.current !== requestedDocumentId
+      ) return
+      if (!remoteDocument) {
+        setError('这篇笔记已不存在，列表已刷新。')
+        setSelectedDocumentIdState(null)
+        selectedDocumentIdRef.current = null
+        return
+      }
+      applyDocumentRecord(remoteDocument)
+    }).catch((loadError: unknown) => {
+      if (requestId === documentDetailRequestRef.current) {
+        setError('无法加载笔记正文：' + getErrorMessage(loadError))
+      }
+    }).finally(() => {
+      if (requestId === documentDetailRequestRef.current) setActiveDocumentLoading(false)
+    })
+
+    return () => {
+      if (requestId === documentDetailRequestRef.current) documentDetailRequestRef.current += 1
+    }
+  }, [selectedDocumentId, selectedMetadata?.version, client, userId, applyDocumentRecord])
+
   const activeDraft = activeDocument ? documentDrafts[activeDocument.id] ?? null : null
   const title = activeDraft?.title ?? activeDocument?.title ?? ''
   const contentJson = activeDraft?.contentJson ?? activeDocument?.content_json ?? plainTextToDocument('')
@@ -495,6 +534,25 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setFolders(nextFolders)
         documentsRef.current = nextDocuments
         setDocuments(nextDocuments)
+
+        const nextVersions = new Map(nextDocuments.map((document) => [document.id, document.version]))
+        const retainedContent = Object.fromEntries(
+          Object.entries(documentContentsRef.current).filter(([documentId, entry]) =>
+            nextVersions.get(documentId) === entry.version,
+          ),
+        )
+        documentContentsRef.current = retainedContent
+        setDocumentContents(retainedContent)
+        setPreviewTexts((currentPreviews) => Object.fromEntries(
+          Object.entries(currentPreviews).filter(([documentId, entry]) =>
+            nextVersions.get(documentId) === entry.version,
+          ),
+        ))
+        searchIndexRequestRef.current += 1
+        setSearchTextById(null)
+        setSearchIndexLoading(false)
+        setSearchIndexError('')
+
         const preferredId = selectedDocumentIdRef.current
         const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
           ? preferredId
