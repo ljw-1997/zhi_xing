@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 import { existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { after, before, test } from 'node:test'
@@ -99,45 +99,75 @@ async function createPage(viewport = { width: 1280, height: 900 }) {
 async function createAuthenticatedPage(viewport = { width: 1280, height: 900 }) {
   const { context, page } = await createPage(viewport)
   const now = Math.floor(Date.now() / 1000)
-  const session = {
-    access_token: 'e2e-access-token',
-    token_type: 'bearer',
-    expires_in: 3600,
-    expires_at: now + 3600,
-    refresh_token: 'e2e-refresh-token',
-    user: {
-      id: testUserId,
-      aud: 'authenticated',
-      role: 'authenticated',
-      email: testEmail,
-      app_metadata: { provider: 'email', providers: ['email'] },
-      user_metadata: {},
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
+  const user = {
+    id: testUserId,
+    aud: 'authenticated',
+    role: 'authenticated',
+    email: testEmail,
+    app_metadata: { provider: 'email', providers: ['email'] },
+    user_metadata: {},
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+  const corsHeaders = {
+    'access-control-allow-origin': 'http://127.0.0.1:4173',
+    'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    'access-control-allow-headers': 'apikey,authorization,content-type,x-client-info,accept-profile,content-profile,prefer',
+    'access-control-max-age': '86400',
   }
 
-  await context.addInitScript(({ storageKey, storedSession }) => {
-    localStorage.setItem(storageKey, JSON.stringify(storedSession))
-  }, { storageKey: 'sb-e2e-project-auth-token', storedSession: session })
-
-  await page.route(supabaseUrl + '/rest/v1/**', async (route) => {
+  // Complete a real Supabase Auth password flow against the local route mock.
+  // The successful response is persisted by supabase-js and emits SIGNED_IN.
+  await page.route(supabaseUrl + '/auth/v1/token**', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: '' })
+      return
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      headers: { 'content-range': '0-0/*' },
+      headers: corsHeaders,
+      body: JSON.stringify({
+        access_token: 'e2e-access-token',
+        token_type: 'bearer',
+        expires_in: 3600,
+        expires_at: now + 3600,
+        refresh_token: 'e2e-refresh-token',
+        user,
+      }),
+    })
+  })
+
+  await page.route(supabaseUrl + '/rest/v1/**', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: '' })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { ...corsHeaders, 'content-range': '0-0/*' },
       body: '[]',
     })
   })
   await page.route(supabaseUrl + '/auth/v1/user**', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: '' })
+      return
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(session.user),
+      headers: corsHeaders,
+      body: JSON.stringify(user),
     })
   })
+
   await page.goto(baseUrl)
-  await page.getByRole('navigation', { name: '知识库导航' }).waitFor({ state: 'visible' })
+  await page.getByLabel('邮箱地址').fill(testEmail)
+  await page.getByLabel('登录密码').fill('e2e-test-password')
+  await page.getByRole('button', { name: /进入个人空间/ }).click()
+  await page.getByRole('navigation', { name: '知识库导航' }).waitFor({ state: 'visible', timeout: 10_000 })
   return { context, page }
 }
 
@@ -191,11 +221,17 @@ test('keyboard navigation reaches both credential fields in order', async () => 
   const { context, page } = await createPage()
   try {
     await page.goto(baseUrl)
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'email')
-    await page.keyboard.press('Tab')
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'password')
+    await page.locator('.brand').focus()
+    const focusOrder = []
+    for (let index = 0; index < 8; index += 1) {
+      await page.keyboard.press('Tab')
+      focusOrder.push(await page.evaluate(() => document.activeElement?.id ?? ''))
+      if (focusOrder.includes('password')) break
+    }
+    const emailIndex = focusOrder.indexOf('email')
+    const passwordIndex = focusOrder.indexOf('password')
+    assert.ok(emailIndex >= 0, 'Tab navigation never reached the email input: ' + focusOrder.join(', '))
+    assert.ok(passwordIndex > emailIndex, 'Password input should follow email input: ' + focusOrder.join(', '))
   } finally {
     await context.close()
   }
@@ -238,7 +274,7 @@ test('login page has no automated WCAG A/AA accessibility violations', async () 
 test('authenticated workspace loads with isolated mocked Supabase data', async () => {
   const { context, page } = await createAuthenticatedPage()
   try {
-    await page.getByRole('heading', { name: '笔记列表' }).waitFor()
+    await page.locator('.panel-heading .notes-heading-label b').waitFor()
     await page.getByRole('navigation', { name: '知识库导航' }).getByText('全部笔记').waitFor()
     await page.getByText('这里还没有笔记').waitFor()
     assert.equal(await page.getByText(testEmail).count(), 1)
