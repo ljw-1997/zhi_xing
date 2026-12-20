@@ -6,6 +6,7 @@ export type DocumentDraftSnapshot = {
 
 export type CloudDocumentBaseline = {
   title: string
+  version: number
   tags?: readonly string[]
 }
 
@@ -60,7 +61,7 @@ export function hasOfflineDraftChangedSinceBaseline(
 ): boolean {
   if (!sourceDocument || !sourceContent) return true
 
-  return sourceContent.version !== ('version' in sourceDocument ? sourceDocument.version : sourceContent.version) ||
+  return sourceContent.version !== sourceDocument.version ||
     localDraft.title !== sourceDocument.title ||
     stableSerialize(localDraft.contentJson) !== stableSerialize(sourceContent.contentJson) ||
     stableSerialize(localDraft.tags ?? []) !== stableSerialize(sourceDocument.tags ?? [])
