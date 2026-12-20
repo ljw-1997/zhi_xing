@@ -34,6 +34,11 @@ export async function verifyBackupAttachmentBlob(
   }
 }
 
+async function sha256Bytes(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes.slice().buffer as ArrayBuffer)
+  return bytesToHex(new Uint8Array(digest))
+}
+
 export async function createBackupAttachmentDescriptor(
   blob: Blob,
   descriptor: BackupArchiveAttachment,
@@ -49,13 +54,14 @@ export async function readBackupArchiveAttachment(
 ): Promise<Blob> {
   const entry = zip.file(attachment.archivePath)
   if (!entry) throw new Error('备份附件缺失：' + attachment.relativePath)
-  let blob: Blob
-  try { blob = await entry.async('blob') }
+  let bytes: Uint8Array
+  try { bytes = await entry.async('uint8array') }
   catch { throw new Error('备份附件无法解压：' + attachment.relativePath) }
-  await verifyBackupAttachmentBlob(blob, attachment)
-  return blob.type === attachment.contentType
-    ? blob
-    : new Blob([blob], { type: attachment.contentType })
+  if (bytes.byteLength !== attachment.sizeBytes ||
+      await sha256Bytes(bytes) !== attachment.sha256.toLowerCase()) {
+    throw new Error('附件校验失败：' + attachment.relativePath + '。备份可能损坏或已被修改。')
+  }
+  return new Blob([bytes], { type: attachment.contentType })
 }
 
 /**
@@ -79,26 +85,34 @@ export async function generateBackupArchive(
     streamFiles: false,
   })
 
+  let cancelled = false
   const readable = new ReadableStream<Uint8Array>({
     start(controller) {
       helper
         .on('data', (chunk) => {
+          if (cancelled) return
           helper.pause()
           controller.enqueue(chunk)
         })
-        .on('error', (error) => controller.error(error))
-        .on('end', () => controller.close())
+        .on('error', (error) => {
+          if (!cancelled) controller.error(error)
+        })
+        .on('end', () => {
+          if (!cancelled) controller.close()
+        })
       helper.resume()
     },
     pull() {
-      helper.resume()
+      if (!cancelled) helper.resume()
     },
     cancel() {
+      cancelled = true
       helper.pause()
     },
   })
 
   if (sink) {
+    let sinkClosedOrAborted = false
     const writable = new WritableStream<Uint8Array>({
       async write(chunk) {
         outputBytes += chunk.byteLength
@@ -107,14 +121,24 @@ export async function generateBackupArchive(
         }
         await sink.write(chunk)
       },
-      close() {
-        return sink.close()
+      async close() {
+        sinkClosedOrAborted = true
+        await sink.close()
       },
-      abort(reason) {
-        return sink.abort(reason)
+      async abort(reason) {
+        sinkClosedOrAborted = true
+        await sink.abort(reason)
       },
     })
-    await readable.pipeTo(writable)
+    try {
+      await readable.pipeTo(writable)
+    } catch (error) {
+      if (!sinkClosedOrAborted) {
+        sinkClosedOrAborted = true
+        await sink.abort(error).catch(() => undefined)
+      }
+      throw error
+    }
     return null
   }
 
