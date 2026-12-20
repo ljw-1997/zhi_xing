@@ -14,6 +14,7 @@ import {
 import {
   beginDocumentRefreshRequest, isCurrentDocumentRefreshRequest,
 } from '../services/documentRefreshRequests'
+import { runDocumentSaveOnce } from '../services/documentSaveRegistry'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
@@ -714,9 +715,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     const baseVersion = activeDocument.version
     const sourceDocument = activeDocument
 
-    const task = (async () => {
-      try {
-        let localSaved = false
+    return runDocumentSaveOnce(savingPromisesRef.current, documentId, async () => {
+      let localSaved = false
         try {
           await saveOfflineDraft(userId, documentId, baseVersion, saveTitle, saveContent, saveTags)
           localSaved = true
@@ -790,12 +790,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           savingDocumentIdsRef.current.delete(documentId)
           setSavingDocumentIds((current) => current.filter((id) => id !== documentId))
         }
-      } finally {
-        savingPromisesRef.current.delete(documentId)
-      }
-    })()
-    savingPromisesRef.current.set(documentId, task)
-    return task
+    })
   }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, applyDocumentRecord, setDocumentConflict, setDocumentRecoveryPending])
 
   useEffect(() => {
