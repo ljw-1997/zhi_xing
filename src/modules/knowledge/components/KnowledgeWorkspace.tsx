@@ -281,6 +281,26 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       : currentSearch)
   }, [])
 
+  const removeDocumentRecords = useCallback((documentIds: string[]) => {
+    const removedIds = new Set(documentIds)
+    const next = documentsRef.current.filter((item) => !removedIds.has(item.id))
+    documentsRef.current = next
+    setDocuments(next)
+
+    const nextContents = { ...documentContentsRef.current }
+    const nextPreviews: Record<string, { version: number; text: string }> = {}
+    for (const [id, preview] of Object.entries(previewTexts)) {
+      if (!removedIds.has(id)) nextPreviews[id] = preview
+    }
+    for (const id of removedIds) delete nextContents[id]
+    documentContentsRef.current = nextContents
+    setDocumentContents(nextContents)
+    setPreviewTexts(nextPreviews)
+    setSearchTextById((currentSearch) => currentSearch
+      ? Object.fromEntries(Object.entries(currentSearch).filter(([id]) => !removedIds.has(id)))
+      : currentSearch)
+  }, [previewTexts])
+
   const selectedMetadata = useMemo(
     () => documents.find((document) => document.id === selectedDocumentId) ?? null,
     [documents, selectedDocumentId],
@@ -1114,12 +1134,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     try {
       const targetFolderId = filterMode === 'folder' ? activeFolderId : null
       const created = await createKnowledgeDocument(client, userId, targetFolderId)
-      const nextDocuments = sortKnowledgeDocuments([
-        ...documentsRef.current.filter((item) => item.id !== created.id),
-        created,
-      ])
-      documentsRef.current = nextDocuments
-      setDocuments(nextDocuments)
+      applyDocumentRecord(created)
       const targetFolder = folders.find((folder) => folder.id === targetFolderId)
       setNotice(targetFolder ? '已在「' + targetFolder.name + '」中新建笔记' : '笔记已创建')
       if (openAfterCreate) {
@@ -1204,9 +1219,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setError('')
     try {
       await removeKnowledgeDocument(client, userId, activeDocument.id)
-      const remaining = documentsRef.current.filter((item) => item.id !== activeDocument.id)
-      documentsRef.current = remaining
-      setDocuments(remaining)
+      removeDocumentRecords([activeDocument.id])
+      const remaining = documentsRef.current
       selectDocumentState(remaining[0]?.id ?? null)
       void deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
       try {
@@ -1258,9 +1272,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
       await removeKnowledgeDocuments(client, userId, targetIds)
       const removedIds = new Set(targetIds)
-      const remaining = documentsRef.current.filter((document) => !removedIds.has(document.id))
-      documentsRef.current = remaining
-      setDocuments(remaining)
+      removeDocumentRecords(targetIds)
+      const remaining = documentsRef.current
       setDocumentDrafts((current) => {
         const next = { ...current }
         for (const documentId of targetIds) delete next[documentId]
