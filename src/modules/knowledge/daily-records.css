@@ -746,3 +746,57 @@
     padding-inline: 6px;
   }
 }
+
+
+.daily-records-page-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 clamp(16px, 4vw, 52px) 16px;
+}
+
+.daily-records-page-footer .daily-save-status {
+  padding: 4px 9px;
+}
+
+.daily-records-page-footer .daily-cloud-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: #5f7266;
+  font-size: 9px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.daily-records-page-footer .cloud-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+}
+
+.daily-records-page-footer .daily-cloud-state.offline {
+  color: #a27c50;
+}
+
+@media (max-width: 760px) {
+  .daily-records-page-footer {
+    justify-content: flex-end;
+    gap: 7px;
+    padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 380px) {
+  .daily-records-page-footer {
+    gap: 5px;
+  }
+
+  .daily-records-page-footer .daily-save-status,
+  .daily-records-page-footer .daily-cloud-state {
+    font-size: 8px;
+  }
+}
