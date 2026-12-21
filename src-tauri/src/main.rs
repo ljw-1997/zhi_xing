@@ -462,7 +462,7 @@ mod tests {
         assert!(validate_external_url("data:text/html,hello").is_err());
         assert!(validate_external_url("https:///missing-host").is_err());
         assert!(validate_external_url("mailto:").is_err());
-        assert!(validate_external_url("https://example.com\\r\\nheader").is_err());
+        assert!(validate_external_url("https://example.com\r\nheader").is_err());
         assert!(validate_external_url(&("https://".to_string() + &"a".repeat(2048))).is_err());
     }
 
