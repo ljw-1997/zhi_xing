@@ -790,7 +790,7 @@
 
 - [x] Windows 首轮 runner 已确认 Tauri/Rust 编译依赖正常；首次已补入图标后，runner 又确认 PNG-compressed ICO 无法通过当前 Windows RC；现已换为完整的 16/32/48px 经典 DIB 图标，并加入 DIB 头、位深、宽高与数据边界回归测试。
 - [x] `src-tauri/Cargo.lock` 已在 PR #40 提交（Cargo lock v4，390 个 package），Windows release/build/test 均用 `--locked`。
-- [ ] 验证桌面 origin 对 Supabase Auth、REST、Storage、TUS、Realtime WebSocket 的 CORS / CSP / 登录 / 上传联通性。
+- [x] 新增 Windows Actions 的桌面 Origin read-only smoke：Auth / REST / Storage / TUS CORS preflight 与 Realtime WebSocket upgrade（本分支 CI 验证中）；真实用户会话和对象读写仍需设备端到端验收。
 - [x] 原生 ZIP 保存与恢复均已接入现有流式备份/校验/恢复流程（PR #39、#41）。
 - [ ] 完成 Windows 10 22H2 x64 实机验收，包括中文路径、带空格路径、外接磁盘、离线草稿和两端并发冲突。
 - [ ] 首版正式 Release 需提供 ZIP、SHA-256、WebView2 前置条件、未签名提示和数据目录保护说明。
