@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+
+const readJson = async (relativePath: string) => {
+  const url = new URL(relativePath, import.meta.url)
+  return JSON.parse(await readFile(url, 'utf8')) as Record<string, any>
+}
+
+test('portable profile isolates data beside the executable without changing the web profile', async () => {
+  const [desktop, portable] = await Promise.all([
+    readJson('../src-tauri/tauri.conf.json'),
+    readJson('../src-tauri/tauri.portable.conf.json'),
+  ])
+
+  assert.equal(desktop.app.appDirectoriesOverride, undefined)
+  assert.equal(desktop.app.withGlobalTauri, false)
+  assert.deepEqual(desktop.app.security.capabilities, [])
+  assert.equal(portable.app.appDirectoriesOverride, './app-data')
+})
+
+test('desktop build uses the same Vite frontend and a dedicated portable override', async () => {
+  const packageJson = await readJson('../package.json')
+  const viteConfig = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8')
+
+  assert.match(packageJson.scripts['desktop:dev'], /@tauri-apps\/cli@2\.13\.1 dev/)
+  assert.match(packageJson.scripts['desktop:build:portable'], /--no-bundle/)
+  assert.match(packageJson.scripts['desktop:build:portable'], /tauri\.portable\.conf\.json/)
+  assert.match(viteConfig, /process\.env\.VITE_BASE_PATH \|\| '\/'/)
+})
+
+test('desktop CSP permits only the configured Supabase project and local Vite dev server', async () => {
+  const desktop = await readJson('../src-tauri/tauri.conf.json')
+  const csp = String(desktop.app.security.csp)
+  const devCsp = String(desktop.app.security.devCsp)
+
+  assert.match(csp, /nmaljzkxfaqnmwkdhscg\.supabase\.co/)
+  assert.match(csp, /nmaljzkxfaqnmwkdhscg\.storage\.supabase\.co/)
+  assert.match(csp, /wss:\/\/nmaljzkxfaqnmwkdhscg\.supabase\.co/)
+  assert.doesNotMatch(csp, /unsafe-eval|https:\/\/\*\.supabase\.co/)
+  assert.match(devCsp, /http:\/\/localhost:5173/)
+  assert.match(devCsp, /ws:\/\/localhost:5173/)
+})
