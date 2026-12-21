@@ -152,6 +152,16 @@ test('embedded media signed URLs reject paths owned by another note before Stora
     /媒体路径与当前笔记不匹配/,
   )
   assert.equal(calls.signed.length, 0)
+
+  const signedUrl = await createEmbeddedMediaSignedUrl(
+    client,
+    userId,
+    documentId,
+    documentPrefix + '/embedded-media/photo.png',
+    'invoice:2026.pdf',
+  )
+  assert.equal(signedUrl, 'https://signed.test/download/1')
+  assert.equal(calls.signed[0].options?.download, 'invoice_2026.pdf')
 })
 
 test('embedded media cleanup deduplicates paths and removes objects in bounded batches', async () => {
