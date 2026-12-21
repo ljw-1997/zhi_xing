@@ -3836,3 +3836,147 @@
     transition: none;
   }
 }
+
+
+/* Stage 12: keep desktop taxonomy lists inside the sidebar space above the account footer. */
+@media (min-width: 761px) {
+  .knowledge-sidebar {
+    height: 100dvh;
+    min-height: 0;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .knowledge-sidebar > .knowledge-brand {
+    flex: 0 0 auto;
+    padding-bottom: 17px;
+  }
+
+  .knowledge-sidebar > .workspace-module-nav,
+  .knowledge-sidebar > .sidebar-label,
+  .knowledge-sidebar > .knowledge-nav {
+    flex: 0 0 auto;
+  }
+
+  .knowledge-sidebar > .tag-section,
+  .knowledge-sidebar > .folder-section {
+    min-height: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+  }
+
+  .knowledge-sidebar > .tag-section {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 12px;
+  }
+
+  .knowledge-sidebar > .tag-section > .folder-section-heading,
+  .knowledge-sidebar > .folder-section > .folder-section-heading {
+    flex: 0 0 auto;
+  }
+
+  .knowledge-sidebar > .tag-section > .tag-list {
+    min-height: 0;
+    max-height: clamp(48px, 15dvh, 144px);
+    flex: 0 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .knowledge-sidebar > .folder-section {
+    display: flex;
+    flex-direction: column;
+    margin-top: 14px;
+  }
+
+  .knowledge-sidebar > .folder-section > .folder-list {
+    min-height: 0;
+    max-height: clamp(64px, 19dvh, 184px);
+    flex: 0 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .knowledge-sidebar > .sidebar-bottom {
+    min-height: 0;
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 0;
+  }
+
+  .knowledge-sidebar .sidebar-account {
+    padding: 6px 6px 3px;
+  }
+
+  .knowledge-sidebar .sidebar-account .avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+
+  .knowledge-sidebar .sidebar-account > button {
+    width: 26px;
+    height: 26px;
+  }
+
+  .knowledge-sidebar .cloud-state {
+    gap: 6px;
+    padding: 3px 6px 0;
+    font-size: 8px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .knowledge-sidebar .cloud-state > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .knowledge-sidebar .cloud-dot {
+    width: 6px;
+    height: 6px;
+    box-shadow: 0 0 0 3px #7eaa831c;
+  }
+}
+
+/* Short desktop viewports give the fixed footer priority over taxonomy list height. */
+@media (min-width: 761px) and (max-height: 680px) {
+  .knowledge-sidebar {
+    padding-top: 16px;
+    padding-bottom: 10px;
+  }
+
+  .knowledge-sidebar > .knowledge-brand {
+    padding-bottom: 10px;
+  }
+
+  .knowledge-sidebar > .tag-section {
+    margin-top: 8px;
+  }
+
+  .knowledge-sidebar > .tag-section > .tag-list {
+    max-height: clamp(40px, 12dvh, 88px);
+  }
+
+  .knowledge-sidebar > .folder-section {
+    margin-top: 8px;
+  }
+
+  .knowledge-sidebar > .folder-section > .folder-list {
+    max-height: clamp(52px, 15dvh, 110px);
+  }
+
+  .knowledge-sidebar .sidebar-account {
+    padding-top: 4px;
+    padding-bottom: 2px;
+  }
+
+  .knowledge-sidebar .cloud-state {
+    padding-top: 2px;
+  }
+}
