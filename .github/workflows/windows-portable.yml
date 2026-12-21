@@ -14,12 +14,15 @@ on:
       - "vite.config.ts"
       - "index.html"
       - ".env.example"
+      - "docs/windows-portable/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/windows-portable.yml"
       - "src-tauri/**"
       - "src/**"
+      - "tests/**"
+      - "docs/windows-portable/**"
       - "scripts/**"
       - "package.json"
       - "package-lock.json"
