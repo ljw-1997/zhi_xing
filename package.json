@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run check:bundle",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "test:e2e": "npm exec --yes --package=playwright@1.66.1 --package=@axe-core/playwright@4.14.1 -- node scripts/browser-a11y.test.mjs"
+    "test:e2e": "npm exec --yes --package=playwright@1.66.1 --package=@axe-core/playwright@4.14.1 -- node scripts/browser-a11y.test.mjs",
+    "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
