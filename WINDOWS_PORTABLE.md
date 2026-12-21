@@ -47,7 +47,7 @@
 - 不在桌面二进制中放入 Secret Key、service_role Key、数据库密码或任何服务端凭据。
 - 不为桌面版新建 Supabase 项目，不迁移数据，不修改生产 Auth、RLS、Storage policy、Realtime policy 或数据库 schema。
 - Tauri 应用来源与网页版不同，桌面端 Auth、REST、Storage、TUS 上传和 Realtime WebSocket 必须真实验收；如遇 CORS 或 redirect 问题，先定位具体来源，不通过扩大数据库权限或放宽 RLS 来规避。
-- Tauri 的原生 API 默认不暴露给前端（`withGlobalTauri: false`、无插件 capability）。每次新增原生插件时只授予所需窗口、命令和最小文件范围。
+- 桌面端通过 `withGlobalTauri: true` 仅使用 Tauri Core `invoke` 调用四个窄范围的备份命令；没有注册 `plugin-fs` / Shell，也不开放文件系统 capability。系统文件对话框由 Rust 侧 `tauri-plugin-dialog` 执行，前端只拿到不透明传输 ID，不接收路径。
 
 ## 构建
 
@@ -65,7 +65,7 @@ npm run desktop:dev
 npm run desktop:build:portable
 ```
 
-构建结果位于 `src-tauri/target/release/zhi-xing.exe`。便携 ZIP 的正式装配步骤还会将该 EXE 放入 ZIP 根目录、放入使用说明和空的 `app-data` 目录，并计算 SHA-256。GitHub Actions 目前仅上传短期构建 artifact；没有自动发布正式 Release。
+构建结果位于 `src-tauri/target/release/zhi-xing.exe`。便携 ZIP 的装配步骤会将该 EXE 放入 ZIP 根目录、放入使用说明和空的 `app-data` 目录，并计算 SHA-256。GitHub Actions 目前仅上传短期构建 artifact；没有自动发布正式 Release。桌面端完整备份使用 Windows 原生“另存为”对话框；备份数据由现有 ZIP 引擎分块传给 Rust，先写入目标目录中的临时文件，完成后才替换目标 ZIP。
 
 ## 与网页版互不影响的验收要求
 
@@ -79,7 +79,7 @@ npm run desktop:build:portable
 
 ## 已知限制（首阶段）
 
-- 当前 ZIP 备份 UI 面向浏览器下载 / File System Access API；Tauri 原生保存/打开文件对话框仍待适配。
+- 桌面端 ZIP 备份导出已接入原生保存对话框和临时文件替换；恢复仍使用 WebView 标准文件选择控件，生成浏览器 `File` 后交给现有 ZIP 校验/恢复引擎。尚未进行 Windows 10 真实设备验收。
 - 当前离线机制主要保护本机草稿，并不代表完整的离线知识库。
 - 首阶段无自动更新、无代码签名、无自定义安装器，也未包含 WebView2 固定版本运行时。
 - 未签名 EXE 可能触发 Windows SmartScreen 提示；SHA-256 校验只证明文件一致性，不证明发布者身份。
@@ -88,9 +88,9 @@ npm run desktop:build:portable
 ## 发布前清单
 
 - [ ] 生成并提交 `src-tauri/Cargo.lock`。
-- [ ] 完成 Windows CI 构建并核对便携 ZIP 结构与 SHA-256。
+- [ ] 完成第二阶段 Windows CI 构建并核对便携 ZIP 结构与 SHA-256。
 - [ ] 验证桌面 WebView origin 对 Supabase Auth / REST / Storage / TUS / Realtime 可用。
-- [ ] 原生文件选择器接入现有流式备份 sink 和 ZIP restore 流程。
+- [x] 桌面端原生“另存为”接入现有流式备份 sink；恢复保留标准文件选择控件对应的 HTML file input 和既有 `File` 校验流程。
 - [ ] 审查并固定桌面端 CSP；验证编辑器样式、媒体、签名 URL、TUS 和 WebSocket 均满足最小域名 allow-list。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
 - [ ] 准备 GitHub Release 发布说明、版本号、SHA-256 和清晰的 WebView2 先决条件。

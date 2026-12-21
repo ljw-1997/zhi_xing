@@ -84,6 +84,9 @@ jobs:
       - name: Build portable Windows executable
         run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json
 
+      - name: Run Windows temporary-file replacement tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release
+
       - name: Assemble portable ZIP and checksum
         shell: pwsh
         run: |

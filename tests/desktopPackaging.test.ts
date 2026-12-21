@@ -14,7 +14,7 @@ test('portable profile isolates data beside the executable without changing the 
   ])
 
   assert.equal(desktop.app.appDirectoriesOverride, undefined)
-  assert.equal(desktop.app.withGlobalTauri, false)
+  assert.equal(desktop.app.withGlobalTauri, true)
   assert.deepEqual(desktop.app.security.capabilities, [])
   assert.equal(portable.app.appDirectoriesOverride, './app-data')
 })
@@ -40,6 +40,30 @@ test('desktop CSP permits only the configured Supabase project and local Vite de
   assert.doesNotMatch(csp, /unsafe-eval|https:\/\/\*\.supabase\.co/)
   assert.match(devCsp, /http:\/\/localhost:5173/)
   assert.match(devCsp, /ws:\/\/localhost:5173/)
+})
+
+test('desktop native backup writes only through opaque commands and no filesystem plugin', async () => {
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8')
+  const cargo = await readFile(new URL('../src-tauri/Cargo.toml', import.meta.url), 'utf8')
+  assert.match(rust, /tauri_plugin_dialog::init\(\)/)
+  assert.match(rust, /begin_backup_export/)
+  assert.match(rust, /write_backup_export_chunk/)
+  assert.match(rust, /finish_backup_export/)
+  assert.match(rust, /abort_backup_export/)
+  assert.match(rust, /NamedTempFile::new_in/)
+  assert.match(rust, /\.persist\(&export\.destination\)/)
+  assert.match(cargo, /tauri-plugin-dialog = "=2\.9\.0"/)
+  assert.doesNotMatch(cargo, /tauri-plugin-fs/)
+  assert.doesNotMatch(rust, /plugin_fs|std::fs::read|std::fs::write/)
+})
+
+test('backup UI keeps browser downloads and File-based restore while adding native desktop export', async () => {
+  const dialog = await readFile(new URL('../src/modules/knowledge/components/DataManagementDialog.tsx', import.meta.url), 'utf8')
+  assert.match(dialog, /createDesktopBackupSink/)
+  assert.match(dialog, /showSaveFilePicker/)
+  assert.match(dialog, /createElement\('a'\)/)
+  assert.match(dialog, /type="file"/)
+  assert.match(dialog, /inspectBackup\(file, userId\)/)
 })
 
 test('Windows desktop resource contains a valid multi-size ICO file', async () => {

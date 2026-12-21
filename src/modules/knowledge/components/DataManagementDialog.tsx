@@ -10,6 +10,7 @@ import {
   readBackupStorageRecovery,
   type BackupStorageRecovery,
 } from '../services/backupRestoreRecovery'
+import { createDesktopBackupSink, isTauriDesktop } from '../services/desktopBackupFiles'
 
 type Props = {
   client: SupabaseClient
@@ -82,9 +83,10 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
   async function createBackup() {
     if (busy || pendingRecovery || recoveryStatusError) return
     const suggestedName = 'zhi-xing-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip'
-    // Call the picker synchronously from the click handler, before any await,
-    // so browsers can keep the user-activation permission for the save dialog.
-    const picker = (window as SaveFilePickerWindow).showSaveFilePicker
+    const desktop = isTauriDesktop()
+    // Start the browser picker synchronously from the click handler so the
+    // browser retains user activation. Tauri uses its own native save dialog.
+    const picker = desktop ? undefined : (window as SaveFilePickerWindow).showSaveFilePicker
     const saveHandlePromise = picker
       ? picker.call(window, {
         suggestedName,
@@ -93,8 +95,15 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       : null
     setBusy(true)
     let writer: BackupArchiveSink | null = null
+    let successMessage = '备份已下载'
     try {
-      if (saveHandlePromise) {
+      if (desktop) {
+        writer = await createDesktopBackupSink(suggestedName)
+        if (!writer) return
+        const result = await createBackupZip(client, userId, writer)
+        if (result !== null) throw new Error('ZIP 文件未能写入目标文件。')
+        successMessage = '备份已保存'
+      } else if (saveHandlePromise) {
         const handle = await saveHandlePromise
         writer = await handle.createWritable()
         const result = await createBackupZip(client, userId, writer)
@@ -109,7 +118,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
         document.body.appendChild(anchor); anchor.click(); anchor.remove()
         window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
       }
-      onNotify('备份已下载', 'success')
+      onNotify(successMessage, 'success')
     } catch (backupError) {
       await writer?.abort(backupError).catch(() => undefined)
       if (backupError instanceof DOMException && backupError.name === 'AbortError') return
@@ -252,7 +261,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
               <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
               <p>导出文件夹、笔记、日常记录、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
               <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
-                <Download size={16}/>{busy ? '正在处理…' : '下载完整 ZIP 备份'}
+                <Download size={16}/>{busy ? '正在处理…' : isTauriDesktop() ? '保存完整 ZIP 备份' : '下载完整 ZIP 备份'}
               </button>
             </div>
 

@@ -778,13 +778,13 @@
 
 ### 已建立
 
-- [x] 创建独立分支 `feat/windows-portable-tauri`，基于 main `4663ad96204f9b8b6073254f85560507d5ea31cc`，不直接修改 main。
+- [x] 在独立分支 `feat/windows-portable-tauri` 基于 main `4663ad96204f9b8b6073254f85560507d5ea31cc` 开发，并通过 PR #38 squash merge 到 main（merge commit `bb0f5107f0789c5ce71e87363f1a2c2893d6084c`）。
 - [x] 记录网页版与 Windows 桌面版共用业务代码、共用 Supabase 云端数据、但登录会话/本机草稿独立的产品边界。
 - [x] 新增 `WINDOWS_PORTABLE.md`，定义 Tauri 2.13.1、Windows 10 22H2 x64、WebView2 Evergreen、便携目录、免费工具链、安全边界和发布验收。
 - [x] 新增最小 Tauri Rust 入口、通用配置和便携专用目录覆盖配置。
 - [x] 新增独立 Windows x64 CI：PR / main push 构建，运行 Node tests 和 TypeScript，构建 EXE、组装 ZIP 并生成 SHA-256；当前仅上传 14 天 artifact，不自动创建 Release。
 - [x] 增加 `desktop:dev` 与 `desktop:build:portable` npm scripts；没有新增前端运行时依赖，未改变网页依赖锁文件。
-- [x] Tauri 前端未启用全局原生 API，当前没有 Dialog / FS / Shell 插件或 capability；便携目录只指向 EXE 同级专用 `app-data` 子目录。
+- [x] 首阶段 Tauri 没有文件系统 / Shell 插件和 capability；便携目录只指向 EXE 同级专用 `app-data` 子目录。第二阶段另行增加仅供 Core `invoke` 使用的桥接和 Rust 原生保存命令，未授予通用 FS 权限。
 
 ### 当前阶段状态与待办
 
@@ -800,3 +800,22 @@
 - 网页部署工作流、Cloudflare Pages 项目、GitHub Pages 回退站点和现有 Vite base path 不变。
 - 不新建 Supabase 项目、不读取真实用户数据、不修改生产 Auth / RLS / Storage policies / schema。
 - Windows 桌面构建和发布与网页构建、发布独立；桌面失败不得阻断 Web deploy。
+
+
+## 2026-12-21 — Windows 便携版原生备份导出（二阶段）
+
+### 已实施（独立分支 `feat/windows-portable-native-backup`，PR / CI 待验证）
+
+- [x] 桌面版完整 ZIP 备份改用 Windows 原生“另存为”对话框；网页版 File System Access API 与普通下载回退保持原样。
+- [x] 新增 Tauri Rust 侧四个窄范围命令：开始选取目标、按不透明 ID 写入 Base64 分块、完成提交、取消并清理。
+- [x] 导出数据先写到与目标文件同目录的临时文件，执行 `sync_all` 后才 persist 替换目标 ZIP；取消、空输出和写入失败不会主动覆盖既有目标文件。
+- [x] 前端复用已有 `BackupArchiveSink`，每次 IPC 最多传 512 KiB 原始数据；不把整个 ZIP 读入 IPC 或 JS 单个大字符串。
+- [x] 未启用 Tauri FS / Shell 插件；Rust 不接受前端指定的任意路径。路径只来自用户明确选择的保存对话框；恢复仍使用标准文件输入控件与原有 File/JSZip 完整性检查。
+- [x] 新增桌面流式 sink 测试，覆盖分块顺序、取消、abort 和写入失败；扩充桌面配置静态安全断言。
+
+### 验证与边界
+
+- [ ] Windows CI 需要验证 Rust Dialog 插件、文件原子替换 API、Node 测试、TypeScript、依赖审计及便携 ZIP。
+- [ ] 仍需真实 Windows 10 22H2 设备验收中文路径、已有同名备份覆盖、磁盘空间耗尽、强制退出后残留临时文件、WebView2 文件选择、Auth / REST / Storage / TUS / Realtime。
+- [ ] `src-tauri/Cargo.lock` 仍待生成并提交，以锁定 Rust 完整依赖图后再作为可重复正式发布构建。
+- [x] 未修改网页版 Vite base path、Pages 工作流、Cloudflare 项目或 Supabase 生产配置、schema、Auth、RLS、Storage policy、用户数据。

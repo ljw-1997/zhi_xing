@@ -6,6 +6,8 @@
 
 请保留 app-data 文件夹。它包含 WebView 用户数据、登录会话和本机 IndexedDB 草稿。不要把它上传到公开网盘或放在他人可访问的共享目录。转移或出售设备前请先退出登录并清理本机数据。
 
+完整备份：登录后打开“数据与备份”，点击“保存完整 ZIP 备份”，在 Windows 原生保存对话框中选择目标位置。应用会先写入同一目录的临时文件，完成 ZIP 后再提交目标文件。恢复时选择 ZIP，等待校验通过，再按界面提示双重确认覆盖当前个人数据。恢复仍保留原有 SHA-256 / 文件关系校验。
+
 本版本依赖 Windows 上的 Microsoft Edge WebView2 Evergreen Runtime。Windows 10 22H2 / Windows 11 通常已具备该运行时；若启动失败并提示缺少 WebView2，请从微软官方渠道安装 WebView2 Runtime。
 
 此为未签名开发构建，Windows SmartScreen 可能提示未知发布者。正式版本尚未发布。
