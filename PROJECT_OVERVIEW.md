@@ -254,3 +254,17 @@ Cross-device notifications use private Supabase Realtime Broadcast rather than u
 The frontend subscribes once per authenticated user. Knowledge note updates continue to use version conflict detection. Daily record events refresh the visible month and reconcile the selected date against its current version. When local edits are pending, the component saves the local draft to IndexedDB and exposes the existing cloud/local conflict resolution; it does not silently replace unsaved content.
 
 Regression assertions live in `supabase/tests/business_security_and_realtime.sql`. The file is executable as one SQL block through Supabase SQL Editor or MCP SQL execution and requires no pgTAP extension. Existing `supabase_realtime` publication membership for the knowledge tables remains for compatibility, but the current frontend uses private Broadcast.
+
+## 7. Windows 便携桌面入口（2026-12-21）
+
+网页端继续作为主入口，不迁移、不替换、不重定向。新增 Windows 桌面入口采用 Tauri 2.13.1 + WebView2，加载同一 React/Vite 前端构建产物；桌面窗口不引入第二套业务组件或数据库访问层。网页版与桌面版分别构建和发布，继续共用现有 Supabase Auth / PostgreSQL / Storage / Realtime。
+
+云端已成功同步的数据在两个入口之间共享；浏览器和桌面 WebView 的登录会话、IndexedDB 离线草稿、缓存和用户数据目录相互隔离。桌面版首次运行须单独登录。并发编辑继续沿用现有 version 乐观锁及冲突保留机制，禁止无提示覆盖。
+
+Windows x64 首阶段目标为 Windows 10 22H2 与 Windows 11，依赖系统 WebView2 Evergreen Runtime。暂不打包约 127 MB 的离线 WebView2 Runtime，也不购买代码签名证书。便携发行构建通过独立的 `src-tauri/tauri.portable.conf.json` 将 Tauri app directories 指向 EXE 同级的专用 `app-data` 文件夹。此覆盖配置不得进入通用 Tauri 配置；相对路径只适用于可写的便携目录。禁止将整个程序目录或 `./` 作为数据目录。
+
+当前 Tauri shell 使用 Rust 2.13.1 runtime / 2.8.1 build helper，WebView 不启用全局 Tauri API，也不授予插件 capability；增加原生插件前必须先审查命令、窗口 capability、文件范围和 CSP。桌面 CSP 仅允许当前 Supabase API / Storage / Realtime 域名，以及本地 Vite 开发服务所需来源。
+
+CI 使用 Windows runner 构建 x64 EXE，装配 ZIP、说明和 SHA-256，PR 阶段仅上传短期 artifact；正式 GitHub Release 尚未启用。网页工作流、Vite base path（Cloudflare 根路径 / GitHub Pages `/zhi_xing/`）和生产 Supabase 配置维持不变。
+
+具体构建步骤、便携数据安全、运行前置条件、验收清单和已知限制见 `WINDOWS_PORTABLE.md`。首阶段不修改 Supabase project、Auth、RLS、Storage policies、数据库 schema 或生产用户数据。
