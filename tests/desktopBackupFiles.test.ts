@@ -122,10 +122,15 @@ test('cancelled native restore dialog returns null without opening a read sessio
 
 test('native restore aborts its token when the file is shorter than its declared size', async () => {
   const calls: string[] = []
+  let chunkRead = false
   const invoke: DesktopInvoke = async (command) => {
     calls.push(command)
     if (command === 'begin_backup_import') return ['import-short', 'backup.zip', 10]
-    if (command === 'read_backup_import_chunk') return Buffer.from('short').toString('base64')
+    if (command === 'read_backup_import_chunk') {
+      if (chunkRead) return null
+      chunkRead = true
+      return Buffer.from('short').toString('base64')
+    }
     return null
   }
 
