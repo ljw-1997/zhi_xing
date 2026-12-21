@@ -661,3 +661,15 @@ This stage versions the Windows ZIP name from `src-tauri/tauri.conf.json` (curre
 The portable README now explains app-data sensitivity, preserving that directory when updating the EXE, and a reversible reset approach (sync/export cloud data, inspect local-only drafts/conflicts, close the app, timestamp-rename app-data, verify clean startup, retain rollback folder until satisfied). Cloud ZIP does not include unsynced IndexedDB drafts. File deletion is not guaranteed secure erasure. The reset procedure and update-in-place behavior still require Windows 10 22H2 device verification.
 
 No public release is created, no code-signing identity is used, and no Supabase production configuration, Auth, schema, RLS, Storage/Realtime policies or user data are changed.
+
+## Current authoritative handoff — versioned Windows portable package merged (2026-12-21)
+
+Main is at `a7f7dc97fb5bafec679289b62df8f3d21178dd46`; PR #43 is merged. The PR head was `cbc7af8a90bb4e7eb0d21d8d38461106a21aae66`. Final PR checks passed (Windows run `50724770542`, Pages run `50724770531`). Post-merge main checks also passed (Windows run `50725435369`, Pages run `50725435327`). Cloudflare Pages latest and canonical production deployment `4782a6d3-c3c8-45f1-8e70-b347b7cfd127` is successful and serves the same main commit.
+
+The Windows Actions artifact is `17406376355`, with 14-day retention through 2027-01-04. It contains the versioned development archive `zhi-xing-windows-x64-portable-v0.1.0.zip` and its `.sha256` sidecar. The inner ZIP SHA-256 was independently recalculated as `786107bcbeea683f0143bb7c015e437c4067694b0b13a3d17a88408f8d54d0b0`, matching the sidecar exactly. The ZIP includes only ASCII entry names (`zhi-xing.exe`, `README.txt`, `release-manifest.json`, `app-data/.keep`). The manifest marks `development-artifact`, `digitally_signed=false`, requires Microsoft Edge WebView2 Evergreen Runtime, and records both source and build commit as the main SHA.
+
+The README inside the archive is Chinese and explains the app-data lifecycle: keep app-data when upgrading EXE; verify cloud sync and export a cloud ZIP before reset; inspect local-only IndexedDB drafts/conflicts; timestamp-rename app-data and retain a rollback copy until the clean start is verified. Do not assume cloud backup contains unsynced local drafts or that deleting folders securely erases SSD/sync/backup history.
+
+This package is a 14-day development artifact, not a public GitHub Release. No code signing, public Release, auto-update or paid service was added. No Supabase production configuration, Auth, schema, RLS, Storage/Realtime policy or user data was modified.
+
+Still open: Windows 10 22H2 physical-device acceptance for native Open/Save, app-data persistence across EXE replacement, reset/rollback, real user Auth, Storage standard/TUS upload and resume, private Realtime topic authorization/events, WebView2 rendering/media, removable drives and long-running behavior. CI and the read-only Origin smoke do not replace these device checks.
