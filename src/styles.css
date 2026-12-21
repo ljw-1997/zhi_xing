@@ -1991,3 +1991,16 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
     font-size: 7px;
   }
 }
+
+
+/* Read-only marker for media whose lifecycle is tied to the editor body. */
+.attachment-inline-label {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid #e4ece2;
+  border-radius: 6px;
+  background: #f7faf5;
+  color: #8a9b8d;
+  font-size: 8px;
+  white-space: nowrap;
+}
