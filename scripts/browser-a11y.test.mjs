@@ -425,6 +425,34 @@ test('workspace sidebar switches between knowledge and daily modules', async () 
     const knowledgeButton = moduleNavigation.getByRole('button', { name: '知识库' })
     const dailyButton = moduleNavigation.getByRole('button', { name: '日常记录' })
 
+    // Shared navigation styles must be present before the lazy daily module is imported.
+    const initialStyles = await page.evaluate(() => {
+      const nav = document.querySelector('.workspace-module-nav')
+      const buttons = Array.from(document.querySelectorAll('.workspace-module-button'))
+      if (!nav || buttons.length !== 2) return null
+      const read = (element) => {
+        const style = getComputedStyle(element)
+        const rect = element.getBoundingClientRect()
+        return {
+          display: style.display,
+          fontSize: style.fontSize,
+          lineHeight: style.lineHeight,
+          minHeight: style.minHeight,
+          width: rect.width,
+          height: rect.height,
+        }
+      }
+      return { nav: read(nav), buttons: buttons.map(read) }
+    })
+    assert.ok(initialStyles, 'module switcher should render before opening daily records')
+    assert.equal(initialStyles.nav.display, 'grid')
+    for (const style of initialStyles.buttons) {
+      assert.equal(style.display, 'flex')
+      assert.equal(style.fontSize, '12px')
+      assert.ok(style.height >= 40, 'module button should have a readable 40px minimum hit area')
+      assert.ok(style.width > 60, 'module button should have enough width for its label and icon')
+    }
+
     await dailyButton.click()
     await page.waitForFunction(() =>
       document.querySelector('.workspace-module-nav [aria-current="page"]')?.textContent?.includes('日常记录'),
