@@ -41,6 +41,8 @@
 
 因为 `app-data` 可能包含登录会话与未加密的 IndexedDB 草稿，便携目录应视为个人敏感数据。不要把它放入公共共享目录或未经保护的 U 盘；转移设备前应退出登录，并按需清除本机数据。应用本身不提供本机草稿加密。
 
+更新便携程序时，先完全退出程序，只替换 EXE 和说明文件，保留既有 `app-data`。如需重置本机状态，必须先确认本机草稿和冲突均已恢复/同步，再另存云端 ZIP；随后退出程序，把 `app-data` 改名为带时间戳的备份目录，重新启动并确认新数据目录、登录与云端数据正常后，再决定是否删除旧目录。云端 ZIP 不包含尚未上传的 IndexedDB 草稿。不要在程序运行时移动目录；删除文件不代表 SSD/同步盘/历史备份中的数据被安全擦除。
+
 ## Supabase 与生产安全
 
 - 只复用当前前端 Supabase URL 与 Publishable Key。
@@ -70,7 +72,7 @@ npm run desktop:dev
 npm run desktop:build:portable
 ```
 
-构建结果位于 `src-tauri/target/release/zhi-xing.exe`。便携 ZIP 的装配步骤会将该 EXE 放入 ZIP 根目录、放入使用说明和空的 `app-data` 目录，并计算 SHA-256。GitHub Actions 目前仅上传短期构建 artifact；没有自动发布正式 Release。桌面端完整备份的保存与恢复均使用 Windows 原生文件对话框：保存由 Rust 在目标目录使用临时文件并在完成后原子提交；恢复由 Rust 在本地打开用户选中的 ZIP 并通过受限分块送入现有 ZIP inspector。
+构建结果位于 `src-tauri/target/release/zhi-xing.exe`。Windows CI 依据 `tauri.conf.json` 的版本生成带版本号的 ZIP 文件名，例如 `zhi-xing-windows-x64-portable-v0.1.0.zip`。包内包含 EXE、中文使用说明、`版本信息.json` 和空的 `app-data` 目录；manifest 记录应用版本、源代码 commit、workflow run、目标平台、WebView2 前置条件及未签名状态。ZIP 同目录生成 `.sha256` sidecar，runner 会重新解压并检查必需文件、manifest provenance 与 sidecar 内容。Actions 仅上传 14 天 artifact，不自动发布 GitHub Release。桌面端完整备份的保存与恢复均使用 Windows 原生文件对话框：保存由 Rust 在目标目录使用临时文件并在完成后原子提交；恢复由 Rust 在本地打开用户选中的 ZIP 并通过受限分块送入现有 ZIP inspector。
 
 ## 与网页版互不影响的验收要求
 
@@ -101,4 +103,5 @@ npm run desktop:build:portable
 - [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、真实 Auth 会话、Storage 策略、TUS 上传/续传和 Realtime 频道事件；CI 只验证服务端允许该 Origin 建立预检和 WebSocket 握手，不能代替端到端验收。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
 - [ ] 准备 GitHub Release 发布说明、版本号、SHA-256 和清晰的 WebView2 先决条件。
-- [ ] 决定便携目录敏感数据保护与数据重置说明。
+- [x] 在便携 ZIP 使用说明中标出 `app-data` 的会话/未加密草稿敏感性，提供先备份、确认同步、时间戳改名回滚的本机重置流程，并说明文件删除不等于安全擦除。
+- [ ] 在 Windows 10 22H2 实机验证更新 EXE 时保留既有 app-data、重置后重新建目录与恢复旧目录的操作步骤。
