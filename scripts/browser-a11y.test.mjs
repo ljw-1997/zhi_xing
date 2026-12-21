@@ -327,7 +327,7 @@ test('dense desktop sidebar keeps taxonomy lists scrollable and account status v
     { folders, documents },
   )
   try {
-    await page.getByRole('button', { name: /回归文件夹 28/ }).waitFor({ state: 'visible' })
+    await page.locator('.folder-list .folder-item').filter({ hasText: '回归文件夹 28' }).waitFor({ state: 'visible' })
     await page.getByRole('button', { name: /回归标签20/ }).waitFor({ state: 'visible' })
     await page.locator('.tiptap-content-host').waitFor({ state: 'visible', timeout: 10_000 })
     await page.locator('.tiptap-toolbar').waitFor({ state: 'visible', timeout: 10_000 })
