@@ -59,6 +59,23 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Generate Rust dependency lockfile for review
+        shell: pwsh
+        run: |
+          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+          $lockPath = Join-Path $PWD "src-tauri/Cargo.lock"
+          if (-not (Test-Path $lockPath)) {
+            throw "Cargo.lock was not generated."
+          }
+          cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 --locked --no-deps | Out-Null
+          $lockBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($lockPath))
+          Write-Output "CARGO_LOCKFILE_BASE64_BEGIN"
+          for ($offset = 0; $offset -lt $lockBase64.Length; $offset += 4000) {
+            $count = [Math]::Min(4000, $lockBase64.Length - $offset)
+            Write-Output $lockBase64.Substring($offset, $count)
+          }
+          Write-Output "CARGO_LOCKFILE_BASE64_END"
+
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
