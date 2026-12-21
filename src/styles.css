@@ -1360,6 +1360,8 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 
 .data-manager-usage-section {
   height: 100%;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .usage-loading {
