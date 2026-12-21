@@ -345,6 +345,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     documentId: string,
     update: (draft: EditableDocumentDraft) => EditableDocumentDraft,
   ) => {
+    // Mark the active editor dirty synchronously. A Realtime fetch may finish
+    // before React commits the queued draft update; the reconciliation path must
+    // still see that the user typed while the remote row was loading.
+    if (
+      selectedDocumentIdRef.current === documentId &&
+      draftRef.current.documentId === documentId
+    ) {
+      draftRef.current.hasChanges = true
+    }
+
     setDocumentDrafts((current) => {
       const source = documentsRef.current.find((item) => item.id === documentId)
       const content = documentContentsRef.current[documentId]
