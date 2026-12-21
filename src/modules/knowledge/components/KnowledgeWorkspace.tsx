@@ -1030,9 +1030,9 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setMediaUploading(true)
     setMediaUploadProgress(null)
 
-    async function removeUninsertedMedia(paths: string[], message: string): Promise<void> {
+    async function removeUninsertedMedia(paths: string[], message: string): Promise<boolean> {
       const uniquePaths = [...new Set(paths)]
-      if (uniquePaths.length === 0) return
+      if (uniquePaths.length === 0) return true
       for (const path of uniquePaths) {
         uncommittedMediaPathsRef.current.delete(path)
         pendingMediaRemovalPathsRef.current.add(path)
@@ -1040,8 +1040,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       try {
         await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uniquePaths)
         for (const path of uniquePaths) pendingMediaRemovalPathsRef.current.delete(path)
+        return true
       } catch (cleanupError) {
         setError(message + '云端文件清理失败：' + getErrorMessage(cleanupError))
+        return false
       }
     }
 
@@ -1108,15 +1110,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         const unusedPaths = inserted
           ? uploadedPaths.filter((path) => !referencedPaths.has(path))
           : uploadedPaths
-        if (unusedPaths.length > 0) {
-          await removeUninsertedMedia(unusedPaths, '未能插入正文的媒体')
-        }
-
+        const cleanupSucceeded = unusedPaths.length === 0
+          ? true
+          : await removeUninsertedMedia(unusedPaths, '未能插入正文的媒体')
         if (inserted && unusedPaths.length === 0) {
           setNotice(kind === 'image' ? '已插入 ' + nodes.length + ' 张图片' : '已插入 ' + nodes.length + ' 个附件')
-        } else if (inserted) {
+        } else if (cleanupSucceeded && inserted) {
           setError('部分媒体未能写入正文，未使用的云端文件已回收。')
-        } else {
+        } else if (cleanupSucceeded) {
           setError('媒体未能插入正文，未使用的云端文件已回收。')
         }
       }
