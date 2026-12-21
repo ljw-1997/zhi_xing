@@ -47,6 +47,59 @@ struct BackupImportState {
     pending: Mutex<HashMap<String, PendingBackupImport>>,
 }
 
+fn validate_external_url(url: &str) -> Result<&str, String> {
+    let candidate = url.trim();
+    if candidate.is_empty() || candidate.len() > 2048 || candidate.chars().any(char::is_control) {
+        return Err("外部链接为空、过长或包含控制字符。".to_string());
+    }
+
+    let (scheme, remainder) = candidate
+        .split_once(':')
+        .ok_or_else(|| "仅允许打开 http、https 或 mailto 链接。".to_string())?;
+    match scheme.to_ascii_lowercase().as_str() {
+        "http" | "https" => {
+            let authority = remainder
+                .strip_prefix("//")
+                .ok_or_else(|| "网页链接格式无效。".to_string())?
+                .split(['/', '?', '#'])
+                .next()
+                .unwrap_or_default();
+            if authority.is_empty() {
+                return Err("网页链接缺少主机名。".to_string());
+            }
+        }
+        "mailto" => {
+            if remainder.is_empty() || remainder.starts_with("//") {
+                return Err("邮件链接地址无效。".to_string());
+            }
+        }
+        _ => return Err("仅允许打开 http、https 或 mailto 链接。".to_string()),
+    }
+
+    Ok(candidate)
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let safe_url = validate_external_url(&url)?;
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32.exe")
+            .arg("url.dll,FileProtocolHandler")
+            .arg(safe_url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("无法调用系统默认程序打开链接：{error}"))
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = safe_url;
+        Err("当前桌面版本暂不支持打开外部链接。".to_string())
+    }
+}
+
 fn new_export_token() -> String {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -370,6 +423,7 @@ fn main() {
         .manage(BackupExportState::default())
         .manage(BackupImportState::default())
         .invoke_handler(tauri::generate_handler![
+            open_external_url,
             begin_backup_export,
             begin_backup_import,
             read_backup_import_chunk,
@@ -397,6 +451,19 @@ mod tests {
             destination,
             bytes_written: content.len() as u64,
         }
+    }
+
+    #[test]
+    fn external_link_validator_allows_only_http_https_and_mailto_urls() {
+        assert_eq!(validate_external_url("https://example.com/path?q=1").unwrap(), "https://example.com/path?q=1");
+        assert_eq!(validate_external_url("http://example.com").unwrap(), "http://example.com");
+        assert_eq!(validate_external_url("mailto:person@example.com").unwrap(), "mailto:person@example.com");
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("data:text/html,hello").is_err());
+        assert!(validate_external_url("https:///missing-host").is_err());
+        assert!(validate_external_url("mailto:").is_err());
+        assert!(validate_external_url("https://example.com\\r\\nheader").is_err());
+        assert!(validate_external_url(&("https://".to_string() + &"a".repeat(2048))).is_err());
     }
 
     #[test]
