@@ -804,7 +804,7 @@
 
 ## 2026-12-21 — Windows 便携版原生备份导出（二阶段）
 
-### 已实施（独立分支 `feat/windows-portable-native-backup`，PR / CI 待验证）
+### 已实施（独立分支 `feat/windows-portable-native-backup`，PR #39 已 squash merge）
 
 - [x] 桌面版完整 ZIP 备份改用 Windows 原生“另存为”对话框；网页版 File System Access API 与普通下载回退保持原样。
 - [x] 新增 Tauri Rust 侧四个窄范围命令：开始选取目标、按不透明 ID 写入 Base64 分块、完成提交、取消并清理。
@@ -815,7 +815,7 @@
 
 ### 验证与边界
 
-- [ ] Windows CI 需要验证 Rust Dialog 插件、文件原子替换 API、Node 测试、TypeScript、依赖审计及便携 ZIP。
-- [ ] 仍需真实 Windows 10 22H2 设备验收中文路径、已有同名备份覆盖、磁盘空间耗尽、强制退出后残留临时文件、WebView2 文件选择、Auth / REST / Storage / TUS / Realtime。
+- [x] PR #39 最新提交 Windows CI（run `50710907821`）通过 Rust Dialog 插件、Windows 临时文件替换测试、Node 测试、npm audit、TypeScript、便携 EXE / ZIP / SHA-256 和 artifact 上传；合并后 main run `50711507152` 全部步骤再次通过。
+- [ ] 仍需真实 Windows 10 22H2 设备验收中文路径、已有同名备份覆盖、磁盘空间耗尽、强制退出后残留临时文件、WebView2 文件选择、Auth / REST / Storage / TUS / Realtime；CI 不替代实机测试。
 - [ ] `src-tauri/Cargo.lock` 仍待生成并提交，以锁定 Rust 完整依赖图后再作为可重复正式发布构建。
-- [x] 未修改网页版 Vite base path、Pages 工作流、Cloudflare 项目或 Supabase 生产配置、schema、Auth、RLS、Storage policy、用户数据。
+- [x] 合并提交 `9de4842b1ee87d050bf7c44430e00f06400656af` 的 GitHub Pages main run `50711507165` 构建与部署成功；Cloudflare Pages production deployment `6fd2d638-45b0-4929-a3de-09b1ca7015eb` 的 build / deploy 均成功，canonical commit 与合并 SHA 一致。未修改网页版 Vite base path 或 Supabase 生产配置、schema、Auth、RLS、Storage policy、用户数据。
