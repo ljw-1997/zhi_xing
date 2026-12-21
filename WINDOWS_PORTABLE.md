@@ -102,6 +102,7 @@ npm run desktop:build:portable
 - [x] 固定桌面端 CSP allow-list：`connect-src` 只含 Tauri IPC 所需的 `ipc:` / `http://ipc.localhost`、当前 Supabase API、直连 Storage/TUS 与 Realtime WebSocket 域名；生产端不允许 `unsafe-eval` 或 Supabase 通配域名。
 - [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、真实 Auth 会话、Storage 策略、TUS 上传/续传和 Realtime 频道事件；CI 只验证服务端允许该 Origin 建立预检和 WebSocket 握手，不能代替端到端验收。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
-- [ ] 准备 GitHub Release 发布说明、版本号、SHA-256 和清晰的 WebView2 先决条件。
+- [x] Windows CI 生成版本化开发 artifact：`zhi-xing-windows-x64-portable-v0.1.0.zip`，含 `release-manifest.json`、ASCII ZIP 条目名和匹配 `.sha256` sidecar；main run `50725435369` 成功，artifact ID `17406376355`，14 天保留。
+- [ ] 准备正式 GitHub Release 发布说明、正式版本号/升级策略、签名身份、最终 SHA-256 与清晰的 WebView2 先决条件；当前 `0.1.0` 仍明确标记为 `development-artifact`，并未公开 Release。
 - [x] 在便携 ZIP 使用说明中标出 `app-data` 的会话/未加密草稿敏感性，提供先备份、确认同步、时间戳改名回滚的本机重置流程，并说明文件删除不等于安全擦除。
 - [ ] 在 Windows 10 22H2 实机验证更新 EXE 时保留既有 app-data、重置后重新建目录与恢复旧目录的操作步骤。
