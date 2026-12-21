@@ -110,6 +110,7 @@ export async function uploadEmbeddedMedia(
     contentType,
     scopePrefix: prefix + '/embedded-media',
     fileName: safeName,
+    cleanupOnFailure: true,
     onProgress,
   })
   return { path: storedPath, name: safeName, size: file.size, contentType }
