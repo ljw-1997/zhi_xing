@@ -117,12 +117,12 @@ jobs:
           $zipName = "zhi-xing-windows-x64-portable-v$version.zip"
           $zipPath = Join-Path $env:RUNNER_TEMP $zipName
           $hashPath = Join-Path $env:RUNNER_TEMP "$zipName.sha256"
-          $manifestPath = Join-Path $packageDir "版本信息.json"
+          $manifestPath = Join-Path $packageDir "release-manifest.json"
 
           New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $packageDir "app-data") | Out-Null
           Copy-Item $binary (Join-Path $packageDir "zhi-xing.exe")
-          Copy-Item "docs/windows-portable/README.txt" (Join-Path $packageDir "使用说明.txt")
+          Copy-Item "docs/windows-portable/README.txt" (Join-Path $packageDir "README.txt")
           Set-Content -Path (Join-Path $packageDir "app-data/.keep") -Value "This folder stores this portable copy's WebView data." -Encoding utf8
 
           $manifest = [ordered]@{
@@ -146,17 +146,31 @@ jobs:
 
           Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $zipPath -Force
 
+          # Use ASCII-only ZIP entry names so Windows and cross-platform unzip tools agree.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            foreach ($entry in $archive.Entries) {
+              $nonAsciiCharacter = $entry.FullName.ToCharArray() | Where-Object { [int]$_ -gt 127 } | Select-Object -First 1
+              if ($null -ne $nonAsciiCharacter) {
+                throw "Portable ZIP entry names must be ASCII for reliable extraction: $($entry.FullName)"
+              }
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
           # Re-open the archive and validate its required files and embedded source metadata.
           $verifyDir = Join-Path $env:RUNNER_TEMP "zhi-xing-portable-verify"
           if (Test-Path $verifyDir) { Remove-Item $verifyDir -Recurse -Force }
           Expand-Archive -Path $zipPath -DestinationPath $verifyDir -Force
-          foreach ($relativePath in @("zhi-xing.exe", "使用说明.txt", "版本信息.json", "app-data/.keep")) {
+          foreach ($relativePath in @("zhi-xing.exe", "README.txt", "release-manifest.json", "app-data/.keep")) {
             if (-not (Test-Path (Join-Path $verifyDir $relativePath))) {
               throw "Portable ZIP is missing required entry: $relativePath"
             }
           }
 
-          $embeddedManifest = Get-Content -Raw (Join-Path $verifyDir "版本信息.json") | ConvertFrom-Json
+          $embeddedManifest = Get-Content -Raw (Join-Path $verifyDir "release-manifest.json") | ConvertFrom-Json
           if ($embeddedManifest.app_version -ne $version -or
               $embeddedManifest.source_commit -ne $env:GITHUB_SHA -or
               $embeddedManifest.platform -ne "windows-x64" -or
@@ -179,7 +193,7 @@ jobs:
             "- Version: $version"
             "- Source commit: $env:GITHUB_SHA"
             "- SHA-256: $hash"
-            "- Manifest: embedded 版本信息.json"
+            "- Manifest: embedded release-manifest.json"
             "- Release status: development artifact (not a public Release)"
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
       - name: Upload portable build artifact
