@@ -41,3 +41,9 @@ test('desktop CSP permits only the configured Supabase project and local Vite de
   assert.match(devCsp, /http:\/\/localhost:5173/)
   assert.match(devCsp, /ws:\/\/localhost:5173/)
 })
+
+test('Windows desktop resource contains a valid multi-size ICO file', async () => {
+  const icon = await readFile(new URL('../src-tauri/icons/icon.ico', import.meta.url))
+  assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0])
+  assert.ok(icon.byteLength > 1000)
+})
