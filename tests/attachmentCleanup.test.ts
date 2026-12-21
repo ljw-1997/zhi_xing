@@ -97,6 +97,13 @@ test('unknown nested paths are never considered for deletion', () => {
   assert.deepEqual(result.candidates, [])
 })
 
+test('does not delete unknown nested paths when the parent note is missing', () => {
+  const path = userId + '/30000000-0000-4000-8000-000000000001/unrecognized-subfolder/file.bin'
+  const result = findGarbageStorageObjects(userId, [document()], [object(path)], now)
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.deferredCount, 1)
+})
+
 test('ignores objects outside the authenticated user prefix', () => {
   const otherUserPath = '40000000-0000-4000-8000-000000000001/' + documentId + '/foreign.pdf'
   const malformedPath = userId + '/../foreign.pdf'
