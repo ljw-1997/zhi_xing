@@ -848,5 +848,16 @@
 - [x] 新增 Windows runner 只读 Origin 检查：Auth password sign-in、PostgREST、Storage 标准上传、TUS POST/PATCH/HEAD preflight 和 Realtime WSS upgrade；全部请求显式使用桌面 Origin。
 - [x] 探测脚本只使用 Publishable Key；OPTIONS 检查不读取或写入数据库/对象；Realtime 只执行 HTTP 101 WebSocket upgrade，不 join topic。
 - [x] 确认当前登录 UI 使用密码登录而非 OAuth/OTP callback；未修改生产 Auth redirect URL、CORS、RLS、Storage policy 或 Realtime policy。
-- [ ] 最新 PR Windows Actions 执行 Origin smoke 后全绿；Pages workflow 保持独立并通过；再核对 main production deployment。
+- [x] PR #42 最新 Windows run `50718650492` 与 Pages run `50718650457` 全绿；Origin smoke 的 Auth/REST/Storage/TUS HTTP 200、Realtime WebSocket HTTP 101 均成功。合并 commit `75bb922a646076b505fb23e6c20a3dde1043ac46` 的 main Windows run `50719314276` 与 Pages run `50719314261` 全绿；Cloudflare latest/canonical deployment `04e4f66f-798c-4751-81bd-83e744672bc4` 成功并指向同一 SHA。
 - [ ] Windows 10 22H2 实机验证真实用户 Auth 会话、对象上传/TUS 续传及 Realtime 频道事件；服务端握手测试不能代替真实功能验收。
+
+## Stage 68 — Versioned Windows portable package and local-data lifecycle
+
+- [x] Windows ZIP 根据 `tauri.conf.json` 应用版本命名（`zhi-xing-windows-x64-portable-v{version}.zip`），不再使用无版本归属的固定文件名。
+- [x] 包内增加 `版本信息.json`，记录 manifest schema、app version、product、release channel、Windows x64/MSVC target、source commit、workflow run、UTC build time、WebView2 前置条件、app-data 路径及未签名状态。
+- [x] ZIP 外的 `.sha256` sidecar 命名与 ZIP 一致；Windows runner 解压回读后验证 EXE/README/manifest/app-data 条目、manifest source/version/platform/channel 和 checksum sidecar。
+- [x] 更新便携包说明：如何核对 SHA-256、保留 app-data、更新 EXE 不删除既有数据；提供先同步/导出、再时间戳改名、确认新环境、保留回滚目录的本机重置步骤。
+- [x] 明确云端 ZIP 不包含未同步的本机 IndexedDB 草稿；删除文件夹不保证 SSD/同步盘/备份历史中的取证级安全擦除。
+- [ ] PR #43 Windows package manifest validation、unit tests、Pages workflow 全绿；合并后复核 main artifact 和 production deployment。
+- [ ] Windows 10 22H2 实机验证 app-data 保留升级、改名重置和回滚；正式 GitHub Release 仍待设备验收与发布审核。
+- [x] 不创建公开 Release、不签名 EXE、不增加付费服务；未修改 Supabase production Auth/CORS/schema/RLS/Storage/Realtime policy 或用户数据。
