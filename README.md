@@ -73,7 +73,7 @@ GitHub Pages 回退地址：https://ljw-1997.github.io/zhi_xing/
 
 知行正在增加 Windows x64 便携桌面入口，采用 Tauri 2 + WebView2，继续复用本仓库 React/Vite 前端与现有 Supabase 云端数据。桌面版不会替换网页版；两个入口分别部署、分别保存登录会话和本机草稿，云端同步成功的数据共享。
 
-当前已合并桌面外壳和 Windows CI 构建骨架，第二阶段正在接入 Windows 原生 ZIP 保存；尚未发布可供日常使用的正式便携版。运行环境目标为 Windows 10 22H2 x64 / Windows 11，并要求系统提供 WebView2 Evergreen Runtime。构建、开发命令、便携数据目录、风险和待验收项目见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
+当前已合并桌面外壳、Windows 原生 ZIP 保存/恢复和 Supabase 桌面 Origin smoke；Windows CI 会生成带版本 manifest 与 SHA-256 的便携开发构建 artifact。尚未发布可供日常使用的正式便携版，仍需 Windows 10 22H2 实机验收。运行环境目标为 Windows 10 22H2 x64 / Windows 11，并要求系统提供 WebView2 Evergreen Runtime。构建、开发命令、便携数据目录、风险和待验收项目见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
 
 ## 工程质量与审计
 
