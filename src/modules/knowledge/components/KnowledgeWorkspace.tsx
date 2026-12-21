@@ -23,7 +23,7 @@ import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedM
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import {
-  completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
+  collectEmbeddedMediaPaths, completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
 } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { getPrivateRealtimeTopic, parseRealtimeTableChangeEvent } from '../services/realtimeEvents'
@@ -1028,72 +1028,95 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     const targetEditor = sourceEditor
     setMediaUploading(true)
     setMediaUploadProgress(null)
-    try {
-    const nodes: Array<Record<string, unknown>> = []
-    const uploadedPaths: string[] = []
-    const failures: string[] = []
 
-    for (const file of files) {
+    async function removeUninsertedMedia(paths: string[], message: string): Promise<void> {
+      const uniquePaths = [...new Set(paths)]
+      if (uniquePaths.length === 0) return
+      for (const path of uniquePaths) {
+        uncommittedMediaPathsRef.current.delete(path)
+        pendingMediaRemovalPathsRef.current.add(path)
+      }
       try {
-        const uploaded = await uploadEmbeddedMedia(client, userId, targetDocumentId, file, kind, (progress) => setMediaUploadProgress({ fileName: file.name, progress }))
-        uncommittedMediaPathsRef.current.add(uploaded.path)
-        uploadedPaths.push(uploaded.path)
-        if (kind === 'image') {
-          nodes.push({
-            type: 'embeddedImage',
-            attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, width: 100 },
-          })
+        await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uniquePaths)
+        for (const path of uniquePaths) pendingMediaRemovalPathsRef.current.delete(path)
+      } catch (cleanupError) {
+        setError(message + '云端文件清理失败：' + getErrorMessage(cleanupError))
+      }
+    }
+
+    try {
+      const nodes: Array<Record<string, unknown>> = []
+      const uploadedPaths: string[] = []
+      const failures: string[] = []
+
+      for (const file of files) {
+        try {
+          const uploaded = await uploadEmbeddedMedia(
+            client,
+            userId,
+            targetDocumentId,
+            file,
+            kind,
+            (progress) => setMediaUploadProgress({ fileName: file.name, progress }),
+          )
+          uncommittedMediaPathsRef.current.add(uploaded.path)
+          uploadedPaths.push(uploaded.path)
+          if (kind === 'image') {
+            nodes.push({
+              type: 'embeddedImage',
+              attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, width: 100 },
+            })
+          } else {
+            nodes.push({
+              type: 'embeddedAttachment',
+              attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, size: uploaded.size },
+            })
+          }
+        } catch (uploadError) {
+          failures.push(file.name + '：' + getErrorMessage(uploadError))
+        }
+      }
+
+      if (nodes.length > 0) {
+        if (targetEditor.isDestroyed || draftRef.current.documentId !== targetDocumentId) {
+          await removeUninsertedMedia(uploadedPaths, '笔记已切换，未插入媒体的')
+          return
+        }
+
+        let inserted = false
+        try {
+          const insertChain = targetEditor.chain().focus()
+          if (selection && selection.from >= 0 && selection.from <= selection.to &&
+            selection.to <= targetEditor.state.doc.content.size) {
+            insertChain.setTextSelection(selection)
+          }
+          inserted = insertChain.insertContent(nodes).run()
+        } catch (insertError) {
+          setError('附件已上传，但插入正文时发生错误：' + getErrorMessage(insertError))
+        }
+
+        // Do not trust only the chain's boolean result. Verify every uploaded
+        // object is actually referenced by the editor document before keeping it.
+        const referencedPaths = collectEmbeddedMediaPaths(targetEditor.getJSON())
+        const unusedPaths = inserted
+          ? uploadedPaths.filter((path) => !referencedPaths.has(path))
+          : uploadedPaths
+        if (unusedPaths.length > 0) {
+          await removeUninsertedMedia(unusedPaths, '未能插入正文的媒体')
+        }
+
+        if (inserted && unusedPaths.length === 0) {
+          setNotice(kind === 'image' ? '已插入 ' + nodes.length + ' 张图片' : '已插入 ' + nodes.length + ' 个附件')
+        } else if (inserted) {
+          setError('部分媒体未能写入正文，未使用的云端文件已回收。')
         } else {
-          nodes.push({
-            type: 'embeddedAttachment',
-            attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, size: uploaded.size },
-          })
+          setError('媒体未能插入正文，未使用的云端文件已回收。')
         }
-      } catch (uploadError) {
-        failures.push(file.name + '：' + getErrorMessage(uploadError))
-      }
-    }
-
-    if (nodes.length > 0) {
-      if (targetEditor.isDestroyed || draftRef.current.documentId !== targetDocumentId) {
-        for (const path of uploadedPaths) {
-          uncommittedMediaPathsRef.current.delete(path)
-          pendingMediaRemovalPathsRef.current.add(path)
-        }
-        try {
-          await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uploadedPaths)
-          for (const path of uploadedPaths) pendingMediaRemovalPathsRef.current.delete(path)
-        } catch (cleanupError) {
-          setError('笔记已切换，未插入的媒体文件清理失败：' + getErrorMessage(cleanupError))
-        }
-        return
       }
 
-      const insertChain = targetEditor.chain().focus()
-      if (selection && selection.from >= 0 && selection.from <= selection.to &&
-        selection.to <= targetEditor.state.doc.content.size) {
-        insertChain.setTextSelection(selection)
+      if (failures.length > 0) {
+        setError((kind === 'image' ? '部分图片上传失败：' : '部分附件上传失败：') + failures.join('；'))
       }
-      const inserted = insertChain.insertContent(nodes).run()
-      if (inserted) {
-        setNotice(kind === 'image' ? '已插入 ' + nodes.length + ' 张图片' : '已插入 ' + nodes.length + ' 个附件')
-      } else {
-        for (const path of uploadedPaths) {
-          uncommittedMediaPathsRef.current.delete(path)
-          pendingMediaRemovalPathsRef.current.add(path)
-        }
-        try {
-          await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uploadedPaths)
-          for (const path of uploadedPaths) pendingMediaRemovalPathsRef.current.delete(path)
-        } catch (cleanupError) {
-          setError('媒体插入失败，云端文件暂未清理：' + getErrorMessage(cleanupError))
-        }
-      }
-    }
-
-    if (failures.length > 0) {
-      setError((kind === 'image' ? '部分图片上传失败：' : '部分附件上传失败：') + failures.join('；'))
-    }
     } finally {
       setMediaUploading(false)
       setMediaUploadProgress(null)
