@@ -218,3 +218,48 @@ test('streamed ZIP output aborts the sink when the archive size limit is exceede
   assert.equal(aborted, true)
   assert.equal(closed, false)
 })
+
+test('ZIP output aborts the destination when a streamed write fails', async () => {
+  const zip = new JSZip()
+  zip.file('data/records.json', JSON.stringify({ safe: true }))
+  let aborted = false
+  let closed = false
+  let abortReason: unknown
+
+  await assert.rejects(
+    () => generateBackupArchive(zip, {
+      async write() { throw new Error('destination unavailable') },
+      async close() { closed = true },
+      async abort(reason) { aborted = true; abortReason = reason },
+    }),
+    /destination unavailable/,
+  )
+
+  assert.equal(aborted, true)
+  assert.equal(closed, false)
+  assert.ok(abortReason instanceof Error)
+  assert.match((abortReason as Error).message, /destination unavailable/)
+})
+
+test('attachment extraction rejects missing and tampered archive entries', async () => {
+  const expectedBytes = 'original'
+  const descriptor = {
+    archivePath: 'attachments/notes/report.pdf',
+    relativePath: 'notes/report.pdf',
+    sizeBytes: expectedBytes.length,
+    sha256: await sha256Blob(new Blob([expectedBytes])),
+    contentType: 'application/pdf',
+  }
+
+  await assert.rejects(
+    () => readBackupArchiveAttachment(new JSZip(), descriptor),
+    /备份附件缺失/,
+  )
+
+  const tampered = new JSZip()
+  tampered.file(descriptor.archivePath, 'tampered!')
+  await assert.rejects(
+    () => readBackupArchiveAttachment(tampered, descriptor),
+    /附件校验失败/,
+  )
+})
