@@ -4075,3 +4075,55 @@
     font-size: 11px;
   }
 }
+
+
+/* Compact desktop navigation: fit the full four-character "日常记录" label. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .workspace-module-button {
+    gap: 5px;
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+
+  .workspace-module-button > svg {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+  }
+
+  .workspace-module-button > span {
+    flex: 0 0 auto;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* Keep connectivity state directly to the right of the page sync status. */
+.knowledge-footnote-right .footnote-cloud-state {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: #5f7266;
+  font-size: 9px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.knowledge-footnote-right .footnote-cloud-state .cloud-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  box-shadow: 0 0 0 3px #7eaa831c;
+}
+
+.knowledge-footnote-right .footnote-cloud-state.offline {
+  color: #a27c50;
+}
+
+@media (max-width: 760px) {
+  .knowledge-footnote-right .footnote-cloud-state {
+    justify-content: flex-end;
+  }
+}
