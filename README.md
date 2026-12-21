@@ -1,6 +1,6 @@
 # 知行（zhi_xing）
 
-个人知识与信息管理网站。前端使用 Cloudflare Pages Free 托管静态资源，GitHub Actions 执行质量门禁；当前 GitHub Pages 暂作为回退站点保留。身份认证、数据库和文件存储继续由现有 Supabase 项目提供。身份认证、数据库和文件存储继续由现有 Supabase 项目提供，不自建服务器。
+个人知识与信息管理网站。前端使用 Cloudflare Pages Free 托管静态资源，GitHub Actions 执行质量门禁；当前 GitHub Pages 暂作为回退站点保留。身份认证、数据库和文件存储继续由现有 Supabase 项目提供，不自建服务器。
 
 ## 当前能力
 
@@ -69,11 +69,13 @@ GitHub Pages 回退地址：https://ljw-1997.github.io/zhi_xing/
 这是公开仓库。前端代码、项目 URL 和 Publishable Key 均可能被查看；个人数据必须由 Supabase RLS 保护。不得提交 Secret Key、Service Role Key、数据库密码、个人备份或私密知识库内容。
 
 
-## Windows 便携版（开发中）
+## Windows 便携版（开发/验收阶段）
 
-知行正在增加 Windows x64 便携桌面入口，采用 Tauri 2 + WebView2，继续复用本仓库 React/Vite 前端与现有 Supabase 云端数据。桌面版不会替换网页版；两个入口分别部署、分别保存登录会话和本机草稿，云端同步成功的数据共享。
+知行已提供 Windows x64 便携桌面开发构建，采用 Tauri 2 + WebView2，复用本仓库 React/Vite 前端与现有 Supabase 云端数据。桌面版不会替换网页版；两个入口分别保存登录会话和本机草稿，成功同步到云端的数据共享。
 
-当前已合并桌面外壳、Windows 原生 ZIP 保存/恢复和 Supabase 桌面 Origin smoke；Windows CI 会生成带版本 manifest 与 SHA-256 的便携开发构建 artifact。尚未发布可供日常使用的正式便携版，仍需 Windows 10 22H2 实机验收。运行环境目标为 Windows 10 22H2 x64 / Windows 11，并要求系统提供 WebView2 Evergreen Runtime。构建、开发命令、便携数据目录、风险和待验收项目见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
+当前已实现桌面外壳、专用 `app-data`、Windows 原生 ZIP 备份保存/恢复、Supabase 桌面 Origin 连通性检查、版本化 ZIP/manifest/SHA-256，以及跨设备笔记 Realtime 草稿协调。**当前可下载的是 GitHub Actions 短期开发 artifact，不是正式 GitHub Release。** 尚未完成 Windows 10 22H2 / Windows 11 实机验收，也尚未完成真实双端编辑回归。运行要求系统提供 WebView2 Evergreen Runtime；未签名，无安装器和自动更新。
+
+下载最近一次成功构建：打开 [Windows 便携版 Actions](https://github.com/ljw-1997/zhi_xing/actions/workflows/windows-portable.yml)，进入最新成功的 `main` 构建，在页面底部 **Artifacts** 中下载 `zhi-xing-windows-x64-portable`。Actions artifact 保留 14 天；下载后先解压 Actions 外层包，再解压其中版本化的便携 ZIP，并用同目录 `.sha256` 校验。构建与实机验收状态见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
 
 ## 工程质量与审计
 
