@@ -1,10 +1,10 @@
 import { Upload as TusUpload, type PreviousUpload } from 'tus-js-client'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { supabasePublishableKey, supabaseUrl } from '../../../lib/supabase'
+import { supabasePublishableKey, supabaseUrl } from '../../../lib/supabase.ts'
 import {
   getTusUploadEndpoint, isRetryableTusStatus, shouldUseTusUpload,
   TUS_CHUNK_SIZE_BYTES, TUS_RETRY_DELAYS_MS,
-} from './storageUploadPolicy'
+} from './storageUploadPolicy.ts'
 
 export type StorageUploadStage = 'uploading' | 'resuming' | 'retrying'
 export type StorageUploadProgress = {
