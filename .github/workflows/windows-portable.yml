@@ -187,7 +187,7 @@ jobs:
         with:
           name: zhi-xing-windows-x64-portable
           path: |
-            ${{ runner.temp }}/zhi-xing-windows-x64-portable.zip
-            ${{ runner.temp }}/zhi-xing-windows-x64-portable.sha256
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip.sha256
           if-no-files-found: error
           retention-days: 14
