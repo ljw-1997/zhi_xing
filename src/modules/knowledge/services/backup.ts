@@ -5,6 +5,7 @@ import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLim
 import { getStoredAttachmentDisplayName, resolveAttachmentContentType } from './attachmentValidation'
 import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
 import { isValidDateKey } from './dailyCalendar'
+import { collectEmbeddedMediaMetadata } from './embeddedMediaMetadata.ts'
 import {
   clearBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
   type BackupStorageRecovery,
@@ -797,6 +798,13 @@ export async function loadKnowledgeUsage(client: SupabaseClient, userId: string)
     listUserStorageObjects(client, userId),
     client.rpc('get_knowledge_usage'),
   ])
+  const embeddedMediaSizes = new Map<string, number>()
+  for (const document of documents) {
+    const metadata = collectEmbeddedMediaMetadata(document.content_json)
+    for (const [path, media] of metadata) {
+      if (media.size) embeddedMediaSizes.set(path, media.size)
+    }
+  }
   const databasePayloadBytes = new TextEncoder().encode(JSON.stringify({ folders, documents, dailyRecords })).byteLength
   const reportedBytes = Number((usageResult.data as { database_bytes?: number | string } | null)?.database_bytes)
   const available = !usageResult.error && Number.isFinite(reportedBytes) && reportedBytes > 0
@@ -805,7 +813,8 @@ export async function loadKnowledgeUsage(client: SupabaseClient, userId: string)
     documentCount: documents.length,
     dailyRecordCount: dailyRecords.length,
     attachmentCount: storageObjects.length,
-    attachmentBytes: storageObjects.reduce((sum, item) => sum + item.size, 0),
+    attachmentBytes: storageObjects.reduce((sum, item) =>
+      sum + (item.size > 0 ? item.size : embeddedMediaSizes.get(item.path) ?? 0), 0),
     databaseBytes: available ? reportedBytes : null,
     databasePayloadBytes,
     databaseBytesSource: available ? 'project' : 'payload-estimate',
