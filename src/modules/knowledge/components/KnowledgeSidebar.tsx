@@ -1,5 +1,5 @@
 import {
-  Archive, BookOpenText, CalendarDays, Folder, FolderPlus, LogOut, Pencil, Star, Tag, Trash2, WifiOff,
+  Archive, BookOpenText, CalendarDays, Folder, FolderPlus, LogOut, Pencil, Star, Tag, Trash2,
 } from 'lucide-react'
 import type { KnowledgeDocumentListItem, KnowledgeFolder } from '../types'
 
