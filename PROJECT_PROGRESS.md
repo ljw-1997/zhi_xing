@@ -856,6 +856,7 @@
 - [x] Windows ZIP 根据 `tauri.conf.json` 应用版本命名（`zhi-xing-windows-x64-portable-v{version}.zip`），不再使用无版本归属的固定文件名。
 - [x] 包内增加 `release-manifest.json`，记录 manifest schema、app version、product、release channel、Windows x64/MSVC target、source commit、workflow run、UTC build time、WebView2 前置条件、app-data 路径及未签名状态。
 - [x] ZIP 外的 `.sha256` sidecar 命名与 ZIP 一致；Windows runner 解压回读后验证 EXE/README/manifest/app-data 条目、manifest source/version/platform/channel 和 checksum sidecar。
+- [x] 独立下载 artifact 检查发现中文 ZIP entry name 在跨平台工具中出现非 UTF-8 解码风险；改为 ASCII 条目名，并在 Windows build 使用 ZipArchive 拒绝非 ASCII 路径。说明正文继续用中文。
 - [x] 更新便携包说明：如何核对 SHA-256、保留 app-data、更新 EXE 不删除既有数据；提供先同步/导出、再时间戳改名、确认新环境、保留回滚目录的本机重置步骤。
 - [x] 明确云端 ZIP 不包含未同步的本机 IndexedDB 草稿；删除文件夹不保证 SSD/同步盘/备份历史中的取证级安全擦除。
 - [ ] PR #43 Windows package manifest validation、unit tests、Pages workflow 全绿；合并后复核 main artifact 和 production deployment。
