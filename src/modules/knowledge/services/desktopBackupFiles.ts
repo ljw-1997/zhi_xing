@@ -93,7 +93,6 @@ export async function createTauriBackupSinkWithInvoke(
   }
 }
 
-
 function decodeBase64(value: string): Uint8Array {
   if (
     value.length === 0 ||
