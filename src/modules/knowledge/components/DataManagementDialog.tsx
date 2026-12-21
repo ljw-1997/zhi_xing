@@ -56,7 +56,6 @@ function cleanupReasonLabel(reason: GarbageStorageReason): string {
   switch (reason) {
     case 'missing-document': return '所属笔记已不存在'
     case 'unreferenced-embedded-media': return '正文已不再引用'
-    case 'missing-size-metadata': return '大小信息缺失或为 0'
   }
 }
 
@@ -407,7 +406,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
                   <span><ShieldCheck size={14}/><b>存储清理</b></span>
                   <small>仅扫描当前账号</small>
                 </div>
-                <p>识别无所属笔记的附件、失效媒体和异常文件。正常附件及正文仍引用的图片会保留；未引用媒体设有 24 小时保护期。</p>
+                <p>识别无所属笔记的附件，以及正文已不再引用的内嵌媒体。正常附件即使大小信息异常也会保留；未引用媒体设有 24 小时保护期。</p>
                 <button type="button" className="data-manager-cleanup-scan"
                   onClick={() => void scanStorageGarbage()}
                   disabled={busy || usageLoading || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
