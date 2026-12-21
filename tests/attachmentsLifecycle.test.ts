@@ -131,6 +131,15 @@ test('attachment upload validation rejects empty, oversized and non-image conten
   assert.equal(calls.uploads.length, 0)
 })
 
+test('attachment upload rejects extension and browser MIME disagreement before Storage writes', async () => {
+  const { client, calls } = createStorageClient()
+  await assert.rejects(
+    () => uploadKnowledgeAttachment(client, userId, documentId, namedBlob('report.pdf', 'image/png')),
+    /文件扩展名与浏览器识别的文件类型不一致/,
+  )
+  assert.equal(calls.uploads.length, 0)
+})
+
 test('embedded media signed URLs reject paths owned by another note before Storage access', async () => {
   const { client, calls } = createStorageClient()
   await assert.rejects(
