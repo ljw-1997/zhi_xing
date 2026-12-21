@@ -1,13 +1,33 @@
 知行 Windows 便携版 — 开发构建
 
-此文件夹中的 ZIP 包含知行桌面程序。请先将 ZIP 完整解压到一个当前 Windows 用户具有写入权限的目录，再双击 zhi-xing.exe。
+本 ZIP 是 Windows x64 开发构建，不是正式公开 Release。请先完整解压到一个当前 Windows 用户具有写入权限的目录，再双击 zhi-xing.exe。不要只复制 EXE；每个便携副本都应保留自己的 app-data 文件夹。
 
+版本与文件完整性
+- ZIP 名称包含应用版本，例如 zhi-xing-windows-x64-portable-v0.1.0.zip。
+- ZIP 内使用 ASCII 文件名 `README.txt`、`release-manifest.json` 和 `app-data/`，以避免不同 Windows 解压器/代码页对中文 ZIP 条目名的误解码；`README.txt` 的正文仍是中文。`release-manifest.json` 记录应用版本、Windows x64 目标、源分支 commit、实际构建 commit、Actions 运行编号、构建时间、WebView2 前置条件和未签名状态。PR 构建的 source commit 是 PR head，build commit 是 GitHub Actions 实际检出的 merge ref；main push 时两者相同。
+- ZIP 同目录提供同名 .sha256 文件。发布/转移前可在 PowerShell 中运行：
+  Get-FileHash .\zhi-xing-windows-x64-portable-v0.1.0.zip -Algorithm SHA256
+  将输出的 Hash 与 .sha256 文件中的值逐字符比对；不一致时不要运行该 ZIP。
+- “release-manifest.json”标记 release_channel 为 development-artifact；它不是正式发布声明，也不代表程序已通过 Windows 10 实机验收。
+
+首次启动与云端数据
 首次启动需要联网并使用现有知行账号登录。桌面版与网页版使用同一个云端 Supabase 账号和数据，但登录会话、本机草稿与缓存互相独立。成功同步到云端的笔记和日常记录可在两个入口之间共享。
 
-请保留 app-data 文件夹。它包含 WebView 用户数据、登录会话和本机 IndexedDB 草稿。不要把它上传到公开网盘或放在他人可访问的共享目录。转移或出售设备前请先退出登录并清理本机数据。
+请保留 app-data 文件夹。它包含 WebView 用户数据、登录会话、本机 IndexedDB 草稿和缓存；其中的本机数据不由应用加密。不要把它上传到公开网盘、发给他人或放在他人可访问的共享目录。复制整个便携目录会同时复制原有本机数据与会话，不应把它当作跨设备迁移方式。更新程序文件时，先退出应用，再替换 EXE 和说明文件，但保留原有 app-data。
 
-完整备份：登录后打开“数据与备份”，点击“保存完整 ZIP 备份”，在 Windows 原生保存对话框中选择目标位置。应用会先写入同一目录的临时文件，完成 ZIP 后再提交目标文件。恢复时在 Windows 原生文件选择对话框中选择 ZIP，等待校验通过，再按界面提示双重确认覆盖当前个人数据。路径只在 Rust 侧使用，文件会分块读入，并继续执行原有账号归属、SHA-256 / 文件关系校验。
+本机数据重置（可选）
+1. 先确认所有重要笔记和日常记录已成功同步到云端，并在“数据与备份”中另存完整 ZIP。
+2. 单独检查未同步草稿、冲突提示和离线修改。云端 ZIP 不包含尚未上传的本机 IndexedDB 草稿；这些内容必须先恢复/同步，否则不要重置。
+3. 完全退出知行（包括确认任务栏通知区域没有仍在运行的进程）。
+4. 将 app-data 文件夹改名为 app-data.backup-YYYYMMDD-HHMMSS，不要立即永久删除。
+5. 再启动 zhi-xing.exe，登录账号并确认应用建立了新的本机数据目录、云端笔记和日常记录可正常加载。若程序无法启动或数据不符合预期，退出程序并把备份目录恢复为 app-data。
+6. 确认新环境正常且不再需要旧本机草稿后，再由你决定是否删除备份目录。
 
-本版本依赖 Windows 上的 Microsoft Edge WebView2 Evergreen Runtime。Windows 10 22H2 / Windows 11 通常已具备该运行时；若启动失败并提示缺少 WebView2，请从微软官方渠道安装 WebView2 Runtime。
+删除文件夹不等于安全擦除；本说明不承诺对 SSD、同步盘、备份软件或文件历史记录进行取证级擦除。若目录含敏感数据，应使用 Windows 账户权限和设备加密保护磁盘。
 
-此为未签名开发构建，Windows SmartScreen 可能提示未知发布者。正式版本尚未发布。
+完整 ZIP 备份：登录后打开“数据与备份”，点击“保存完整 ZIP 备份”，在 Windows 原生保存对话框中选择目标位置。应用会先写入同一目录的临时文件，完成 ZIP 后再提交目标文件。恢复时在 Windows 原生文件选择对话框中选择 ZIP，等待校验通过，再按界面提示双重确认覆盖当前个人数据。路径只在 Rust 侧使用，文件会分块读入，并继续执行原有账号归属、SHA-256 / 文件关系校验。
+
+运行环境
+本版本依赖 Windows 上的 Microsoft Edge WebView2 Evergreen Runtime，且不会把 WebView2 Runtime 打包进 ZIP。若启动失败并提示缺少 WebView2，请从微软官方渠道安装 WebView2 Runtime。
+
+此为未签名开发构建，Windows SmartScreen 可能提示未知发布者。SHA-256 仅用于核对文件完整性，不验证发布者身份。正式版本尚未发布。
