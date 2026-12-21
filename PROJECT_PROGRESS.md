@@ -887,3 +887,17 @@
 - [ ] 尚无代码签名、安装器、自动更新、内含 WebView2 runtime 或正式 GitHub Release。
 
 本阶段没有修改 Supabase 项目、schema、migration、RLS、Storage/Realtime policy 或用户数据；没有改动云端备份格式和前端备份恢复协议。CI 成功不能替代真实设备验收。
+
+
+## Stage 70 — PR #46 merged and latest Windows portable build verified (2026-12-21)
+
+- [x] PR #46 已 squash merge 到 `main`，合并提交 `f61fd44ba53973e0a460ecde52db633acc5da3d5`。
+- [x] 合并后 Pages run [50747825966](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825966) 与 Windows portable run [50747825983](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983) 均成功，且均针对合并提交。
+- [x] Windows job 的 15 个主要步骤全部成功：依赖锁验证、npm install、unit tests、npm audit、typecheck、Supabase public config、桌面 Origin 网络 smoke、Tauri EXE build、Rust Windows 临时文件替换测试、ZIP/manifest/checksum 校验及 artifact 上传。
+- [x] 最新 main artifact 为 `17414984585`，run `50747825983`，大小 3,164,397 bytes，保留至 2027-01-04 15:07:28（Asia/Singapore）。下载外层 Actions ZIP 后，需取出内部版本化便携 ZIP 与 SHA-256 sidecar，并解压内层 ZIP 使用。
+- [x] PR #46 的 README / HANDOFF / PROJECT_PROGRESS / WINDOWS_PORTABLE 和包内 README 已更新；Windows workflow 对 `docs/windows-portable/**` 与 main push 的 `tests/**` 路径触发遗漏已修复。
+- [ ] 真实 Windows 10 22H2 / Windows 11 设备端到端验收仍未完成：真实登录、私有 Realtime topic、Web ↔ EXE 双向编辑、附件标准/TUS 上传续传、原生 ZIP Open/Save、app-data 升级保留与重置回滚、中文/空格/外接磁盘路径及长时间运行。
+- [ ] 正式 GitHub Release、代码签名、安装器、自动更新与内置 WebView2 Runtime 仍未实现；当前版本仍是 `0.1.0` development artifact。
+- [x] 未修改 Supabase production project、Auth settings、schema/migrations、RLS、Storage/Realtime policy 或用户数据。
+
+此阶段完成了合并后 CI 和产物核验；CI 的成功不能替代真实 Windows 设备验收。Windows 实机测试应使用专用测试笔记与已验证备份，避免对生产知识内容进行破坏性测试。

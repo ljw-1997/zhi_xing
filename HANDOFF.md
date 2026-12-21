@@ -691,3 +691,29 @@ This section supersedes earlier handoff statements that describe the portable ap
 ### Residual cleanup
 
 The Windows workflow now includes `docs/windows-portable/**` in PR and main push path filters so a change to the README packaged into the ZIP triggers a new package build. `tests/**` is also included for main pushes. Desktop adapter exports were checked against `DataManagementDialog` and tests; all eight Rust commands are registered in the invoke handler. No additional dead module, command, or dependency had sufficient evidence for deletion. See `WINDOWS_PORTABLE.md` and Stage 69 in `PROJECT_PROGRESS.md` for the product-state checklist.
+
+
+## Current authoritative handoff — PR #46 merged and latest Windows portable build (2026-12-21)
+
+This section supersedes the preceding handoff snapshot for current branch/build identifiers. Earlier sections are retained as historical records.
+
+- PR #46 [docs(portable): refresh Windows app status and clean residual workflow paths](https://github.com/ljw-1997/zhi_xing/pull/46) was squash-merged into `main` at `f61fd44ba53973e0a460ecde52db633acc5da3d5` on 2026-12-21 07:02:23 UTC. It updates project/portable documentation, packages the portable README correctly on documentation changes, adds `tests/**` and `docs/windows-portable/**` to Windows workflow push path filters, and performs evidence-based residual cleanup. It does not change runtime business logic.
+- Post-merge Pages workflow [50747825966](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825966) and Windows portable workflow [50747825983](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983) both completed successfully on the merge commit.
+- Every Windows job step succeeded: locked Rust dependency validation, frontend dependency install, unit tests, dependency audit, TypeScript typecheck, public Supabase config validation, desktop WebView origin preflight/WebSocket smoke, Tauri EXE build, Windows temporary-file replacement tests, portable ZIP/manifest/checksum validation, and artifact upload.
+- Latest main artifact: [download Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983/artifacts/17414984585), artifact ID `17414984585`, run ID `50747825983`, size 3,164,397 bytes, retained until 2027-01-04 15:07:28 Asia/Singapore. The downloaded artifact is an outer ZIP containing the versioned portable ZIP and its matching `.sha256` sidecar. Extract both layers before running `zhi-xing.exe`.
+- PR #45's synchronization reconciliation fix remains in the shared web/desktop frontend. The user confirmed that fully closing and reopening the mobile browser tab resolved the previously reported stale-client rollback; this confirms the mobile client had been running an older in-memory frontend build. This is not a substitute for Windows WebView ↔ browser bidirectional acceptance.
+- Still unverified on a physical Windows 10 22H2 / Windows 11 device: real-user login/session restore, private Realtime topic subscription and note edits in both directions, standard and TUS attachment upload/resume/preview/download, native ZIP Open/Save dialogs, app-data persistence across EXE replacement, reset/rollback, WebView2 editor/media rendering, removable-drive paths and long-running stability.
+- Release limitations remain: app version `0.1.0`, development artifact only, unsigned, no installer, no auto-update, and WebView2 Evergreen Runtime not bundled. Keep the EXE-adjacent `app-data` directory when replacing the executable.
+- No Supabase production project, Auth settings, schema, migrations, RLS, Storage/Realtime policies or user data were changed by PR #46.
+
+### Immediate physical acceptance sequence
+
+1. Extract the latest main artifact and verify the inner portable ZIP hash against its sibling `.sha256` file before running it.
+2. Launch on Windows 10 22H2 x64 or Windows 11 x64, confirm WebView2 availability, sign in with the real user account, and verify session restoration after a full app restart.
+3. Edit a test note in the portable app and confirm the browser receives it; then edit from the browser and confirm the portable app receives it. Repeat with both clients editing during an in-flight save and confirm conflict preservation instead of silent overwrite.
+4. Test attachment standard upload and a larger TUS upload, including resume, preview and download.
+5. Save a full ZIP through the native dialog, then restore a test backup through the native Open dialog and verify content/file integrity.
+6. Close the app, replace only the EXE, preserve `app-data`, relaunch and confirm session/local state behavior. Separately test timestamp-renaming `app-data` and restoring it for rollback.
+7. Repeat selected path and runtime tests with Chinese usernames, spaces in paths, a non-system drive and removable media; leave the app running long enough to check stability.
+
+Do not use production knowledge content as destructive test data. Use a dedicated test note and a verified backup before restore/overwrite testing.
