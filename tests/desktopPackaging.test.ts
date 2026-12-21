@@ -30,6 +30,19 @@ test('desktop build uses the same Vite frontend and a dedicated portable overrid
 })
 
 
+test('desktop opens only validated external links through the default Windows handler', async () => {
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8')
+  const editor = await readFile(new URL('../src/modules/knowledge/components/KnowledgeEditor.tsx', import.meta.url), 'utf8')
+
+  assert.match(rust, /fn validate_external_url/)
+  assert.match(rust, /fn open_external_url/)
+  assert.match(rust, /rundll32\.exe/)
+  assert.match(rust, /open_external_url,/)
+  assert.match(editor, /event\.ctrlKey/)
+  assert.match(editor, /event\.metaKey/)
+  assert.match(editor, /open_external_url/)
+})
+
 test('Windows desktop pins its production origin and checks Supabase service connectivity in CI', async () => {
   const desktop = await readJson('../src-tauri/tauri.conf.json')
   const script = await readFile(new URL('../scripts/verify-desktop-supabase-origin.mjs', import.meta.url), 'utf8')
