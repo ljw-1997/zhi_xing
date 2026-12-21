@@ -96,7 +96,7 @@ async function createPage(viewport = { width: 1280, height: 900 }) {
   return { context, page: await context.newPage() }
 }
 
-async function createAuthenticatedPage(viewport = { width: 1280, height: 900 }) {
+async function createAuthenticatedPage(viewport = { width: 1280, height: 900 }, fixtureData = {}) {
   const { context, page } = await createPage(viewport)
   const now = Math.floor(Date.now() / 1000)
   const user = {
@@ -143,11 +143,19 @@ async function createAuthenticatedPage(viewport = { width: 1280, height: 900 }) 
       await route.fulfill({ status: 204, headers: corsHeaders, body: '' })
       return
     }
+
+    const tableName = new URL(route.request().url()).pathname.split('/').pop()
+    const rows = tableName === 'knowledge_folders'
+      ? (fixtureData.folders ?? [])
+      : tableName === 'knowledge_documents'
+        ? (fixtureData.documents ?? [])
+        : []
+    const lastIndex = Math.max(rows.length - 1, 0)
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      headers: { ...corsHeaders, 'content-range': '0-0/*' },
-      body: '[]',
+      headers: { ...corsHeaders, 'content-range': `0-${lastIndex}/*` },
+      body: JSON.stringify(rows),
     })
   })
   await page.route(supabaseUrl + '/auth/v1/user**', async (route) => {
@@ -284,6 +292,94 @@ test('authenticated workspace loads with isolated mocked Supabase data', async (
     await page.getByRole('navigation', { name: '知识库导航' }).getByText('全部笔记').waitFor()
     await page.getByText('这里还没有笔记').waitFor()
     assert.equal(await page.getByText(testEmail).count(), 1)
+  } finally {
+    await context.close()
+  }
+})
+
+test('dense desktop sidebar keeps taxonomy lists scrollable and account status visible', async () => {
+  const now = '2026-12-21T00:00:00.000Z'
+  const folders = Array.from({ length: 28 }, (_, index) => ({
+    id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    user_id: testUserId,
+    name: `回归文件夹 ${String(index + 1).padStart(2, '0')}`,
+    created_at: now,
+    updated_at: now,
+  }))
+  const tags = Array.from({ length: 20 }, (_, index) => `回归标签${String(index + 1).padStart(2, '0')}`)
+  const documents = [{
+    id: '20000000-0000-4000-8000-000000000001',
+    user_id: testUserId,
+    folder_id: null,
+    title: '密集侧边栏布局测试',
+    summary: '用于覆盖大量标签和文件夹的浏览器回归场景。',
+    tags,
+    is_favorite: false,
+    is_archived: false,
+    is_pinned: false,
+    version: 1,
+    created_at: now,
+    updated_at: now,
+    content_json: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '测试正文' }] }] },
+  }]
+  const { context, page } = await createAuthenticatedPage(
+    { width: 1280, height: 600 },
+    { folders, documents },
+  )
+  try {
+    await page.getByRole('button', { name: /回归文件夹 28/ }).waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: /回归标签20/ }).waitFor({ state: 'visible' })
+    assert.equal(await page.locator('.folder-list .folder-row').count(), folders.length + 1)
+    assert.equal(await page.locator('.tag-list .sidebar-tag').count(), tags.length)
+
+    const measurements = await page.evaluate(() => {
+      const sidebar = document.querySelector('.knowledge-sidebar')
+      const tagList = document.querySelector('.tag-list')
+      const folderSection = document.querySelector('.folder-section')
+      const folderList = document.querySelector('.folder-list')
+      const footer = document.querySelector('.sidebar-bottom')
+      if (!sidebar || !tagList || !folderSection || !folderList || !footer) {
+        throw new Error('密集侧边栏测试缺少预期的导航或账号区域')
+      }
+      const bounds = (element) => {
+        const rect = element.getBoundingClientRect()
+        return { top: rect.top, bottom: rect.bottom, height: rect.height }
+      }
+      return {
+        viewportHeight: window.innerHeight,
+        sidebar: bounds(sidebar),
+        tagList: bounds(tagList),
+        folderSection: bounds(folderSection),
+        folderList: bounds(folderList),
+        footer: bounds(footer),
+        tagScrollHeight: tagList.scrollHeight,
+        tagClientHeight: tagList.clientHeight,
+        folderScrollHeight: folderList.scrollHeight,
+        folderClientHeight: folderList.clientHeight,
+      }
+    })
+
+    assert.ok(
+      measurements.tagScrollHeight > measurements.tagClientHeight,
+      'tag list should scroll independently when many tags are present: ' + JSON.stringify(measurements),
+    )
+    assert.ok(
+      measurements.folderScrollHeight > measurements.folderClientHeight,
+      'folder list should scroll independently when many folders are present: ' + JSON.stringify(measurements),
+    )
+    assert.ok(
+      measurements.tagList.bottom <= measurements.folderSection.top + 1,
+      'tag list should not overlap the folder section: ' + JSON.stringify(measurements),
+    )
+    assert.ok(
+      measurements.folderList.bottom <= measurements.footer.top + 1,
+      'folder list should not overlap the fixed account footer: ' + JSON.stringify(measurements),
+    )
+    assert.ok(
+      measurements.footer.bottom <= measurements.sidebar.bottom + 1 &&
+      measurements.sidebar.bottom <= measurements.viewportHeight + 1,
+      'account and sync status should remain inside the visible sidebar: ' + JSON.stringify(measurements),
+    )
   } finally {
     await context.close()
   }
