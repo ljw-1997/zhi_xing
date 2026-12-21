@@ -439,6 +439,7 @@ mod tests {
 
         assert_eq!(fs::read(destination).expect("read previous backup"), b"previous backup");
     }
+
     fn temporary_import(content: &[u8], reported_size: u64) -> PendingBackupImport {
         let mut temporary_file = NamedTempFile::new().expect("create temporary import");
         temporary_file.write_all(content).expect("write temporary import");
