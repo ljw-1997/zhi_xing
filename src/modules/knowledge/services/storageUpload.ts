@@ -22,6 +22,8 @@ export type StorageUploadOptions = {
   fileName: string
   cacheControl?: string
   upsert?: boolean
+  /** Compensate by deleting a partially-created object when this upload fails. */
+  cleanupOnFailure?: boolean
   onProgress?: (progress: StorageUploadProgress) => void
 }
 
@@ -92,6 +94,7 @@ export async function uploadStorageObject(
 ): Promise<string> {
   const cacheControl = options.cacheControl ?? '3600'
   const upsert = options.upsert ?? false
+  const cleanupOnFailure = options.cleanupOnFailure ?? false
   const report = (uploadedBytes: number, stage: StorageUploadStage) => {
     const totalBytes = file.size
     options.onProgress?.({
@@ -112,9 +115,9 @@ export async function uploadStorageObject(
       report(file.size, 'uploading')
       return requestedPath
     } catch (uploadError) {
-      const cleanupError = await cleanupFailedUpload(
-        client, bucketName, options.scopePrefix, [requestedPath],
-      )
+      const cleanupError = cleanupOnFailure
+        ? await cleanupFailedUpload(client, bucketName, options.scopePrefix, [requestedPath])
+        : null
       throw withCleanupFailure(uploadError, cleanupError)
     }
   }
@@ -149,18 +152,21 @@ export async function uploadStorageObject(
       if (settled) return
       settled = true
       const status = uploadError instanceof Error ? responseStatus(uploadError) : undefined
-      if ((status === 404 || status === 410) && resumedUpload) {
+      if ((status === 404 || status === 410) && resumedUpload && !cleanupOnFailure) {
         const urlStorage = upload.options.urlStorage
         if (urlStorage) {
           await urlStorage.removeUpload(resumedUpload.urlStorageKey).catch(() => undefined)
         }
       }
-      const cleanupError = await cleanupFailedUpload(
-        client,
-        bucketName,
-        options.scopePrefix,
-        [activePath, requestedPath],
-      )
+      const cleanupError = cleanupOnFailure
+        ? await cleanupFailedUpload(client, bucketName, options.scopePrefix, [activePath, requestedPath])
+        : null
+      if (cleanupOnFailure && !cleanupError && resumedUpload) {
+        const urlStorage = upload.options.urlStorage
+        if (urlStorage) {
+          await urlStorage.removeUpload(resumedUpload.urlStorageKey).catch(() => undefined)
+        }
+      }
       reject(withCleanupFailure(uploadError, cleanupError))
     }
 
