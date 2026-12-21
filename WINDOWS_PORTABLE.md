@@ -72,7 +72,7 @@ npm run desktop:dev
 npm run desktop:build:portable
 ```
 
-构建结果位于 `src-tauri/target/release/zhi-xing.exe`。Windows CI 依据 `tauri.conf.json` 的版本生成带版本号的 ZIP 文件名，例如 `zhi-xing-windows-x64-portable-v0.1.0.zip`。包内包含 EXE、中文使用说明、`release-manifest.json` 和空的 `app-data` 目录；manifest 记录应用版本、源代码 commit、workflow run、目标平台、WebView2 前置条件及未签名状态。ZIP 同目录生成 `.sha256` sidecar，runner 会重新解压并检查必需文件、manifest provenance 与 sidecar 内容。Actions 仅上传 14 天 artifact，不自动发布 GitHub Release。桌面端完整备份的保存与恢复均使用 Windows 原生文件对话框：保存由 Rust 在目标目录使用临时文件并在完成后原子提交；恢复由 Rust 在本地打开用户选中的 ZIP 并通过受限分块送入现有 ZIP inspector。
+构建结果位于 `src-tauri/target/release/zhi-xing.exe`。Windows CI 依据 `tauri.conf.json` 的版本生成带版本号的 ZIP 文件名，例如 `zhi-xing-windows-x64-portable-v0.1.0.zip`。包内条目名使用 ASCII（`zhi-xing.exe`、`README.txt`、`release-manifest.json`、`app-data/`），避免 ZIP 文件名受 Windows 区域代码页影响；`README.txt` 正文保留中文。manifest 记录应用版本、源代码 commit、workflow run、目标平台、WebView2 前置条件及未签名状态。ZIP 同目录生成 `.sha256` sidecar，runner 会重新解压并检查必需文件、manifest provenance 与 sidecar 内容。Actions 仅上传 14 天 artifact，不自动发布 GitHub Release。桌面端完整备份的保存与恢复均使用 Windows 原生文件对话框：保存由 Rust 在目标目录使用临时文件并在完成后原子提交；恢复由 Rust 在本地打开用户选中的 ZIP 并通过受限分块送入现有 ZIP inspector。
 
 ## 与网页版互不影响的验收要求
 
