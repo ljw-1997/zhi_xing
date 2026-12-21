@@ -109,17 +109,7 @@ jobs:
 
           $desktopConfig = Get-Content -Raw "src-tauri/tauri.conf.json" | ConvertFrom-Json
           $version = [string]$desktopConfig.version
-          if ($version -notmatch '^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?
-      - name: Upload portable build artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: zhi-xing-windows-x64-portable
-          path: |
-            ${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip
-            ${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip.sha256
-          if-no-files-found: error
-          retention-days: 14
-) {
+          if ($version -notmatch '^[0-9]+[.][0-9]+[.][0-9]+$') {
             throw "Invalid desktop application version in tauri.conf.json: $version"
           }
 
@@ -185,14 +175,13 @@ jobs:
           @(
             "## Windows portable package"
             ""
-            "- File: `$zipName`"
-            "- Version: `$version`"
-            "- Source commit: `$env:GITHUB_SHA`"
-            "- SHA-256: `$hash`"
-            "- Manifest: embedded `版本信息.json`"
+            "- File: $zipName"
+            "- Version: $version"
+            "- Source commit: $env:GITHUB_SHA"
+            "- SHA-256: $hash"
+            "- Manifest: embedded 版本信息.json"
             "- Release status: development artifact (not a public Release)"
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-
       - name: Upload portable build artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
