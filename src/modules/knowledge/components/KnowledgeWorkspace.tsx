@@ -26,6 +26,7 @@ import {
   completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
 } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
+import { getPrivateRealtimeTopic, parseRealtimeTableChangeEvent } from '../services/realtimeEvents'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
@@ -811,16 +812,10 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     // Database triggers send metadata only (never note or journal content).
     client.realtime.setAuth(session.access_token)
     const channel = client
-      .channel('user:' + userId, { config: { private: true } })
+      .channel(getPrivateRealtimeTopic(userId), { config: { private: true } })
       .on('broadcast', { event: 'table_change' }, (message) => {
-        const event = (message.payload ?? message) as {
-          table?: string
-          operation?: string
-          id?: string
-          version?: string | number | null
-          record_date?: string | null
-        }
-        if (!event.table || !event.operation) return
+        const event = parseRealtimeTableChangeEvent(message)
+        if (!event) return
 
         if (event.table === 'daily_records') {
           setDailyRealtimeReloadToken((current) => current + 1)
