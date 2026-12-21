@@ -1086,6 +1086,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           return
         }
 
+        let insertionError: unknown = null
         try {
           const insertChain = targetEditor.chain().focus()
           if (selection && selection.from >= 0 && selection.from <= selection.to &&
@@ -1093,8 +1094,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             insertChain.setTextSelection(selection)
           }
           insertChain.insertContent(nodes).run()
-        } catch (insertError) {
-          setError('附件已上传，但插入正文时发生错误：' + getErrorMessage(insertError))
+        } catch (error) {
+          insertionError = error
         }
 
         // The current document JSON is the source of truth. This also handles
@@ -1108,12 +1109,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         const cleanupSucceeded = unusedPaths.length === 0
           ? true
           : await removeUninsertedMedia(unusedPaths, '未能插入正文的媒体')
+        const insertionDetail = insertionError ? '插入正文时发生错误：' + getErrorMessage(insertionError) : ''
         if (insertedPaths.length === uploadedPaths.length && uploadedPaths.length > 0) {
           setNotice(kind === 'image' ? '已插入 ' + insertedPaths.length + ' 张图片' : '已插入 ' + insertedPaths.length + ' 个附件')
         } else if (insertedPaths.length > 0 && cleanupSucceeded) {
-          setError('部分媒体未能写入正文，未使用的云端文件已回收。')
+          setError('部分媒体未能写入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
         } else if (insertedPaths.length === 0 && cleanupSucceeded) {
-          setError('媒体未能插入正文，未使用的云端文件已回收。')
+          setError('媒体未能插入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
         }
       }
 
