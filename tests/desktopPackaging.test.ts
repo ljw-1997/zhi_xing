@@ -44,6 +44,18 @@ test('desktop CSP permits only the configured Supabase project and local Vite de
   assert.match(devCsp, /ws:\/\/localhost:5173/)
 })
 
+test('Windows release build uses the committed locked Rust dependency graph', async () => {
+  const lock = await readFile(new URL('../src-tauri/Cargo.lock', import.meta.url), 'utf8')
+  const workflow = await readFile(new URL('../.github/workflows/windows-portable.yml', import.meta.url), 'utf8')
+
+  assert.match(lock, /^version = 4$/m)
+  assert.match(lock, /name = "zhi-xing"/)
+  assert.match(workflow, /cargo metadata --manifest-path src-tauri\/Cargo\.toml --format-version 1 --locked --no-deps/)
+  assert.match(workflow, /tauri\.portable\.conf\.json -- --locked/)
+  assert.match(workflow, /cargo test --manifest-path src-tauri\/Cargo\.toml --release --locked/)
+  assert.doesNotMatch(workflow, /CARGO_LOCKFILE_BASE64/)
+})
+
 test('desktop native backup writes only through opaque commands and no filesystem plugin', async () => {
   const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8')
   const cargo = await readFile(new URL('../src-tauri/Cargo.toml', import.meta.url), 'utf8')
