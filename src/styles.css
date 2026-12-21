@@ -967,10 +967,14 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 .embedded-image-resize-container:hover .embedded-image-native-caption,
 .embedded-image-resize-container:focus-within .embedded-image-native-caption{opacity:1}
 .embedded-image-native-delete{
-  position:absolute;top:7px;right:7px;display:grid;place-items:center;width:25px;height:25px;
+  box-sizing:border-box;position:absolute;top:7px;right:7px;display:grid;place-items:center;width:25px;height:25px;
   padding:0;border:1px solid rgba(255,255,255,.8);border-radius:50%;
-  background:rgba(35,49,38,.7);color:#fff;font-size:19px;line-height:1;cursor:pointer;
+  background:rgba(35,49,38,.7);color:#fff;font-size:0;line-height:0;cursor:pointer;
   opacity:0;transition:opacity .15s ease;
+}
+.embedded-image-native-delete svg{
+  display:block;width:13px;height:13px;flex:none;overflow:visible;
+  fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;
 }
 .embedded-image-resize-container:hover .embedded-image-native-delete,
 .embedded-image-resize-container:focus-within .embedded-image-native-delete{opacity:1}
