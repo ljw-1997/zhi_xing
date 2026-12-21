@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  MAX_ATTACHMENT_BYTES,
+} from '../src/modules/knowledge/services/attachmentLimits.ts'
+import {
+  encodeStorageFileName,
+} from '../src/modules/knowledge/services/attachmentValidation.ts'
+import {
+  createEmbeddedMediaSignedUrl,
+  listKnowledgeAttachments,
+  removeEmbeddedMediaObjects,
+  removeKnowledgeAttachment,
+  uploadEmbeddedMedia,
+  uploadKnowledgeAttachment,
+} from '../src/modules/knowledge/services/attachments.ts'
+
+const userId = '00000000-0000-4000-8000-000000000001'
+const documentId = '00000000-0000-4000-8000-000000000002'
+const otherDocumentId = '00000000-0000-4000-8000-000000000003'
+const documentPrefix = userId + '/' + documentId
+
+type ListEntry = {
+  name: string
+  id: string | null
+  created_at?: string | null
+  metadata?: unknown
+}
+
+function namedBlob(name: string, type: string, contents = 'fixture'): File {
+  return Object.assign(new Blob([contents], { type }), {
+    name,
+    lastModified: 1_700_000_000_000,
+  }) as File
+}
+
+function createStorageClient(listEntries: ListEntry[] = []) {
+  const calls = {
+    buckets: [] as string[],
+    uploads: [] as Array<{ path: string; options: Record<string, unknown> }>,
+    signed: [] as Array<{ path: string; expiresIn: number; options?: Record<string, unknown> }>,
+    signedBatches: [] as Array<{ paths: string[]; expiresIn: number }>,
+    lists: [] as Array<{ prefix: string; options: Record<string, unknown> }>,
+    removals: [] as string[][],
+  }
+
+  const client = {
+    storage: {
+      from(bucket: string) {
+        calls.buckets.push(bucket)
+        return {
+          async upload(path: string, _file: Blob, options: Record<string, unknown>) {
+            calls.uploads.push({ path, options })
+            return { data: { path }, error: null }
+          },
+          async createSignedUrl(path: string, expiresIn: number, options?: Record<string, unknown>) {
+            calls.signed.push({ path, expiresIn, options })
+            return { data: { signedUrl: 'https://signed.test/download/' + calls.signed.length }, error: null }
+          },
+          async createSignedUrls(paths: string[], expiresIn: number) {
+            calls.signedBatches.push({ paths, expiresIn })
+            return {
+              data: paths.map((path, index) => ({
+                path,
+                signedUrl: 'https://signed.test/preview/' + index,
+                error: null,
+              })),
+              error: null,
+            }
+          },
+          async list(prefix: string, options: Record<string, unknown>) {
+            calls.lists.push({ prefix, options })
+            return { data: listEntries, error: null }
+          },
+          async remove(paths: string[]) {
+            calls.removals.push(paths)
+            return { data: paths.map((name) => ({ name })), error: null }
+          },
+        }
+      },
+    },
+  }
+
+  return { client: client as unknown as SupabaseClient, calls }
+}
+
+test('embedded image upload uses the user and note scoped path and reports completion', async () => {
+  const { client, calls } = createStorageClient()
+  const progress: number[] = []
+  const uploaded = await uploadEmbeddedMedia(
+    client,
+    userId,
+    documentId,
+    namedBlob('猫咪.png', 'image/png'),
+    'image',
+    (state) => progress.push(state.percent),
+  )
+
+  assert.equal(calls.uploads.length, 1)
+  assert.equal(calls.buckets[0], 'knowledge-attachments')
+  assert.ok(calls.uploads[0].path.startsWith(documentPrefix + '/embedded-media/'))
+  assert.equal(calls.uploads[0].options.contentType, 'image/png')
+  assert.equal(uploaded.path, calls.uploads[0].path)
+  assert.equal(uploaded.name, '猫咪.png')
+  assert.deepEqual(progress, [0, 100])
+})
+
+test('attachment upload validation rejects empty, oversized and non-image content before Storage writes', async () => {
+  const { client, calls } = createStorageClient()
+  const empty = { name: 'empty.pdf', type: 'application/pdf', size: 0 } as unknown as File
+  const oversized = {
+    name: 'large.pdf',
+    type: 'application/pdf',
+    size: MAX_ATTACHMENT_BYTES + 1,
+  } as unknown as File
+
+  await assert.rejects(
+    () => uploadKnowledgeAttachment(client, userId, documentId, empty),
+    /不能上传空文件/,
+  )
+  await assert.rejects(
+    () => uploadKnowledgeAttachment(client, userId, documentId, oversized),
+    /50 MB/,
+  )
+  await assert.rejects(
+    () => uploadEmbeddedMedia(client, userId, documentId, namedBlob('readme.txt', 'text/plain'), 'image'),
+    /请选择 JPG、PNG、WebP、GIF 或 AVIF 图片/,
+  )
+
+  assert.equal(calls.uploads.length, 0)
+})
+
+test('embedded media signed URLs reject paths owned by another note before Storage access', async () => {
+  const { client, calls } = createStorageClient()
+  await assert.rejects(
+    () => createEmbeddedMediaSignedUrl(
+      client,
+      userId,
+      documentId,
+      userId + '/' + otherDocumentId + '/embedded-media/image.png',
+    ),
+    /媒体路径与当前笔记不匹配/,
+  )
+  assert.equal(calls.signed.length, 0)
+})
+
+test('embedded media cleanup deduplicates paths and removes objects in bounded batches', async () => {
+  const { client, calls } = createStorageClient()
+  const paths = Array.from({ length: 205 }, (_, index) =>
+    documentPrefix + '/embedded-media/file-' + String(index).padStart(3, '0'),
+  )
+  paths.push(paths[0], paths[1])
+
+  await removeEmbeddedMediaObjects(client, userId, documentId, paths)
+
+  assert.deepEqual(calls.removals.map((batch) => batch.length), [100, 100, 5])
+  assert.equal(new Set(calls.removals.flat()).size, 205)
+  assert.ok(calls.removals.flat().every((path) => path.startsWith(documentPrefix + '/embedded-media/')))
+})
+
+test('embedded media cleanup validates every path before making any Storage request', async () => {
+  const { client, calls } = createStorageClient()
+  await assert.rejects(
+    () => removeEmbeddedMediaObjects(client, userId, documentId, [
+      documentPrefix + '/embedded-media/safe.png',
+      userId + '/' + otherDocumentId + '/embedded-media/foreign.png',
+    ]),
+    /媒体路径与当前笔记不匹配/,
+  )
+  assert.equal(calls.removals.length, 0)
+})
+
+test('single attachment deletion rejects nested or foreign paths before Storage access', async () => {
+  const { client, calls } = createStorageClient()
+  await assert.rejects(
+    () => removeKnowledgeAttachment(client, userId, documentId, documentPrefix + '/nested/file.pdf'),
+    /附件路径与当前笔记不匹配/,
+  )
+  await assert.rejects(
+    () => removeKnowledgeAttachment(client, userId, documentId, userId + '/' + otherDocumentId + '/file.pdf'),
+    /附件路径与当前笔记不匹配/,
+  )
+  assert.equal(calls.removals.length, 0)
+})
+
+test('attachment listing maps metadata and creates paired preview and download links', async () => {
+  const storedName = '1700000000000-' + documentId + '-' + encodeStorageFileName('项目资料.pdf')
+  const { client, calls } = createStorageClient([{
+    name: storedName,
+    id: 'storage-object-id',
+    created_at: '2026-12-20T10:00:00.000Z',
+    metadata: { size: '42', mimetype: 'application/pdf' },
+  }])
+
+  const attachments = await listKnowledgeAttachments(client, userId, documentId)
+
+  assert.equal(attachments.length, 1)
+  assert.equal(attachments[0].name, '项目资料.pdf')
+  assert.equal(attachments[0].size, 42)
+  assert.equal(attachments[0].contentType, 'application/pdf')
+  assert.equal(attachments[0].createdAt, '2026-12-20T10:00:00.000Z')
+  assert.equal(attachments[0].previewUrl, 'https://signed.test/preview/0')
+  assert.equal(attachments[0].downloadUrl, 'https://signed.test/download/1')
+  assert.equal(calls.lists[0].prefix, documentPrefix)
+  assert.equal(calls.signedBatches.length, 1)
+  assert.equal(calls.signed[0].options?.download, '项目资料.pdf')
+})
