@@ -134,15 +134,9 @@ const TextAlignment = Extension.create({
   },
 })
 
+// Keep the former paragraphSpacing attribute readable so existing notes remain compatible.
+// New formatting uses lineHeight and applies to every selected paragraph/heading.
 const PARAGRAPH_SPACING_VALUES = [0, 8, 12, 18, 24, 32] as const
-const PARAGRAPH_SPACING_OPTIONS = [
-  { value: 0, label: '无间距' },
-  { value: 8, label: '紧凑' },
-  { value: 12, label: '较紧' },
-  { value: 18, label: '标准' },
-  { value: 24, label: '宽松' },
-  { value: 32, label: '更宽' },
-] as const
 
 function normalizeParagraphSpacing(value: unknown): number {
   const numeric = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
@@ -169,6 +163,80 @@ const ParagraphSpacing = Extension.create({
     }]
   },
 })
+
+const LINE_HEIGHT_VALUES = [1.2, 1.5, 1.75, 2, 2.5] as const
+type LineHeightValue = typeof LINE_HEIGHT_VALUES[number] | null
+const LINE_HEIGHT_OPTIONS: Array<{ value: LineHeightValue; label: string; detail: string }> = [
+  { value: null, label: '默认', detail: '正文默认' },
+  { value: 1.2, label: '紧凑', detail: '1.2' },
+  { value: 1.5, label: '适中', detail: '1.5' },
+  { value: 1.75, label: '舒适', detail: '1.75' },
+  { value: 2, label: '宽松', detail: '2.0' },
+  { value: 2.5, label: '加宽', detail: '2.5' },
+]
+
+function normalizeLineHeight(value: unknown): LineHeightValue {
+  if (value === null || value === undefined || value === '') return null
+  const numeric = typeof value === 'number' ? value : Number.parseFloat(String(value))
+  return LINE_HEIGHT_VALUES.includes(numeric as typeof LINE_HEIGHT_VALUES[number]) ? numeric as typeof LINE_HEIGHT_VALUES[number] : null
+}
+
+const LineHeight = Extension.create({
+  name: 'lineHeight',
+  addGlobalAttributes() {
+    return [{
+      types: ['paragraph', 'heading'],
+      attributes: {
+        lineHeight: {
+          default: null,
+          parseHTML: (element: HTMLElement) => normalizeLineHeight(element.style.lineHeight),
+          renderHTML: (attributes) => {
+            const value = normalizeLineHeight(attributes.lineHeight)
+            return value === null ? {} : { style: 'line-height: ' + value }
+          },
+        },
+      },
+    }]
+  },
+})
+
+function canSetLineHeight(editor: Editor): boolean {
+  const { selection, doc } = editor.state
+  const supports = (node: { type: { name: string } }) =>
+    node.type.name === 'paragraph' || node.type.name === 'heading'
+  if (selection.empty) return supports(selection.$from.parent)
+  let found = false
+  doc.nodesBetween(selection.from, selection.to, (node) => {
+    if (supports(node)) found = true
+  })
+  return found
+}
+
+function setSelectedLineHeight(chain: EditorChain, value: LineHeightValue): void {
+  chain.command(({ tr, state }) => {
+    const { selection } = state
+    const positions: number[] = []
+    const supports = (node: { type: { name: string } }) =>
+      node.type.name === 'paragraph' || node.type.name === 'heading'
+
+    if (selection.empty) {
+      if (supports(selection.$from.parent) && selection.$from.depth > 0) {
+        positions.push(selection.$from.before(selection.$from.depth))
+      }
+    } else {
+      state.doc.nodesBetween(selection.from, selection.to, (node, position) => {
+        if (supports(node)) positions.push(position)
+      })
+    }
+
+    for (const position of positions) {
+      const node = tr.doc.nodeAt(position)
+      if (!node || !supports(node)) continue
+      tr.setNodeMarkup(position, undefined, { ...node.attrs, lineHeight: value }, node.marks)
+    }
+    return positions.length > 0
+  })
+}
 
 const TEXT_COLORS = ['#334155', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#2563eb', '#9333ea']
 const HIGHLIGHT_COLORS = ['#fff2a8', '#ffd8d8', '#ffe2c4', '#d9f5d2', '#d8ebff', '#eadcff']
@@ -329,6 +397,7 @@ export function KnowledgeEditor({
         SafeLinkMark,
         TextAlignment,
         ParagraphSpacing,
+        LineHeight,
         EmbeddedImageNode.configure({ client, userId, getDocumentId: () => documentId }),
         EmbeddedAttachmentNode.configure({ client, userId, getDocumentId: () => documentId }),
       ],
@@ -339,6 +408,17 @@ export function KnowledgeEditor({
           class: 'tiptap-content',
           'aria-label': '笔记正文',
           spellcheck: 'true',
+        },
+        handleClick: (_view, _position, event) => {
+          if (!event.ctrlKey && !event.metaKey) return false
+          const target = event.target
+          if (!(target instanceof Element)) return false
+          const anchor = target.closest('a[href]')
+          const href = anchor?.getAttribute('href')
+          if (!isSafeLinkHref(href)) return false
+          event.preventDefault()
+          window.open(href.trim(), '_blank', 'noopener,noreferrer')
+          return true
         },
       },
       onUpdate: ({ editor: currentEditor }) => {
@@ -388,18 +468,18 @@ export function KnowledgeToolbar({
   const imageInputRef = useRef<HTMLInputElement>(null)
   const attachmentInputRef = useRef<HTMLInputElement>(null)
   const savedSelectionRef = useRef<SavedEditorSelection | null>(null)
-  const spacingTriggerRef = useRef<HTMLDivElement>(null)
-  const spacingMenuRef = useRef<HTMLDivElement>(null)
-  const [paragraphSpacingOpen, setParagraphSpacingOpen] = useState(false)
-  const [paragraphSpacingPosition, setParagraphSpacingPosition] = useState<FloatingMenuPosition | null>(null)
+  const lineHeightTriggerRef = useRef<HTMLDivElement>(null)
+  const lineHeightMenuRef = useRef<HTMLDivElement>(null)
+  const [lineHeightOpen, setLineHeightOpen] = useState(false)
+  const [lineHeightPosition, setLineHeightPosition] = useState<FloatingMenuPosition | null>(null)
 
   useEffect(() => {
-    if (!paragraphSpacingOpen) return
-    const dismiss = () => setParagraphSpacingOpen(false)
+    if (!lineHeightOpen) return
+    const dismiss = () => setLineHeightOpen(false)
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target
       if (!(target instanceof Node)) return
-      if (spacingTriggerRef.current?.contains(target) || spacingMenuRef.current?.contains(target)) return
+      if (lineHeightTriggerRef.current?.contains(target) || lineHeightMenuRef.current?.contains(target)) return
       dismiss()
     }
     document.addEventListener('pointerdown', handlePointerDown)
@@ -410,15 +490,15 @@ export function KnowledgeToolbar({
       document.removeEventListener('scroll', dismiss, true)
       window.removeEventListener('resize', dismiss)
     }
-  }, [paragraphSpacingOpen])
+  }, [lineHeightOpen])
 
-  function toggleParagraphSpacing() {
-    if (paragraphSpacingOpen) {
-      setParagraphSpacingOpen(false)
+  function toggleLineHeight() {
+    if (lineHeightOpen) {
+      setLineHeightOpen(false)
       return
     }
-    if (spacingTriggerRef.current) setParagraphSpacingPosition(getFloatingMenuPosition(spacingTriggerRef.current, 180, 240))
-    setParagraphSpacingOpen(true)
+    if (lineHeightTriggerRef.current) setLineHeightPosition(getFloatingMenuPosition(lineHeightTriggerRef.current, 180, 240))
+    setLineHeightOpen(true)
   }
 
   // Capture ProseMirror's selection before focus moves to a toolbar control,
@@ -467,7 +547,8 @@ export function KnowledgeToolbar({
         blockquote: currentEditor.isActive('blockquote'),
         codeBlock: currentEditor.isActive('codeBlock'),
         textAlign: currentEditor.getAttributes(blockType).textAlign ?? 'left',
-        paragraphSpacing: normalizeParagraphSpacing(currentEditor.getAttributes('paragraph').paragraphSpacing),
+        lineHeight: normalizeLineHeight(currentEditor.state.selection.$from.parent.attrs.lineHeight),
+        canSetLineHeight: canSetLineHeight(currentEditor),
         canUndo: currentEditor.can().undo(),
         canRedo: currentEditor.can().redo(),
       }
@@ -529,21 +610,21 @@ export function KnowledgeToolbar({
     <ToolButton title="二级标题" active={state.heading2} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 2 }) })}><Heading2 size={17}/></ToolButton>
     <ToolButton title="三级标题" active={state.heading3} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 3 }) })}><Heading3 size={17}/></ToolButton>
 
-    <div className="tool-paragraph-spacing" ref={spacingTriggerRef}>
-      <ToolButton title="段间距" active={paragraphSpacingOpen} disabled={!state.paragraph}
-        onClick={toggleParagraphSpacing}><Rows3 size={16}/></ToolButton>
-      {paragraphSpacingOpen && paragraphSpacingPosition && createPortal(
-        <div ref={spacingMenuRef} className="tool-spacing-menu" role="group" aria-label="段间距"
-          style={{ position: 'fixed', top: paragraphSpacingPosition.top, left: paragraphSpacingPosition.left, zIndex: 1200 }}>
-          {PARAGRAPH_SPACING_OPTIONS.map((option) => <button key={option.value} type="button"
-            className={state.paragraphSpacing === option.value ? 'tool-spacing-option active' : 'tool-spacing-option'}
-            aria-pressed={state.paragraphSpacing === option.value}
+    <div className="tool-paragraph-spacing" ref={lineHeightTriggerRef}>
+      <ToolButton title="行间距" active={lineHeightOpen} disabled={!state.canSetLineHeight}
+        onClick={toggleLineHeight}><Rows3 size={16}/></ToolButton>
+      {lineHeightOpen && lineHeightPosition && createPortal(
+        <div ref={lineHeightMenuRef} className="tool-spacing-menu" role="group" aria-label="行间距"
+          style={{ position: 'fixed', top: lineHeightPosition.top, left: lineHeightPosition.left, zIndex: 1200 }}>
+          {LINE_HEIGHT_OPTIONS.map((option) => <button key={option.value ?? 'default'} type="button"
+            className={state.lineHeight === option.value ? 'tool-spacing-option active' : 'tool-spacing-option'}
+            aria-pressed={state.lineHeight === option.value}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
-              runToolbarCommand((chain) => { chain.updateAttributes('paragraph', { paragraphSpacing: option.value }) })
-              setParagraphSpacingOpen(false)
+              runToolbarCommand((chain) => { setSelectedLineHeight(chain, option.value) })
+              setLineHeightOpen(false)
             }}>
-            <span>{option.label}</span><small>{option.value} px</small>
+            <span>{option.label}</span><small>{option.detail}</small>
           </button>)}
         </div>,
         document.body,
