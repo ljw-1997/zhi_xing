@@ -21,8 +21,8 @@ export function formatStatusbarDateTime(value: string): string {
 }
 
 export function getDocumentPreviewText(document: KnowledgeDocumentListItem, previewText?: string): string {
-  const summary = document.summary?.replace(/\\s+/g, ' ').trim()
-  const content = previewText?.replace(/\\s+/g, ' ').trim()
+  const summary = document.summary?.replace(/\s+/g, ' ').trim()
+  const content = previewText?.replace(/\s+/g, ' ').trim()
   return summary || content || '打开笔记查看内容'
 }
 
@@ -39,5 +39,5 @@ export function sortKnowledgeDocuments(items: KnowledgeDocumentListItem[]): Know
 }
 
 export function normalizeTags(value: string): string[] {
-  return value.split(/[,，\\n]/g).map((tag) => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean)
+  return value.split(/[,，\n]/g).map((tag) => tag.trim().replace(/^#/, '').slice(0, 30)).filter(Boolean)
 }
