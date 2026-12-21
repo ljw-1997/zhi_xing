@@ -1,12 +1,21 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ChevronDown, Download, Eye, File, FileArchive, FileText, Paperclip, RefreshCw, Trash2 } from 'lucide-react'
 import {
   listKnowledgeAttachments, removeKnowledgeAttachment,
   type KnowledgeAttachment,
 } from '../services/attachments'
+import type { TiptapDocument } from '../types'
 
-type Props = { client: SupabaseClient; userId: string; documentId: string; isOnline: boolean; onNotify: (message: string, type: 'success' | 'error') => void }
+type Props = {
+  client: SupabaseClient
+  userId: string
+  documentId: string
+  content: TiptapDocument
+  refreshKey: number
+  isOnline: boolean
+  onNotify: (message: string, type: 'success' | 'error') => void
+}
 
 function formatBytes(value: number): string {
   if (value < 1024) return value + ' B'
@@ -21,16 +30,18 @@ function formatDate(value: string | null): string {
 function displayName(value: string): string { return value }
 function isImage(item: KnowledgeAttachment): boolean { return item.contentType.startsWith('image/') }
 
-export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotify }: Props) {
+export function AttachmentsPanel({ client, userId, documentId, content, refreshKey, isOnline, onNotify }: Props) {
   const [attachments, setAttachments] = useState<KnowledgeAttachment[]>([])
   const [loading, setLoading] = useState(true)
   const [busyPath, setBusyPath] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()
+  const contentRef = useRef(content)
+  contentRef.current = content
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    try { setAttachments(await listKnowledgeAttachments(client, userId, documentId)) }
+    try { setAttachments(await listKnowledgeAttachments(client, userId, documentId, contentRef.current)) }
     catch (loadError) { onNotify(loadError instanceof Error ? loadError.message : '附件列表读取失败。', 'error') }
     finally { setLoading(false) }
   }, [client, userId, documentId, onNotify])
@@ -38,7 +49,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
   useEffect(() => {
     setAttachments([])
     void refresh()
-  }, [refresh])
+  }, [refresh, refreshKey])
 
   async function deleteAttachment(item: KnowledgeAttachment) {
     const name = displayName(item.name)
