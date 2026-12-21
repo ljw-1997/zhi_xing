@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "知行",
+  "version": "0.1.0",
+  "identifier": "app.zhixing.desktop",
+  "mainBinaryName": "zhi-xing",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "security": {
+      "capabilities": [],
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://nmaljzkxfaqnmwkdhscg.supabase.co; connect-src 'self' https://nmaljzkxfaqnmwkdhscg.supabase.co https://nmaljzkxfaqnmwkdhscg.storage.supabase.co wss://nmaljzkxfaqnmwkdhscg.supabase.co; frame-src 'self' blob: https://nmaljzkxfaqnmwkdhscg.supabase.co; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'",
+      "devCsp": "default-src 'self' http://localhost:5173; script-src 'self' http://localhost:5173 'unsafe-eval'; style-src 'self' 'unsafe-inline' http://localhost:5173; img-src 'self' data: blob: https://nmaljzkxfaqnmwkdhscg.supabase.co http://localhost:5173; connect-src 'self' http://localhost:5173 ws://localhost:5173 https://nmaljzkxfaqnmwkdhscg.supabase.co https://nmaljzkxfaqnmwkdhscg.storage.supabase.co wss://nmaljzkxfaqnmwkdhscg.supabase.co; frame-src 'self' blob: https://nmaljzkxfaqnmwkdhscg.supabase.co; font-src 'self' data: http://localhost:5173; object-src 'none'; base-uri 'self'; form-action 'self'"
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "知行",
+        "width": 1360,
+        "height": 900,
+        "minWidth": 860,
+        "minHeight": 620,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": false
+  }
+}
