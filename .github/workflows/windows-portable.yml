@@ -63,8 +63,21 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
       - name: Type check
         run: npm run typecheck
+
+      - name: Validate public Supabase frontend configuration
+        shell: pwsh
+        run: |
+          if (-not $env:VITE_SUPABASE_URL) {
+            throw "Missing VITE_SUPABASE_URL Actions variable or secret."
+          }
+          if ($env:VITE_SUPABASE_PUBLISHABLE_KEY -notlike "sb_publishable_*") {
+            throw "Use the Supabase Publishable Key (sb_publishable_...), never a Secret/service_role key."
+          }
 
       - name: Build portable Windows executable
         run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json
@@ -85,17 +98,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $packageDir "app-data") | Out-Null
           Copy-Item $binary (Join-Path $packageDir "zhi-xing.exe")
 
-          @'
-          知行 Windows 便携版（开发构建）
-
-          1. 将整个 ZIP 解压到一个当前 Windows 用户有写入权限的目录。
-          2. 双击 zhi-xing.exe 启动。
-          3. 第一次运行需要联网登录现有知行账号。
-          4. app-data 保存本桌面版的 WebView 数据和本机草稿，请与 EXE 一起保留和备份。
-          5. 本版本使用系统 WebView2 Evergreen Runtime；若系统缺少该运行时，请先安装微软官方 WebView2 Runtime。
-          6. 本机草稿和登录会话不与浏览器网页版共享；成功同步到云端的笔记、日常记录和附件在两个入口间共享。
-          7. 这是未签名的开发构建，Windows SmartScreen 可能显示未知发布者提示。
-          '@ | Set-Content -Path (Join-Path $packageDir "使用说明.txt") -Encoding utf8
+          Copy-Item "docs/windows-portable/README.txt" (Join-Path $packageDir "使用说明.txt")
+          Set-Content -Path (Join-Path $packageDir "app-data/.keep") -Value "This folder stores this portable copy's WebView data." -Encoding utf8
 
           Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $zipPath -Force
           $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
