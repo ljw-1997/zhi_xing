@@ -29,6 +29,28 @@ test('desktop build uses the same Vite frontend and a dedicated portable overrid
   assert.match(viteConfig, /process\.env\.VITE_BASE_PATH \|\| '\/'/)
 })
 
+
+test('Windows desktop pins its production origin and checks Supabase service connectivity in CI', async () => {
+  const desktop = await readJson('../src-tauri/tauri.conf.json')
+  const script = await readFile(new URL('../scripts/verify-desktop-supabase-origin.mjs', import.meta.url), 'utf8')
+  const workflow = await readFile(new URL('../.github/workflows/windows-portable.yml', import.meta.url), 'utf8')
+
+  assert.equal(desktop.app.windows[0].useHttpsScheme, false)
+  assert.match(script, /http:\/\/tauri\.localhost/)
+  assert.match(script, /Auth password sign-in/)
+  assert.match(script, /PostgREST/)
+  assert.match(script, /Storage object upload/)
+  assert.match(script, /TUS upload creation/)
+  assert.match(script, /TUS chunk transfer/)
+  assert.match(script, /TUS resume probe/)
+  assert.match(script, /Realtime WebSocket/)
+  assert.match(script, /Sec-WebSocket-Key/)
+  assert.match(script, /publishableKey/)
+  assert.doesNotMatch(script, /service_role|sb_secret_/)
+  assert.match(script, /Access-Control-Allow-Origin/)
+  assert.match(workflow, /node scripts\/verify-desktop-supabase-origin\.mjs/)
+})
+
 test('desktop CSP permits only the configured Supabase project and local Vite dev server', async () => {
   const desktop = await readJson('../src-tauri/tauri.conf.json')
   const csp = String(desktop.app.security.csp)

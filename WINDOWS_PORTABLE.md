@@ -1,6 +1,6 @@
 # 知行 Windows 便携版
 
-状态：开发中；当前只建立 Tauri 桌面外壳与 Windows CI 构建路径，尚未发布可供日常使用的正式便携版。
+状态：开发中；已具备 Tauri 桌面外壳、原生 ZIP 保存/恢复、锁定的 Rust 依赖和 Windows CI 便携包构建。尚未发布正式便携版，也未完成 Windows 10 实机验收。
 
 ## 产品与架构边界
 
@@ -49,7 +49,10 @@
 - Tauri 应用来源与网页版不同，桌面端 Auth、REST、Storage、TUS 上传和 Realtime WebSocket 必须真实验收；如遇 CORS 或 redirect 问题，先定位具体来源，不通过扩大数据库权限或放宽 RLS 来规避。
 - 桌面端通过 `withGlobalTauri: true` 仅使用 Tauri Core `invoke` 调用窄范围的备份命令；没有注册 `plugin-fs` / Shell，也不开放文件系统 capability。保存与打开对话框均由 Rust 侧 `tauri-plugin-dialog` 执行，文件系统路径仅留在 Rust。前端只接收不透明传输 ID、文件名/大小和受限分块数据，不接收或指定路径。
 - 原生恢复每次最多读取 512 KiB，通过 Base64 分块返回；单文件上限为 300 MiB。前端重建为 `File` 后继续调用现有 `inspectBackup`，原 ZIP 格式、账号归属、清单/文件关系与 SHA-256 校验逻辑不变。取消、读取错误、文件在读取期间大小变化都会释放 Rust 读取会话。
+- Windows 生产 WebView origin 固定为 `http://tauri.localhost`（`app.windows[0].useHttpsScheme=false`）；不要随意切换到 HTTPS scheme，因为 origin 改变会导致 WebView 的 IndexedDB、Cookies 和 LocalStorage 使用新的存储空间。
 - 桌面生产与开发 CSP 的 `connect-src` 显式包含 Tauri IPC 所需的 `ipc:` 和 `http://ipc.localhost`；Supabase 网络域名仍收敛到当前项目 API host、TUS 直连 Storage host 与 Realtime WebSocket，不使用通配域名。
+- Windows workflow 运行 `scripts/verify-desktop-supabase-origin.mjs`，以 `http://tauri.localhost` 作为 Origin，对 Auth password sign-in、PostgREST、Storage 标准上传、TUS 创建/分块/续传探测执行只读 CORS 预检，并进行一次 Realtime WebSocket upgrade 握手。仅使用 Publishable Key，不登录、不加入频道、不读取或修改用户数据。
+- 当前登录界面只使用邮箱/密码 `signInWithPassword`，不产生 Auth redirect。未来若加入 Magic Link、OTP、OAuth 或邮件密码重置回跳，需先在 Supabase Auth Redirect URLs 中精确加入 `http://tauri.localhost/**`；本阶段没有修改生产 Auth URL 配置。
 
 ## 构建
 
@@ -91,10 +94,11 @@ npm run desktop:build:portable
 
 - [x] 提交 `src-tauri/Cargo.lock`（Cargo lock 格式 v4，390 个 package）；Windows workflow 运行 `cargo metadata --locked`，Tauri release build 与 Rust tests 均启用 `--locked`。
 - [x] 第二阶段 Windows CI 已构建 EXE、运行 3 项原子替换 Rust 测试、组装 portable ZIP / SHA-256 并上传 artifact；后续每次 release build 都必须使用提交的 Cargo.lock。
-- [ ] 验证桌面 WebView origin 对 Supabase Auth / REST / Storage / TUS / Realtime 可用。
+- [x] 增加 Windows CI 的桌面 Origin 网络检查：Auth / REST / Storage / TUS CORS 预检与 Realtime WebSocket handshake；只用 Publishable Key，不读取或修改用户数据。
+- [ ] Windows 10 22H2 实机用真实用户会话完成登录、Realtime 频道订阅、附件标准上传、TUS 大文件上传/续传和 ZIP 备份/恢复；CI 的公共 Origin 握手不替代端到端功能验收。
 - [x] 桌面端原生“另存为”接入现有流式备份 sink；原生打开对话框通过不透明 token、512 KiB 分块和 300 MiB 上限将备份读入 `File`，继续复用既有 `File` 校验流程。网页版仍保留 HTML file input。
 - [x] 固定桌面端 CSP allow-list：`connect-src` 只含 Tauri IPC 所需的 `ipc:` / `http://ipc.localhost`、当前 Supabase API、直连 Storage/TUS 与 Realtime WebSocket 域名；生产端不允许 `unsafe-eval` 或 Supabase 通配域名。
-- [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、Auth / REST / TUS / Realtime WebSocket；CI 静态检查不能代替实机连通性验收。
+- [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、真实 Auth 会话、Storage 策略、TUS 上传/续传和 Realtime 频道事件；CI 只验证服务端允许该 Origin 建立预检和 WebSocket 握手，不能代替端到端验收。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
 - [ ] 准备 GitHub Release 发布说明、版本号、SHA-256 和清晰的 WebView2 先决条件。
 - [ ] 决定便携目录敏感数据保护与数据重置说明。
