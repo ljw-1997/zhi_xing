@@ -4,11 +4,11 @@
 
 ## 当前开发快照（2026-12-21）
 
-- 当前 `main`：`4c26c623aa060deeb43cab65b35bb031046ee91b`；PR #45 已合并，包含跨设备活动笔记 Realtime 草稿协调修复，以及工作区同步状态栏布局调整。
+- 当前 `main`：`f61fd44ba53973e0a460ecde52db633acc5da3d5`（PR #46 squash merge）。PR #45 的跨设备活动笔记 Realtime 草稿协调修复仍是当前运行时代码基线；PR #46 更新了开发文档与 Windows 工作流路径触发规则，没有改变运行时业务逻辑。
 - 已完成：Tauri 2 桌面外壳、React/Vite 共用业务前端、EXE 同级 `app-data`、系统 WebView2 Evergreen 运行时、原生 ZIP 保存/恢复、Rust 依赖锁定、受限 IPC、Supabase 桌面 Origin 只读连通性 smoke、版本化 ZIP、`release-manifest.json`、SHA-256 sidecar。
 - 跨设备同步：收到远端笔记 UPDATE/INSERT 后按笔记重新取数；只有本地草稿仍干净时才同步更新云端基线与编辑草稿；若读取期间用户继续输入，则保留本地内容并标记冲突。该逻辑已合入网页和桌面共用前端，但仍需真实 Web ↔ Windows 双端实测确认。
-- 合并后验证：Pages workflow run [50742414434](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414434) 与 Windows workflow run [50742414340](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340) 均成功；Windows 构建包含单元测试、依赖审计、类型检查、桌面 Origin 检查、Tauri EXE 构建、Rust 临时文件替换测试、ZIP/manifest/checksum 回读验证与 artifact 上传。
-- 当前便携开发包：run #50742414340，artifact ID `17413690495`；[下载 Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340/artifacts/17413690495)。保留至 **2027-01-04 14:27（Asia/Singapore）**。Artifact 外层 ZIP 中包含版本化便携 ZIP 和 `.sha256` sidecar。它是短期 CI 构建产物，不是正式 Release。
+- PR #46 合并后的验证：Pages workflow run [50747825966](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825966) 与 Windows portable workflow run [50747825983](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983) 均成功。Windows job 的单元测试、依赖审计、TypeScript 类型检查、Supabase 桌面 Origin 检查、Tauri EXE 构建、Rust 临时文件替换测试、ZIP/manifest/checksum 回读验证及 artifact 上传步骤全部成功。
+- 当前便携开发包：run #50747825983，artifact ID `17414984585`，约 3.16 MB；[下载最新 main Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983/artifacts/17414984585)。截至本快照核对时保留至 **2027-01-04 15:07（Asia/Singapore）**。Artifact 外层 ZIP 中包含版本化便携 ZIP 和 `.sha256` sidecar。它仍是短期 CI 构建产物，不是正式 Release。
 
 ### 每次下载最新便携版
 
