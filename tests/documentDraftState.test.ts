@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  canAdoptRemoteDocumentDraft,
   hasOfflineDraftChangedSinceBaseline,
   hasUnsavedDocumentChanges,
   isOfflineDraftSameAsCloud,
@@ -81,4 +82,45 @@ test('local draft divergence detects cloud version, title, content and tag chang
   assert.equal(hasOfflineDraftChangedSinceBaseline({ ...localDraft, title: 'Local title' }, baseline, body), true)
   assert.equal(hasOfflineDraftChangedSinceBaseline({ ...localDraft, contentJson: { type: 'doc', content: [] } }, baseline, body), true)
   assert.equal(hasOfflineDraftChangedSinceBaseline({ ...localDraft, tags: ['local'] }, baseline, body), true)
+})
+
+
+test('active realtime updates adopt the remote draft when the editor is still clean', () => {
+  const baselineDraft = { title: 'A note', contentJson: content, tags: ['one'] }
+  const baselineDocument = { title: 'A note', version: 3, tags: ['one'] }
+  const baselineContent = { version: 3, contentJson: content }
+
+  assert.equal(
+    canAdoptRemoteDocumentDraft(baselineDraft, baselineDocument, baselineContent, false),
+    true,
+  )
+  // The caller then replaces both cloud baseline and editable draft with the
+  // fetched remote row, preventing a stale active draft from being auto-saved.
+})
+
+test('active realtime updates preserve edits made while the remote row is loading', () => {
+  const baselineDraft = { title: 'A note', contentJson: content, tags: ['one'] }
+  const baselineDocument = { title: 'A note', version: 3, tags: ['one'] }
+  const baselineContent = { version: 3, contentJson: content }
+
+  assert.equal(
+    canAdoptRemoteDocumentDraft(baselineDraft, baselineDocument, baselineContent, true),
+    false,
+  )
+  assert.equal(
+    canAdoptRemoteDocumentDraft(
+      { ...baselineDraft, title: 'Local unsaved title' },
+      baselineDocument,
+      baselineContent,
+      false,
+    ),
+    false,
+  )
+})
+
+test('remote updates do not replace an existing draft when its cloud baseline is missing', () => {
+  const baselineDraft = { title: 'A note', contentJson: content, tags: ['one'] }
+
+  assert.equal(canAdoptRemoteDocumentDraft(baselineDraft, null, null), false)
+  assert.equal(canAdoptRemoteDocumentDraft(null, null, null), true)
 })
