@@ -23,7 +23,6 @@ type StorageEntry = {
 export type GarbageStorageReason =
   | 'missing-document'
   | 'unreferenced-embedded-media'
-  | 'missing-size-metadata'
 
 export type GarbageStorageObject = {
   path: string
@@ -137,17 +136,10 @@ export function findGarbageStorageObjects(
     }
 
     if (segments.length === 1) {
-      // Root-level files are the normal attachment panel's data. Empty or
-      // incomplete size metadata cannot represent a valid app upload (0-byte
-      // files are rejected before upload), but must still age through the
-      // same grace period before they can be reviewed for removal.
-      if (!object.sizeKnown || object.size <= 0) {
-        if (isOlderThanGracePeriod(object.createdAt, now)) {
-          candidates.push({ ...base, reason: 'missing-size-metadata' })
-        } else {
-          deferredCount += 1
-        }
-      }
+      // Root-level objects are normal attachment-panel uploads. A zero or
+      // missing size can be a stale Storage listing response for a valid large
+      // file, so never classify these objects as garbage from metadata alone.
+      if (!object.sizeKnown || object.size <= 0) deferredCount += 1
       continue
     }
 
