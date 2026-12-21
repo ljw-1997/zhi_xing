@@ -17,6 +17,7 @@ export type KnowledgeAttachment = {
   createdAt: string | null
   previewUrl: string
   downloadUrl: string
+  isEmbeddedMedia: boolean
 }
 
 export type EmbeddedMediaUpload = {
@@ -166,7 +167,9 @@ export async function removeEmbeddedMediaObjects(
 }
 
 export async function listKnowledgeAttachments(client: SupabaseClient, userId: string, documentId: string): Promise<KnowledgeAttachment[]> {
-  const files = await listStoredFiles(client, userId, documentId)
+  // Include media inserted from the editor's toolbar, stored in the nested
+  // embedded-media directory, as well as legacy root-level attachments.
+  const files = await listAllStoredFiles(client, userId, documentId)
   if (files.length === 0) return []
   const storage = client.storage.from(BUCKET)
   const previewUrls: string[] = []
@@ -203,23 +206,8 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
       createdAt: file.createdAt,
       previewUrl: previewUrls[index],
       downloadUrl: downloadUrls[index],
+      isEmbeddedMedia: file.path.startsWith(getDocumentPrefix(userId, documentId) + '/embedded-media/'),
     }
-  })
-}
-
-export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, file: File, onProgress?: (progress: StorageUploadProgress) => void): Promise<string> {
-  const prefix = getDocumentPrefix(userId, documentId)
-  if (file.size <= 0) throw new Error('不能上传空文件。')
-  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
-  const contentType = resolveContentType(file)
-  const safeName = normalizeAttachmentFileName(file.name)
-  const storagePath = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
-  return await uploadStorageObject(client, BUCKET, storagePath, file, {
-    cacheControl: '3600',
-    contentType,
-    scopePrefix: prefix,
-    fileName: safeName,
-    onProgress,
   })
 }
 
