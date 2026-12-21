@@ -32,15 +32,15 @@ test('date presentation helpers reject invalid dates and render valid local time
   assert.equal(formatDate('not-a-date'), '')
   assert.ok(formatDate('2026-05-06T07:08:09.000Z').length > 0)
   assert.equal(formatDateTime('not-a-date'), '')
-  assert.match(formatDateTime('2026-05-06T07:08:09.000Z'), /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/)
+  assert.match(formatDateTime('2026-05-06T07:08:09.000Z'), /^\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/)
   assert.equal(formatStatusbarDateTime('not-a-date'), '')
-  assert.match(formatStatusbarDateTime('2026-05-06T07:08:09.000Z'), /^\\d{2}-\\d{2} \\d{2}:\\d{2}$/)
+  assert.match(formatStatusbarDateTime('2026-05-06T07:08:09.000Z'), /^\d{2}-\\d{2} \\d{2}:\\d{2}$/)
 })
 
 test('document preview prefers summary, then normalized content, then fallback copy', () => {
   const empty = document('empty', '2026-01-01T00:00:00.000Z')
-  assert.equal(getDocumentPreviewText(empty, '  正文\\n\\n  第二行  '), '正文 第二行')
-  assert.equal(getDocumentPreviewText({ ...empty, summary: '  摘要\\n内容  ' }, '正文'), '摘要 内容')
+  assert.equal(getDocumentPreviewText(empty, '  正文\n\n  第二行  '), '正文 第二行')
+  assert.equal(getDocumentPreviewText({ ...empty, summary: '  摘要\n内容  ' }, '正文'), '摘要 内容')
   assert.equal(getDocumentPreviewText(empty, '  '), '打开笔记查看内容')
 })
 
@@ -64,7 +64,7 @@ test('document sort puts pinned notes first and then sorts newest first without 
 
 test('tag normalization splits delimiters, trims hashes, drops blanks and caps tag length', () => {
   assert.deepEqual(
-    normalizeTags(' #工作, 学习，\\n#项目  , , ' + '超'.repeat(35)),
+    normalizeTags(' #工作, 学习，\n#项目  , , ' + '超'.repeat(35)),
     ['工作', '学习', '项目', '超'.repeat(30)],
   )
 })
