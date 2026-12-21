@@ -124,7 +124,13 @@ export function findGarbageStorageObjects(
     }
 
     if (!documentIds.has(documentId)) {
-      candidates.push({ ...base, reason: 'missing-document' })
+      const recognizedLegacyLayout = segments.length === 1 ||
+        (segments[0] === 'embedded-media' && segments.length === 2)
+      if (recognizedLegacyLayout) {
+        candidates.push({ ...base, reason: 'missing-document' })
+      } else {
+        deferredCount += 1
+      }
       continue
     }
 
