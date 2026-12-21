@@ -59,22 +59,14 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Generate Rust dependency lockfile for review
+      - name: Verify committed Rust dependency lockfile
         shell: pwsh
         run: |
-          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
           $lockPath = Join-Path $PWD "src-tauri/Cargo.lock"
           if (-not (Test-Path $lockPath)) {
-            throw "Cargo.lock was not generated."
+            throw "Committed Cargo.lock is missing."
           }
           cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 --locked --no-deps | Out-Null
-          $lockBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($lockPath))
-          Write-Output "CARGO_LOCKFILE_BASE64_BEGIN"
-          for ($offset = 0; $offset -lt $lockBase64.Length; $offset += 4000) {
-            $count = [Math]::Min(4000, $lockBase64.Length - $offset)
-            Write-Output $lockBase64.Substring($offset, $count)
-          }
-          Write-Output "CARGO_LOCKFILE_BASE64_END"
 
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
@@ -99,10 +91,10 @@ jobs:
           }
 
       - name: Build portable Windows executable
-        run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json
+        run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json -- --locked
 
       - name: Run Windows temporary-file replacement tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
 
       - name: Assemble portable ZIP and checksum
         shell: pwsh
