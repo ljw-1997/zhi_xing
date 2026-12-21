@@ -90,6 +90,6 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
           </div>)}
         </div>}
     </div>
-    {!isOnline && <div className="attachments-offline">离线状态下只能查看已加载附件，上传与删除需要联网。</div>}
+    {!isOnline && <div className="attachments-offline">离线状态下只能查看已加载附件，刷新与删除需要联网。</div>}
   </section>
 }
