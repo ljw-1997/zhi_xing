@@ -16,7 +16,7 @@ import {
 } from '../services/documentRefreshRequests'
 import { runDocumentSaveOnce } from '../services/documentSaveRegistry'
 import {
-  hasOfflineDraftChangedSinceBaseline, hasUnsavedDocumentChanges,
+  canAdoptRemoteDocumentDraft, hasUnsavedDocumentChanges,
   isOfflineDraftSameAsCloud,
 } from '../services/documentDraftState'
 import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
@@ -850,12 +850,13 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           return
         }
 
-        // Keep the broad reconciliation for the active editor and deletes.
-        // A non-active INSERT/UPDATE only needs the single changed row.
-        if (isActiveDocument || isDelete) {
+        // Deletions need a full list reconciliation. INSERT/UPDATE events,
+        // including the currently selected document, must use the per-row path
+        // below so its editable draft is reconciled with the new cloud baseline.
+        if (isDelete) {
           void refresh(true).then(() => {
             if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
-            if (isDelete) clearDocumentDraft(changedDocumentId)
+            clearDocumentDraft(changedDocumentId)
             if (isActiveDocument) setEditorReloadKey((current) => current + 1)
           })
           return
@@ -872,7 +873,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           const sourceDocument = documentsRef.current.find((item) => item.id === changedDocumentId)
           const sourceContent = documentContentsRef.current[changedDocumentId]
           const localDraft = documentDraftsRef.current[changedDocumentId]
-          const localDraftHasChanges = Boolean(localDraft && hasOfflineDraftChangedSinceBaseline(
+          const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
+          const activeDraftHasChanges = isActiveNow &&
+            draftRef.current.documentId === changedDocumentId &&
+            draftRef.current.hasChanges
+          // Re-check after the network read: the user may have typed while the
+          // remote row was loading. Never replace a draft that moved beyond its
+          // previous cloud baseline during that interval.
+          const canAdoptRemoteDraft = canAdoptRemoteDocumentDraft(
             localDraft,
             sourceDocument ? {
               title: sourceDocument.title,
@@ -880,15 +888,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               tags: sourceDocument.tags ?? [],
             } : null,
             sourceContent,
-          ))
-          const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
-          const activeDraftHasChanges = isActiveNow &&
-            draftRef.current.documentId === changedDocumentId &&
-            draftRef.current.hasChanges
+            activeDraftHasChanges,
+          )
 
           applyDocumentRecord(remoteDocument)
 
-          if (localDraft && !localDraftHasChanges && !activeDraftHasChanges) {
+          if (localDraft && canAdoptRemoteDraft) {
             setDocumentDrafts((current) => current[changedDocumentId] ? ({
               ...current,
               [changedDocumentId]: {
@@ -899,14 +904,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
               },
             }) : current)
             setDocumentConflict(changedDocumentId, false)
-          } else if (localDraftHasChanges || activeDraftHasChanges) {
+          } else if (!canAdoptRemoteDraft) {
             setDocumentConflict(changedDocumentId, true)
             if (isActiveNow) {
               setError('另一设备修改了当前笔记。本地草稿仍保留，请先处理版本冲突。')
             }
           }
 
-          if (isActiveNow && !localDraftHasChanges && !activeDraftHasChanges) {
+          if (isActiveNow && canAdoptRemoteDraft) {
             setEditorReloadKey((current) => current + 1)
           }
         }).catch((syncError: unknown) => {
