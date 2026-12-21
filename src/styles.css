@@ -351,11 +351,6 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 .attachments-heading>div{display:flex;align-items:center;gap:9px;min-width:0}
 .attachments-heading>div>b{display:flex;align-items:center;gap:6px;color:#536d5a;font-size:11px}
 .attachments-heading>div>span{color:#9ca99e;font-size:9px}
-.attachment-upload{position:relative;min-height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border:1px solid #d7e4d4;border-radius:8px;background:#f2f7ef;color:#547456;font-size:9px;font-weight:650;cursor:pointer}
-.attachment-upload:hover{background:#e8f1e4}
-.attachment-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.attachment-upload.disabled{opacity:.55;cursor:not-allowed}
-.attachment-upload.disabled input{cursor:not-allowed}
 .attachments-hint{margin:0;color:#5f7266;font-size:9px;line-height:1.6}
 .attachments-list{display:grid;gap:6px}
 .attachment-item{min-width:0;display:flex;align-items:center;gap:9px;padding:7px 8px;border:1px solid #edf1eb;border-radius:8px;background:#fff}
@@ -1175,16 +1170,16 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 .note-editor{scroll-margin-top:84px}
 
 
-/* Stage 31: resumable attachment upload progress */
-.attachment-upload-progress,.data-manager-progress{display:grid;gap:5px;padding:8px 9px;border:1px solid #e2ebe0;border-radius:8px;background:#f7faf5;color:#718474}
-.attachment-upload-progress-heading,.data-manager-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;font-size:9px}
-.attachment-upload-progress-heading>span,.data-manager-progress-heading>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attachment-upload-progress-heading>b,.data-manager-progress-heading>b{flex:none;color:#547456;font-size:9px}
-.attachment-upload-progress-track,.data-manager-progress-track{height:4px;overflow:hidden;border-radius:99px;background:#e7eee4}
-.attachment-upload-progress-track>i,.data-manager-progress-track>i{display:block;height:100%;border-radius:inherit;background:#7eaa7b;transition:width .16s ease}
-.attachment-upload-progress>small,.data-manager-progress>small{color:#91a093;font-size:8px}
+/* Restore upload progress indicator. */
+.data-manager-progress{display:grid;gap:5px;padding:8px 9px;border:1px solid #e2ebe0;border-radius:8px;background:#f7faf5;color:#718474}
+.data-manager-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;font-size:9px}
+.data-manager-progress-heading>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.data-manager-progress-heading>b{flex:none;color:#547456;font-size:9px}
+.data-manager-progress-track{height:4px;overflow:hidden;border-radius:99px;background:#e7eee4}
+.data-manager-progress-track>i{display:block;height:100%;border-radius:inherit;background:#7eaa7b;transition:width .16s ease}
+.data-manager-progress>small{color:#91a093;font-size:8px}
 .statusbar-upload-progress{width:42px;height:4px;margin-left:5px;vertical-align:middle;accent-color:#729a70}
-@media(prefers-reduced-motion:reduce){.attachment-upload-progress-track>i,.data-manager-progress-track>i{transition:none}}
+@media(prefers-reduced-motion:reduce){.data-manager-progress-track>i{transition:none}}
 
 
 /* Stage 37: compact note cards show only title, folder and update date. */
@@ -1948,6 +1943,10 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   padding-top: 2px;
 }
 .data-manager-cleanup-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid #dce8da;
