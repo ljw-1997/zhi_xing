@@ -257,7 +257,7 @@ test('attachment extraction rejects missing and tampered archive entries', async
   )
 
   const tampered = new JSZip()
-  tampered.file(descriptor.archivePath, 'tampered!')
+  tampered.file(descriptor.archivePath, 'tampered')
   await assert.rejects(
     () => readBackupArchiveAttachment(tampered, descriptor),
     /附件校验失败/,
