@@ -46,28 +46,6 @@ function sanitizeFileName(value: string): string {
   return safe || 'attachment'
 }
 
-async function listStoredFiles(client: SupabaseClient, userId: string, documentId: string): Promise<StoredFile[]> {
-  const prefix = getDocumentPrefix(userId, documentId)
-  const storage = client.storage.from(BUCKET)
-  const files: StoredFile[] = []
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await storage.list(prefix, { limit: PAGE_SIZE, offset, sortBy: { column: 'created_at', order: 'desc' } })
-    if (error) throw error
-    const entries = (data ?? []) as StorageEntry[]
-    for (const entry of entries) {
-      if (!entry.id && !entry.metadata) continue
-      files.push({
-        path: prefix + '/' + entry.name,
-        name: entry.name,
-        createdAt: entry.created_at ?? null,
-        metadata: (entry.metadata ?? {}) as Record<string, unknown>,
-      })
-    }
-    if (entries.length < PAGE_SIZE) break
-  }
-  return files
-}
-
 async function listAllStoredFiles(client: SupabaseClient, userId: string, documentId: string): Promise<StoredFile[]> {
   const prefix = getDocumentPrefix(userId, documentId)
   const storage = client.storage.from(BUCKET)
@@ -167,11 +145,50 @@ export async function removeEmbeddedMediaObjects(
   }
 }
 
-export async function listKnowledgeAttachments(client: SupabaseClient, userId: string, documentId: string): Promise<KnowledgeAttachment[]> {
+type EmbeddedMediaMetadata = {
+  name?: string
+  size?: number
+  contentType?: string
+}
+
+function collectEmbeddedMediaMetadata(value: unknown, result = new Map<string, EmbeddedMediaMetadata>()): Map<string, EmbeddedMediaMetadata> {
+  if (Array.isArray(value)) {
+    for (const child of value) collectEmbeddedMediaMetadata(child, result)
+    return result
+  }
+  if (!value || typeof value !== 'object') return result
+
+  const record = value as Record<string, unknown>
+  if (record.type === 'embeddedImage' || record.type === 'embeddedAttachment') {
+    const attrs = record.attrs
+    if (attrs && typeof attrs === 'object') {
+      const media = attrs as Record<string, unknown>
+      if (typeof media.path === 'string' && media.path) {
+        result.set(media.path, {
+          name: typeof media.name === 'string' ? media.name : undefined,
+          size: typeof media.size === 'number' && Number.isFinite(media.size) && media.size > 0
+            ? media.size
+            : undefined,
+          contentType: typeof media.mimeType === 'string' ? media.mimeType : undefined,
+        })
+      }
+    }
+  }
+  for (const child of Object.values(record)) collectEmbeddedMediaMetadata(child, result)
+  return result
+}
+
+export async function listKnowledgeAttachments(
+  client: SupabaseClient,
+  userId: string,
+  documentId: string,
+  documentContent?: unknown,
+): Promise<KnowledgeAttachment[]> {
   // Include media inserted from the editor's toolbar, stored in the nested
   // embedded-media directory, as well as legacy root-level attachments.
   const files = await listAllStoredFiles(client, userId, documentId)
   if (files.length === 0) return []
+  const embeddedMetadata = collectEmbeddedMediaMetadata(documentContent)
   const storage = client.storage.from(BUCKET)
   const previewUrls: string[] = []
   const downloadUrls: string[] = []
@@ -197,12 +214,19 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
     }
   }
   return files.map((file, index) => {
-    const displayFileName = getStoredAttachmentDisplayName(file.name)
-    const contentType = String(file.metadata.mimetype ?? file.metadata.contentType ?? getAttachmentMimeTypeByName(displayFileName) ?? 'application/octet-stream')
+    const storedDisplayName = getStoredAttachmentDisplayName(file.name)
+    const embedded = embeddedMetadata.get(file.path)
+    const displayFileName = embedded?.name || storedDisplayName
+    const storedSize = Math.max(0, Number(file.metadata.size ?? 0) || 0)
+    const size = storedSize > 0 ? storedSize : embedded?.size ?? 0
+    const storedContentType = String(file.metadata.mimetype ?? file.metadata.contentType ?? '')
+    const contentType = storedContentType && storedContentType !== 'application/octet-stream'
+      ? storedContentType
+      : embedded?.contentType ?? getAttachmentMimeTypeByName(displayFileName) ?? 'application/octet-stream'
     return {
       path: file.path,
       name: displayFileName,
-      size: Math.max(0, Number(file.metadata.size ?? 0) || 0),
+      size,
       contentType,
       createdAt: file.createdAt,
       previewUrl: previewUrls[index],
