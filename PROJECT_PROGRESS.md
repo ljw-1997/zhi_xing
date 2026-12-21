@@ -817,7 +817,7 @@
 
 - [x] PR #39 最新提交 Windows CI（run `50710907821`）通过 Rust Dialog 插件、Windows 临时文件替换测试、Node 测试、npm audit、TypeScript、便携 EXE / ZIP / SHA-256 和 artifact 上传；合并后 main run `50711507152` 全部步骤再次通过。
 - [ ] 仍需真实 Windows 10 22H2 设备验收中文路径、已有同名备份覆盖、磁盘空间耗尽、强制退出后残留临时文件、WebView2 文件选择、Auth / REST / Storage / TUS / Realtime；CI 不替代实机测试。
-- [ ] `src-tauri/Cargo.lock` 仍待生成并提交，以锁定 Rust 完整依赖图后再作为可重复正式发布构建。
+- [x] `src-tauri/Cargo.lock` 已在 PR #40 提交（Cargo lock v4，390 个 package）；主分支 Windows workflow 的 locked build/test 均已通过。
 - [x] 合并提交 `9de4842b1ee87d050bf7c44430e00f06400656af` 的 GitHub Pages main run `50711507165` 构建与部署成功；Cloudflare Pages production deployment `6fd2d638-45b0-4929-a3de-09b1ca7015eb` 的 build / deploy 均成功，canonical commit 与合并 SHA 一致。未修改网页版 Vite base path 或 Supabase 生产配置、schema、Auth、RLS、Storage policy、用户数据。
 
 ## 2026-12-21 — Tauri IPC CSP 与 Rust 依赖锁定
@@ -827,6 +827,17 @@
 - [x] 新增自动化断言覆盖生产/开发 CSP、提交版 Cargo lock 文件，以及 Windows release build/test 的 `--locked` 参数。
 - [x] 从 Windows runner 生成并提交 `src-tauri/Cargo.lock`（Cargo lock 格式 v4，390 个 package）；CI 不再生成或输出临时锁文件，而是校验仓库内锁文件。
 - [x] PR #40 初始 Windows runner 验证通过：Node 测试、npm audit、TypeScript、Supabase 公共配置校验、Tauri Release EXE、3 项原子文件替换 Rust 测试、portable ZIP / SHA-256 与 artifact 上传全部成功（run `50712666427`）。
-- [ ] 最终提交上的 Windows 与 GitHub Pages Actions 重新运行并通过；随后复核 Cloudflare Pages production canonical commit。
+- [x] PR #40 最终提交 `5c06c469` 的 Windows / Pages CI 均通过；合并提交 `22acadc08d74a640f2f06d19bc349460ad8a5b6e` 的主分支 Windows run `50714100710` 与 Pages run `50714100769` 均成功，Cloudflare latest/canonical deployment `fed1d58b-7b75-4580-ad5c-241235a0927b` source commit 相同。
 - [ ] Windows 10 22H2 x64 实机完成原生保存对话框、恢复、Auth / REST / Storage / TUS / Realtime 和长时间运行验收；CI 不替代设备验收。
 - [x] 未修改 Supabase 生产 Auth、数据库 schema、RLS、Storage policy、Realtime policy 或用户数据。
+
+## Stage 66 — Windows 原生 ZIP 恢复入口（2026-12-21）
+
+- [x] 在 Tauri Rust 侧新增打开 ZIP 的系统文件对话框；文件路径和文件句柄仅保留在 Rust，不传给 WebView，不开放 FS/Shell plugin 或通用 capability。
+- [x] 通过不透明读取 token 和 512 KiB Base64 分块传输所选文件；拒绝空文件、超过 300 MiB 的文件、读取期间被截断或增长的文件，并支持结束/取消清理。
+- [x] Windows 桌面界面使用原生“选择备份”入口；网页版继续保留 HTML file input，不改变网页交互路径。
+- [x] 前端把读取分块重组成 File，继续复用现有 `inspectBackup`，不改变 ZIP 格式、账号归属、manifest、附件 SHA-256、恢复事务和 Storage 恢复日志。
+- [x] 增加前端 IPC 流测试与 Rust bounded chunk / file-size-change 单元测试；补充桌面打包安全断言和使用说明。
+- [ ] 最终 PR Windows CI / Pages CI 全绿、主分支部署与 Cloudflare canonical SHA 核验。
+- [ ] Windows 10 22H2 x64 实机验证系统打开/保存对话框、中文/长文件名、外接磁盘、300 MiB 边界与内存占用；WebView2 Auth / REST / Storage / TUS / Realtime 仍需实机验证。
+- [x] 未增加依赖；未改 Supabase production Auth、schema、RLS、Storage policies、Realtime policies 或真实用户数据。
