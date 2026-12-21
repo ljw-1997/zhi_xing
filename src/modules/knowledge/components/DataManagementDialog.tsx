@@ -427,7 +427,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
                       </ul>
                       {cleanupScan.candidates.length > 4 && <small>另有 {cleanupScan.candidates.length - 4} 个对象未展开显示。</small>}
                       <div className="data-manager-cleanup-actions">
-                        <button type="button" onClick={() => void clearStorageGarbage()} disabled={busy}>确认清理</button>
+                        <button type="button" onClick={() => void clearStorageGarbage()} disabled={busy}><Trash2 size={12}/>确认清理</button>
                         <button type="button" onClick={() => setCleanupScan(null)} disabled={busy}>取消</button>
                       </div>
                     </>}
