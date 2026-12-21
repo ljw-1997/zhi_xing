@@ -40,8 +40,7 @@ function openEditorLink(href: string): void {
     return
   }
 
-  const opened = window.open(href.trim(), '_blank', 'noopener,noreferrer')
-  if (!opened) window.alert('浏览器阻止了新标签页，请允许此站点打开外部链接后重试。')
+  window.open(href.trim(), '_blank', 'noopener,noreferrer')
 }
 
 const UnderlineMark = Mark.create({
