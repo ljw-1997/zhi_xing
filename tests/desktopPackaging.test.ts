@@ -82,7 +82,7 @@ test('desktop restore uses an opaque native picker and bounded Rust file reads',
   assert.match(rust, /fn read_backup_import_chunk/)
   assert.match(rust, /fn finish_backup_import/)
   assert.match(rust, /fn abort_backup_import/)
-  assert.match(rust, /Result<Option<\(String, String, u64\)>>/)
+  assert.match(rust, /Result<Option<\(String, String, u64\)>, String>/)
   assert.match(rust, /MAX_BACKUP_CHUNK_BYTES/)
   assert.match(rust, /validate_backup_import_size\(file_size\)/)
   assert.match(rust, /File::open\(&path\)/)
