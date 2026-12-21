@@ -32,9 +32,9 @@ test('date presentation helpers reject invalid dates and render valid local time
   assert.equal(formatDate('not-a-date'), '')
   assert.ok(formatDate('2026-05-06T07:08:09.000Z').length > 0)
   assert.equal(formatDateTime('not-a-date'), '')
-  assert.match(formatDateTime('2026-05-06T07:08:09.000Z'), /^\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/)
+  assert.match(formatDateTime('2026-05-06T07:08:09.000Z'), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
   assert.equal(formatStatusbarDateTime('not-a-date'), '')
-  assert.match(formatStatusbarDateTime('2026-05-06T07:08:09.000Z'), /^\d{2}-\\d{2} \\d{2}:\\d{2}$/)
+  assert.match(formatStatusbarDateTime('2026-05-06T07:08:09.000Z'), /^\d{2}-\d{2} \d{2}:\d{2}$/)
 })
 
 test('document preview prefers summary, then normalized content, then fallback copy', () => {
