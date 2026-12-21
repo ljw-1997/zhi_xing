@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type SetStateAction } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
@@ -26,17 +26,27 @@ import {
   completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
 } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
-import { KnowledgeEditor } from './KnowledgeEditor'
 import { AttachmentsPanel } from './AttachmentsPanel'
-import { DataManagementDialog } from './DataManagementDialog'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
-import { DailyRecordsWorkspace } from './DailyRecordsWorkspace'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
   type KnowledgeDocument, type KnowledgeDocumentListItem, type KnowledgeFolder, type TiptapDocument,
 } from '../types'
+
+const KnowledgeEditor = lazy(async () => {
+  const module = await import('./KnowledgeEditor')
+  return { default: module.KnowledgeEditor }
+})
+const DailyRecordsWorkspace = lazy(async () => {
+  const module = await import('./DailyRecordsWorkspace')
+  return { default: module.DailyRecordsWorkspace }
+})
+const DataManagementDialog = lazy(async () => {
+  const module = await import('./DataManagementDialog')
+  return { default: module.DataManagementDialog }
+})
 
 type FilterMode = WorkspaceFilterMode
 
@@ -1565,12 +1575,14 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
     <main className="knowledge-main">
       {activeModule === 'daily'
-        ? <DailyRecordsWorkspace key={dailyReloadKey} client={client} userId={userId} isOnline={isOnline}
-            realtimeReloadToken={dailyRealtimeReloadToken}
-            onOpenFileDrawer={() => setMobileFileDrawerOpen(true)}
-            onOpenMore={() => setMobileMoreOpen(true)}
-            onOpenDataManager={() => setShowDataDialog(true)}
-            onRegisterPersist={registerDailyPersist}/>
+        ? <Suspense fallback={<div className="editor-empty" role="status"><h2>正在加载日常记录…</h2></div>}>
+            <DailyRecordsWorkspace key={dailyReloadKey} client={client} userId={userId} isOnline={isOnline}
+              realtimeReloadToken={dailyRealtimeReloadToken}
+              onOpenFileDrawer={() => setMobileFileDrawerOpen(true)}
+              onOpenMore={() => setMobileMoreOpen(true)}
+              onOpenDataManager={() => setShowDataDialog(true)}
+              onRegisterPersist={registerDailyPersist}/>
+          </Suspense>
         : <>
       <header className="mobile-appbar">
         <button type="button" className="mobile-appbar-button" onClick={() => setMobileFileDrawerOpen(true)} aria-expanded={mobileFileDrawerOpen} aria-label="打开文件侧栏" title="文件"><Folder size={19}/></button>
@@ -1751,15 +1763,17 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                     </div>
                   </div>
                 </div>
-                <KnowledgeEditor
-                  client={client} userId={userId} documentId={activeDocument.id} editorReloadKey={editorReloadKey} content={contentJson}
+                <Suspense fallback={<div className="tiptap-loading" role="status">正在加载编辑器…</div>}>
+                  <KnowledgeEditor
+                    client={client} userId={userId} documentId={activeDocument.id} editorReloadKey={editorReloadKey} content={contentJson}
                   mediaUploading={mediaUploading}
                   onInsertImages={(files, selection, editor) => { void insertMediaFiles(files, 'image', selection, editor) }}
                   onInsertAttachments={(files, selection, editor) => { void insertMediaFiles(files, 'attachment', selection, editor) }}
                   onChange={(value) => {
                     if (selectedDocumentIdRef.current === activeDocument.id) setContentJson(value)
                   }}
-                  onEditorReady={handleEditorReady}/>
+                    onEditorReady={handleEditorReady}/>
+                </Suspense>
                 <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
               </div>
             </> : activeDocumentLoading || selectedDocumentId ? <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{activeDocumentLoading ? '正在加载笔记正文…' : '暂时无法加载这篇笔记'}</h2><p>{activeDocumentLoading ? '正文会在打开笔记时按需读取。' : '请检查网络连接后重新选择笔记。'}</p></div> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
@@ -1803,7 +1817,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </section>
     </div>}
 
-    {showDataDialog && <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => {
+    {showDataDialog && <Suspense fallback={<div className="dialog-backdrop data-manager-backdrop" role="presentation"><section className="data-manager-dialog" role="status">正在加载数据与备份…</section></div>}>
+      <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => {
       await refresh(true)
       try {
         await clearDailyOfflineDrafts(userId)
@@ -1815,7 +1830,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       clearAllDocumentStatuses()
       setDailyReloadKey((current) => current + 1)
       setError('')
-    }}/>} 
+    }}/>
+    </Suspense>} 
 
     {showBulkDeleteDialog && <div className="dialog-backdrop bulk-delete-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkDeleting) setShowBulkDeleteDialog(false) }}>
       <section className="folder-dialog bulk-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title" aria-describedby="bulk-delete-description">
