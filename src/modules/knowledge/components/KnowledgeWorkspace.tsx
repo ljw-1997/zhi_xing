@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, Search, ShieldCheck, Star, Trash2, X,
+  FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, Search, ShieldCheck, Star, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, getKnowledgeDocumentPreviewTexts,
@@ -1543,7 +1543,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       onSignOut={() => { void signOut() }}
       mobileFileDrawerOpen={mobileFileDrawerOpen}
       onCloseMobileFileDrawer={() => setMobileFileDrawerOpen(false)}
-      isOnline={isOnline}
     />
 
     <main className="knowledge-main">
@@ -1765,6 +1764,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                 </span>
               </div>
             </div>}
+            <div className={isOnline ? 'cloud-state footnote-cloud-state' : 'cloud-state offline footnote-cloud-state'}
+              role="status" aria-live="polite">
+              {isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}
+              <span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span>
+            </div>
           </div>
         </div>
       </div>
