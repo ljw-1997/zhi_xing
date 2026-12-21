@@ -864,3 +864,26 @@
 - [x] main Windows artifact `17406376355`（14 天保留）已下载独立解压；内部 ZIP 文件 `zhi-xing-windows-x64-portable-v0.1.0.zip` 的 SHA-256 为 `786107bcbeea683f0143bb7c015e437c4067694b0b13a3d17a88408f8d54d0b0`，与 `.sha256` sidecar 完全匹配。ZIP 条目名均为 ASCII；manifest 的 source/build commit 均为 main commit。
 - [ ] Windows 10 22H2 实机验证 app-data 保留升级、改名重置和回滚；正式 GitHub Release 仍待设备验收与发布审核。
 - [x] 不创建公开 Release、不签名 EXE、不增加付费服务；未修改 Supabase production Auth/CORS/schema/RLS/Storage/Realtime policy 或用户数据。
+
+
+## Stage 69 — Windows 便携版同步修复、开发状态与残余清理（2026-12-21）
+
+### 当前进度
+
+- [x] Tauri 2 Windows x64 桌面入口复用 React/Vite 业务前端与现有 Supabase 项目；桌面会话、缓存和 IndexedDB 草稿与浏览器隔离，已同步到云端的数据共享。
+- [x] 便携专用配置将 WebView 用户数据放入 EXE 同级 `app-data`；原生 ZIP 保存使用 Rust 临时文件和完成后提交，原生 ZIP 恢复使用不透明 token、512 KiB 分块与 300 MiB 上限；未开放通用 FS/Shell 权限。
+- [x] Windows 依赖锁定、桌面 CSP、Supabase Auth/REST/Storage/TUS CORS preflight 与 Realtime WebSocket origin smoke 已纳入 Windows workflow。
+- [x] 构建产物采用版本化 ZIP、`release-manifest.json` 和 SHA-256 sidecar；runner 解压回读并校验 ZIP 条目、manifest 来源与 checksum。Actions artifact 保留 14 天，当前没有创建正式 GitHub Release。
+- [x] PR #45（`067296a0b3d214c5850ca084ed010b8913f43100`）已 squash merge 至 main，合并提交 `4c26c623aa060deeb43cab65b35bb031046ee91b`。活动笔记 Realtime INSERT/UPDATE 改为逐笔记取数和草稿协调；干净草稿与云端基线一起推进，读取期间发生的本地输入则保留并转为冲突，不再由过期草稿覆盖远端正文。
+- [x] 合并后 Pages run [50742414434](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414434) 和 Windows run [50742414340](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340) 均成功。
+- [x] 当前 Windows artifact ID `17413690495`，下载入口：[Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340/artifacts/17413690495)；有效期至 2027-01-04 14:27（新加坡时间）。外层 artifact ZIP 内含版本化便携 ZIP 和 SHA-256 sidecar。
+
+### 本轮残余清理
+
+- [x] 修正 Windows workflow 的路径触发遗漏：随便携包分发的 `docs/windows-portable/**` 变更现在会触发 PR/main Windows 构建；`tests/**` 在 push 事件中也会触发 Windows 构建。
+- [x] 清除 README 开头重复的 Supabase 说明，并更新 README、便携工程说明和包内 README 的下载、解压、校验及 14 天保留说明。
+- [x] 核对桌面备份桥接导出函数均被数据管理界面或测试引用，Tauri invoke 命令均注册到 handler；未发现有充分证据可安全删除的桌面服务、Rust 命令或依赖，因此未做猜测性删除。
+- [ ] 真实 Windows 10 22H2 / Windows 11 设备验收仍未完成；Web ↔ EXE 正反向编辑、Realtime 私有 topic 授权、真实用户登录、附件标准/TUS 上传、ZIP 原生选择器、app-data 更新保留/重置回滚和长时间运行均需实机验证。
+- [ ] 尚无代码签名、安装器、自动更新、内含 WebView2 runtime 或正式 GitHub Release。
+
+本阶段没有修改 Supabase 项目、schema、migration、RLS、Storage/Realtime policy 或用户数据；没有改动云端备份格式和前端备份恢复协议。CI 成功不能替代真实设备验收。

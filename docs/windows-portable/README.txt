@@ -2,6 +2,12 @@
 
 本 ZIP 是 Windows x64 开发构建，不是正式公开 Release。请先完整解压到一个当前 Windows 用户具有写入权限的目录，再双击 zhi-xing.exe。不要只复制 EXE；每个便携副本都应保留自己的 app-data 文件夹。
 
+获取后续便携版
+- 打开 GitHub 仓库 Actions → “Build Windows portable application”，选择最新一次针对 main 分支且成功的运行。
+- 在运行页面底部 Artifacts 区域下载 zhi-xing-windows-x64-portable。GitHub Actions artifact 默认保留 14 天。
+- Actions 下载的文件是外层归档 ZIP。先解压外层归档，取出其中版本化的 zhi-xing-windows-x64-portable-v*.zip 和同名 .sha256，再解压内部便携 ZIP。
+- PR 构建仅用于临时测试；日常更新应优先下载 main 分支成功构建。正式 GitHub Release 尚未发布。
+
 版本与文件完整性
 - ZIP 名称包含应用版本，例如 zhi-xing-windows-x64-portable-v0.1.0.zip。
 - ZIP 内使用 ASCII 文件名 `README.txt`、`release-manifest.json` 和 `app-data/`，以避免不同 Windows 解压器/代码页对中文 ZIP 条目名的误解码；`README.txt` 的正文仍是中文。`release-manifest.json` 记录应用版本、Windows x64 目标、源分支 commit、实际构建 commit、Actions 运行编号、构建时间、WebView2 前置条件和未签名状态。PR 构建的 source commit 是 PR head，build commit 是 GitHub Actions 实际检出的 merge ref；main push 时两者相同。

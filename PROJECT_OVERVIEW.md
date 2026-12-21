@@ -268,3 +268,12 @@ Windows x64 首阶段目标为 Windows 10 22H2 与 Windows 11，依赖系统 Web
 CI 使用 Windows runner 构建 x64 EXE，装配 ZIP、说明和 SHA-256，PR 阶段仅上传短期 artifact；正式 GitHub Release 尚未启用。网页工作流、Vite base path（Cloudflare 根路径 / GitHub Pages `/zhi_xing/`）和生产 Supabase 配置维持不变。
 
 具体构建步骤、便携数据安全、运行前置条件、验收清单和已知限制见 `WINDOWS_PORTABLE.md`。首阶段不修改 Supabase project、Auth、RLS、Storage policies、数据库 schema 或生产用户数据。
+
+
+## Windows 便携版当前架构状态（2026-12-21）
+
+Windows x64 便携入口使用 Tauri 2 + 系统 WebView2 Evergreen Runtime，加载与网页版相同的 React/Vite 应用，不维护独立业务逻辑。两端共享 Supabase 云端笔记、文件夹、日常记录和附件；浏览器与桌面 WebView 的登录会话、IndexedDB 离线草稿、缓存和 WebView 数据目录独立。桌面 app data 位于 EXE 同级 `app-data`，升级 EXE 时必须保留该目录。
+
+活动笔记的跨端 Realtime 更新遵循一个关键不变量：远端事件刷新云端基线时，必须同时协调当前可编辑草稿。仅当本机草稿相对旧基线没有变化时，才可用远端正文替换草稿；若远端异步读取期间用户继续编辑，则必须保留本地内容并进入冲突流程。该逻辑在 PR #45 合入（main commit `4c26c623aa060deeb43cab65b35bb031046ee91b`），对应测试位于 `tests/documentDraftState.test.ts`。
+
+便携构建仍处开发/验收阶段：GitHub Actions 生成 14 天开发 artifact，不等同于正式 Release。Windows 实机真实登录、私有 Realtime topic、反向双端编辑、附件/TUS、原生文件对话框和 app-data 生命周期仍须验收。下载路径与发布边界见 `WINDOWS_PORTABLE.md`。

@@ -1,6 +1,23 @@
 # 知行 Windows 便携版
 
-状态：开发中；已具备 Tauri 桌面外壳、原生 ZIP 保存/恢复、锁定的 Rust 依赖和 Windows CI 便携包构建。尚未发布正式便携版，也未完成 Windows 10 实机验收。
+状态：开发/验收阶段；Windows x64 开发构建可从 GitHub Actions 下载，尚未发布正式 GitHub Release，也未完成 Windows 实机验收。
+
+## 当前开发快照（2026-12-21）
+
+- 当前 `main`：`4c26c623aa060deeb43cab65b35bb031046ee91b`；PR #45 已合并，包含跨设备活动笔记 Realtime 草稿协调修复，以及工作区同步状态栏布局调整。
+- 已完成：Tauri 2 桌面外壳、React/Vite 共用业务前端、EXE 同级 `app-data`、系统 WebView2 Evergreen 运行时、原生 ZIP 保存/恢复、Rust 依赖锁定、受限 IPC、Supabase 桌面 Origin 只读连通性 smoke、版本化 ZIP、`release-manifest.json`、SHA-256 sidecar。
+- 跨设备同步：收到远端笔记 UPDATE/INSERT 后按笔记重新取数；只有本地草稿仍干净时才同步更新云端基线与编辑草稿；若读取期间用户继续输入，则保留本地内容并标记冲突。该逻辑已合入网页和桌面共用前端，但仍需真实 Web ↔ Windows 双端实测确认。
+- 合并后验证：Pages workflow run [50742414434](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414434) 与 Windows workflow run [50742414340](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340) 均成功；Windows 构建包含单元测试、依赖审计、类型检查、桌面 Origin 检查、Tauri EXE 构建、Rust 临时文件替换测试、ZIP/manifest/checksum 回读验证与 artifact 上传。
+- 当前便携开发包：run #50742414340，artifact ID `17413690495`；[下载 Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340/artifacts/17413690495)。保留至 **2027-01-04 14:27（Asia/Singapore）**。Artifact 外层 ZIP 中包含版本化便携 ZIP 和 `.sha256` sidecar。它是短期 CI 构建产物，不是正式 Release。
+
+### 每次下载最新便携版
+
+1. 打开 [GitHub Actions — Build Windows portable application](https://github.com/ljw-1997/zhi_xing/actions/workflows/windows-portable.yml)。
+2. 选择最近一次针对 `main` 的成功运行（不要选择 PR 的临时构建，除非明确测试 PR 版本）。
+3. 在运行页面底部的 **Artifacts** 区域下载 `zhi-xing-windows-x64-portable`。
+4. 解压 Actions 下载的外层 ZIP，取出内部版本化便携 ZIP 及对应 `.sha256`；再解压便携 ZIP 使用。artifact 默认保留 14 天，过期后需从更新的成功构建下载。
+
+
 
 ## 产品与架构边界
 

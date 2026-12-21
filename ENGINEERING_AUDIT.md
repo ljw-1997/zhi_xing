@@ -471,3 +471,12 @@ alter default privileges for role postgres
 - 备份流复用现有 `BackupArchiveSink`，以 512 KiB 批次传输。Rust 在目标目录创建临时文件，写入后同步文件，再调用 tempfile persist；写入失败/取消通过 abort 删除未完成临时文件。进程被强制终止时仍可能留下临时文件，真实 Windows 覆盖语义需设备测试。
 - 浏览器分支的 `showSaveFilePicker` 与下载回退未改变；恢复分支仍由 file input 产生 `File` 并走现有 ZIP 安全校验。
 - PR CI 待验证；Windows 10 实机、Supabase desktop origin 网络和登录仍未验收。无 Supabase / 数据库 / RLS / Storage / 用户数据操作。
+
+
+## 2026-12-21 — Windows portable residual review
+
+- Confirmed the current desktop backup adapter exports (`isTauriDesktop`, `chooseDesktopBackupFile`, `createDesktopBackupSink`) are consumed by `DataManagementDialog.tsx` and guarded by `tests/desktopPackaging.test.ts`; the Rust backup commands are all registered in the Tauri invoke handler. No orphan desktop service or dependency was identified from the available call sites, so no speculative module/dependency deletion was made.
+- Found and corrected a workflow path-filter gap: `docs/windows-portable/README.txt` is copied into each portable ZIP, but its directory was not a Windows workflow trigger. Added `docs/windows-portable/**` to PR and main push filters and `tests/**` to main push filters.
+- Removed a duplicated Supabase sentence from the root README and normalized adjacent blank-line residue in the desktop backup bridge / Rust tests.
+- PR #45's cross-device note reconciliation is included in main commit `4c26c623aa060deeb43cab65b35bb031046ee91b`. The post-merge Pages and Windows Actions are green, but a real Windows device + browser two-way edit test remains mandatory before declaring the sync defect fully accepted.
+- No Supabase project, Auth settings, database schema/migrations, RLS, Storage/Realtime policies or user data were changed in this review.

@@ -673,3 +673,21 @@ The README inside the archive is Chinese and explains the app-data lifecycle: ke
 This package is a 14-day development artifact, not a public GitHub Release. No code signing, public Release, auto-update or paid service was added. No Supabase production configuration, Auth, schema, RLS, Storage/Realtime policy or user data was modified.
 
 Still open: Windows 10 22H2 physical-device acceptance for native Open/Save, app-data persistence across EXE replacement, reset/rollback, real user Auth, Storage standard/TUS upload and resume, private Realtime topic authorization/events, WebView2 rendering/media, removable drives and long-running behavior. CI and the read-only Origin smoke do not replace these device checks.
+
+
+## Current authoritative handoff — Windows portable status after cross-device sync fix (2026-12-21)
+
+This section supersedes earlier handoff statements that describe the portable app as only a shell or identify pre-PR #45 branches as current.
+
+- Main commit: `4c26c623aa060deeb43cab65b35bb031046ee91b`. PR #45 is merged. The shared React frontend now reconciles active-document Realtime INSERT/UPDATE events against both the fetched cloud baseline and the editable draft. A clean local draft adopts the remote state; concurrent local edits are preserved as a conflict. This implementation is in both the web deployment and the Windows portable build.
+- Post-merge GitHub Pages workflow run [50742414434](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414434) and Windows portable workflow run [50742414340](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340) completed successfully on the merge commit.
+- Current Windows artifact: [download Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50742414340/artifacts/17413690495); artifact ID `17413690495`, run ID `50742414340`, retained until 2027-01-04 14:27:22 Asia/Singapore. The downloaded Actions artifact is an outer ZIP containing the versioned portable ZIP and its matching `.sha256` file; extract both layers before running `zhi-xing.exe`.
+- For every subsequent build, open [Build Windows portable application](https://github.com/ljw-1997/zhi_xing/actions/workflows/windows-portable.yml), select the latest successful run for `main`, then download `zhi-xing-windows-x64-portable` from its **Artifacts** section. PR artifacts are for temporary testing. GitHub Actions artifacts expire after 14 days.
+- Implemented desktop scope: Tauri 2 / WebView2 Evergreen; shared React/Vite business UI; EXE-adjacent `app-data`; isolated local sessions/drafts; shared Supabase cloud data; native ZIP Save/Open dialogs bridged through bounded Rust commands; versioned ZIP, embedded release manifest and SHA-256; Windows CI typecheck, tests, audit, desktop-origin connectivity checks and package verification.
+- Release limitations: current `0.1.0` package remains a development artifact, not a public GitHub Release; unsigned, no installer, no auto-update, and WebView2 runtime is not bundled. Keep `app-data` when replacing the EXE; it can contain session state and unencrypted IndexedDB drafts.
+- Not yet verified: physical Windows 10 22H2 / Windows 11 end-to-end behavior, including real login, private Realtime topic delivery and reverse-direction note edits, attachment upload/TUS resume, native file dialogs, app-data upgrade/reset/rollback, media rendering, removable drives and long-running stability. CI origin preflights and successful compilation do not prove these behaviors.
+- No production Supabase project, Auth settings, schema, migrations, RLS, Storage/Realtime policy or user data were changed by PR #45.
+
+### Residual cleanup
+
+The Windows workflow now includes `docs/windows-portable/**` in PR and main push path filters so a change to the README packaged into the ZIP triggers a new package build. `tests/**` is also included for main pushes. Desktop adapter exports were checked against `DataManagementDialog` and tests; all eight Rust commands are registered in the invoke handler. No additional dead module, command, or dependency had sufficient evidence for deletion. See `WINDOWS_PORTABLE.md` and Stage 69 in `PROJECT_PROGRESS.md` for the product-state checklist.
