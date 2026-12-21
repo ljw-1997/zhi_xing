@@ -138,7 +138,7 @@ export async function chooseTauriBackupFileWithInvoke(
     typeof tokenValue !== 'string' || !tokenValue ||
     typeof fileNameValue !== 'string' ||
     fileNameValue.length === 0 || fileNameValue.length > 255 ||
-    fileNameValue.includes('/') || fileNameValue.includes('\\\\') ||
+    fileNameValue.includes('/') || fileNameValue.includes('\\') ||
     /[\\u0000-\\u001f]/.test(fileNameValue) ||
     !fileNameValue.toLowerCase().endsWith('.zip') ||
     typeof sizeValue !== 'number' || !Number.isSafeInteger(sizeValue) ||
@@ -152,7 +152,6 @@ export async function chooseTauriBackupFileWithInvoke(
   const expectedSize = sizeValue
   const parts: ArrayBuffer[] = []
   let totalBytes = 0
-  let finished = false
 
   try {
     while (true) {
@@ -184,16 +183,10 @@ export async function chooseTauriBackupFileWithInvoke(
       lastModified: Date.now(),
     })
     await invoke('finish_backup_import', { token })
-    finished = true
     return file
   } catch (error) {
     await invoke('abort_backup_import', { token }).catch(() => undefined)
     throw error
-  } finally {
-    if (!finished) {
-      // The abort above handles failures. The state remains open only when the
-      // native dialog was cancelled before a token was created.
-    }
   }
 }
 
