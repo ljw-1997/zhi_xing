@@ -1067,7 +1067,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           if (kind === 'image') {
             nodes.push({
               type: 'embeddedImage',
-              attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, width: 100 },
+              attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, size: uploaded.size, width: 100 },
             })
           } else {
             nodes.push({
