@@ -165,7 +165,15 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       deleteButton.className = 'embedded-image-native-delete'
       deleteButton.title = '删除图片'
       deleteButton.setAttribute('aria-label', '删除图片')
-      deleteButton.innerHTML = '<span aria-hidden="true">×</span>'
+      const deleteIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      deleteIcon.setAttribute('viewBox', '0 0 24 24')
+      deleteIcon.setAttribute('width', '14')
+      deleteIcon.setAttribute('height', '14')
+      deleteIcon.setAttribute('aria-hidden', 'true')
+      const deleteIconPath = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      deleteIconPath.setAttribute('d', 'M18 6 6 18 M6 6 18 18')
+      deleteIcon.append(deleteIconPath)
+      deleteButton.append(deleteIcon)
       deleteButton.addEventListener('mousedown', (event) => event.preventDefault())
       deleteButton.addEventListener('click', (event) => {
         event.preventDefault()
