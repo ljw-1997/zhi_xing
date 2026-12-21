@@ -70,9 +70,12 @@ fn read_backup_import_chunk_bytes(
     import: &mut PendingBackupImport,
 ) -> Result<Option<Vec<u8>>, String> {
     let remaining = import.file_size.saturating_sub(import.bytes_read);
-    let read_capacity = remaining
-        .min(MAX_BACKUP_CHUNK_BYTES as u64 + 1)
-        .max(1) as usize;
+    let read_capacity = if remaining > MAX_BACKUP_CHUNK_BYTES as u64 {
+        MAX_BACKUP_CHUNK_BYTES
+    } else {
+        remaining as usize + 1
+    }
+    .max(1);
     let mut buffer = vec![0; read_capacity];
     let bytes_read = import
         .source_file
