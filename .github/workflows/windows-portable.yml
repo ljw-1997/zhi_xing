@@ -101,6 +101,8 @@ jobs:
 
       - name: Assemble portable ZIP and checksum
         shell: pwsh
+        env:
+          PORTABLE_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           $binary = Join-Path $PWD "src-tauri/target/release/zhi-xing.exe"
           if (-not (Test-Path $binary)) {
@@ -133,7 +135,8 @@ jobs:
             release_channel = "development-artifact"
             platform = "windows-x64"
             rust_target = "x86_64-pc-windows-msvc"
-            source_commit = $env:GITHUB_SHA
+            source_commit = $env:PORTABLE_SOURCE_SHA
+            build_commit = $env:GITHUB_SHA
             workflow_run_id = $env:GITHUB_RUN_ID
             built_at_utc = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
             webview_runtime = "Microsoft Edge WebView2 Evergreen Runtime (required; not bundled)"
@@ -172,7 +175,8 @@ jobs:
 
           $embeddedManifest = Get-Content -Raw (Join-Path $verifyDir "release-manifest.json") | ConvertFrom-Json
           if ($embeddedManifest.app_version -ne $version -or
-              $embeddedManifest.source_commit -ne $env:GITHUB_SHA -or
+              $embeddedManifest.source_commit -ne $env:PORTABLE_SOURCE_SHA -or
+              $embeddedManifest.build_commit -ne $env:GITHUB_SHA -or
               $embeddedManifest.platform -ne "windows-x64" -or
               $embeddedManifest.release_channel -ne "development-artifact" -or
               $embeddedManifest.digitally_signed -ne $false) {
@@ -191,7 +195,8 @@ jobs:
             ""
             "- File: $zipName"
             "- Version: $version"
-            "- Source commit: $env:GITHUB_SHA"
+            "- Source commit: $env:PORTABLE_SOURCE_SHA"
+            "- Build commit: $env:GITHUB_SHA"
             "- SHA-256: $hash"
             "- Manifest: embedded release-manifest.json"
             "- Release status: development artifact (not a public Release)"
