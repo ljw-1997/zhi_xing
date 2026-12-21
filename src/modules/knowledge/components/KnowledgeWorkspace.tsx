@@ -163,6 +163,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [pinningDocumentIds, setPinningDocumentIds] = useState<string[]>([])
   const [mediaUploading, setMediaUploading] = useState(false)
   const [mediaUploadProgress, setMediaUploadProgress] = useState<{ fileName: string; progress: StorageUploadProgress } | null>(null)
+  const [attachmentRefreshKey, setAttachmentRefreshKey] = useState(0)
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -1098,6 +1099,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         // Do not trust only the chain's boolean result. Verify every uploaded
         // object is actually referenced by the editor document before keeping it.
         const referencedPaths = collectEmbeddedMediaPaths(targetEditor.getJSON())
+        const insertedPaths = inserted
+          ? uploadedPaths.filter((path) => referencedPaths.has(path))
+          : []
+        if (insertedPaths.length > 0) {
+          setAttachmentRefreshKey((current) => current + 1)
+        }
         const unusedPaths = inserted
           ? uploadedPaths.filter((path) => !referencedPaths.has(path))
           : uploadedPaths
@@ -1769,7 +1776,16 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   }}
                     onEditorReady={handleEditorReady}/>
                 </Suspense>
-                <AttachmentsPanel key={activeDocument.id + ':' + editorReloadKey} client={client} userId={userId} documentId={activeDocument.id} isOnline={isOnline} onNotify={notify}/>
+                <AttachmentsPanel
+                  key={activeDocument.id + ':' + editorReloadKey}
+                  client={client}
+                  userId={userId}
+                  documentId={activeDocument.id}
+                  content={contentJson}
+                  refreshKey={attachmentRefreshKey}
+                  isOnline={isOnline}
+                  onNotify={notify}
+                />
               </div>
             </> : activeDocumentLoading || selectedDocumentId ? <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{activeDocumentLoading ? '正在加载笔记正文…' : '暂时无法加载这篇笔记'}</h2><p>{activeDocumentLoading ? '正文会在打开笔记时按需读取。' : '请检查网络连接后重新选择笔记。'}</p></div> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
           </section>
