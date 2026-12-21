@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import test from 'node:test'
 import {
+  chooseTauriBackupFileWithInvoke,
   createTauriBackupSinkWithInvoke,
   type DesktopInvoke,
 } from '../src/modules/knowledge/services/desktopBackupFiles.ts'
@@ -73,3 +74,94 @@ test('native backup sink propagates write failures so callers can abort the temp
   )
   await sink.abort()
 });
+
+test('native backup restore reads bounded chunks in order and returns a File for the shared inspector', async () => {
+  const source = new Uint8Array(700 * 1024)
+  for (let index = 0; index < source.length; index += 1) source[index] = index % 251
+  const chunkSize = 512 * 1024
+  const encodedChunks = [
+    Buffer.from(source.subarray(0, chunkSize)).toString('base64'),
+    Buffer.from(source.subarray(chunkSize)).toString('base64'),
+  ]
+  const calls: string[] = []
+  let nextChunk = 0
+  const invoke: DesktopInvoke = async (command) => {
+    calls.push(command)
+    if (command === 'begin_backup_import') return ['import-1', '知行备份.zip', source.length]
+    if (command === 'read_backup_import_chunk') {
+      return encodedChunks[nextChunk++] ?? null
+    }
+    return null
+  }
+
+  const file = await chooseTauriBackupFileWithInvoke(invoke)
+  assert.ok(file instanceof File)
+  assert.equal(file.name, '知行备份.zip')
+  assert.equal(file.type, 'application/zip')
+  assert.equal(file.size, source.length)
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), Buffer.from(source))
+  assert.deepEqual(calls, [
+    'begin_backup_import',
+    'read_backup_import_chunk',
+    'read_backup_import_chunk',
+    'read_backup_import_chunk',
+    'finish_backup_import',
+  ])
+})
+
+test('cancelled native restore dialog returns null without opening a read session', async () => {
+  const calls: string[] = []
+  const invoke: DesktopInvoke = async (command) => {
+    calls.push(command)
+    return null
+  }
+
+  assert.equal(await chooseTauriBackupFileWithInvoke(invoke), null)
+  assert.deepEqual(calls, ['begin_backup_import'])
+})
+
+test('native restore aborts its token when the file is shorter than its declared size', async () => {
+  const calls: string[] = []
+  let chunkRead = false
+  const invoke: DesktopInvoke = async (command) => {
+    calls.push(command)
+    if (command === 'begin_backup_import') return ['import-short', 'backup.zip', 10]
+    if (command === 'read_backup_import_chunk') {
+      if (chunkRead) return null
+      chunkRead = true
+      return Buffer.from('short').toString('base64')
+    }
+    return null
+  }
+
+  await assert.rejects(
+    chooseTauriBackupFileWithInvoke(invoke),
+    /未能完整读取/,
+  )
+  assert.equal(calls.at(-1), 'abort_backup_import')
+})
+
+test('native restore aborts a token when picker metadata is invalid', async () => {
+  const calls: string[] = []
+  const invoke: DesktopInvoke = async (command) => {
+    calls.push(command)
+    if (command === 'begin_backup_import') return ['import-invalid', '../outside.zip', 4]
+    return null
+  }
+
+  await assert.rejects(chooseTauriBackupFileWithInvoke(invoke), /文件信息无效/)
+  assert.deepEqual(calls, ['begin_backup_import', 'abort_backup_import'])
+})
+
+test('native restore aborts its token when chunk reading fails', async () => {
+  const calls: string[] = []
+  const invoke: DesktopInvoke = async (command) => {
+    calls.push(command)
+    if (command === 'begin_backup_import') return ['import-error', 'backup.zip', 10]
+    if (command === 'read_backup_import_chunk') throw new Error('read failed')
+    return null
+  }
+
+  await assert.rejects(chooseTauriBackupFileWithInvoke(invoke), /read failed/)
+  assert.equal(calls.at(-1), 'abort_backup_import')
+})

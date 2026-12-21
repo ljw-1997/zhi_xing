@@ -71,6 +71,32 @@ test('desktop native backup writes only through opaque commands and no filesyste
   assert.doesNotMatch(rust, /plugin_fs|std::fs::read|std::fs::write/)
 })
 
+
+test('desktop restore uses an opaque native picker and bounded Rust file reads', async () => {
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8')
+  const adapter = await readFile(new URL('../src/modules/knowledge/services/desktopBackupFiles.ts', import.meta.url), 'utf8')
+  const dialog = await readFile(new URL('../src/modules/knowledge/components/DataManagementDialog.tsx', import.meta.url), 'utf8')
+
+  assert.match(rust, /blocking_pick_file\(\)/)
+  assert.match(rust, /async fn begin_backup_import/)
+  assert.match(rust, /fn read_backup_import_chunk/)
+  assert.match(rust, /fn finish_backup_import/)
+  assert.match(rust, /fn abort_backup_import/)
+  assert.match(rust, /Result<Option<\(String, String, u64\)>, String>/)
+  assert.match(rust, /MAX_BACKUP_CHUNK_BYTES/)
+  assert.match(rust, /validate_backup_import_size\(file_size\)/)
+  assert.match(rust, /File::open\(&path\)/)
+  assert.doesNotMatch(rust, /tauri-plugin-fs|std::fs::read/)
+
+  assert.match(adapter, /chooseTauriBackupFileWithInvoke/)
+  assert.match(adapter, /MAX_NATIVE_BACKUP_BYTES = 300 \* 1024 \* 1024/)
+  assert.match(adapter, /new File\(\[blob\], fileName/)
+  assert.match(dialog, /chooseDesktopBackupFile/)
+  assert.match(dialog, /isTauriDesktop\(\) \? \(/)
+  assert.match(dialog, /inspectBackup\(file, userId\)/)
+  assert.match(dialog, /<input type="file"/)
+})
+
 test('backup UI keeps browser downloads and File-based restore while adding native desktop export', async () => {
   const dialog = await readFile(new URL('../src/modules/knowledge/components/DataManagementDialog.tsx', import.meta.url), 'utf8')
   assert.match(dialog, /createDesktopBackupSink/)

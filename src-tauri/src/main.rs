@@ -2,8 +2,9 @@
 
 use std::{
     collections::HashMap,
-    io::Write,
+    io::{Read, Write},
     path::PathBuf,
+    fs::File,
     sync::{
         atomic::{AtomicU64, Ordering},
         Mutex,
@@ -20,6 +21,7 @@ const MAX_BACKUP_BYTES: u64 = 300 * 1024 * 1024;
 const MAX_BACKUP_CHUNK_BYTES: usize = 512 * 1024;
 const MAX_BASE64_CHUNK_BYTES: usize = ((MAX_BACKUP_CHUNK_BYTES + 2) / 3) * 4;
 const MAX_PENDING_EXPORTS: usize = 1;
+const MAX_PENDING_IMPORTS: usize = 1;
 
 static NEXT_EXPORT_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -34,6 +36,17 @@ struct BackupExportState {
     pending: Mutex<HashMap<String, PendingBackupExport>>,
 }
 
+struct PendingBackupImport {
+    source_file: File,
+    file_size: u64,
+    bytes_read: u64,
+}
+
+#[derive(Default)]
+struct BackupImportState {
+    pending: Mutex<HashMap<String, PendingBackupImport>>,
+}
+
 fn new_export_token() -> String {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -41,6 +54,61 @@ fn new_export_token() -> String {
         .as_nanos();
     let sequence = NEXT_EXPORT_ID.fetch_add(1, Ordering::Relaxed);
     format!("{timestamp:x}-{sequence:x}")
+}
+
+
+fn lock_imports<'a>(
+    state: &'a State<'_, BackupImportState>,
+) -> Result<std::sync::MutexGuard<'a, HashMap<String, PendingBackupImport>>, String> {
+    state
+        .pending
+        .lock()
+        .map_err(|_| "备份读取状态不可用，请重启知行后重试。".to_string())
+}
+
+fn read_backup_import_chunk_bytes(
+    import: &mut PendingBackupImport,
+) -> Result<Option<Vec<u8>>, String> {
+    let remaining = import.file_size.saturating_sub(import.bytes_read);
+    let read_capacity = (if remaining > MAX_BACKUP_CHUNK_BYTES as u64 {
+        MAX_BACKUP_CHUNK_BYTES
+    } else {
+        remaining as usize + 1
+    })
+    .max(1);
+    let mut buffer = vec![0; read_capacity];
+    let bytes_read = import
+        .source_file
+        .read(&mut buffer)
+        .map_err(|error| format!("读取所选备份文件失败：{error}"))?;
+
+    if bytes_read == 0 {
+        if import.bytes_read != import.file_size {
+            return Err("所选备份文件在读取期间被截断。".to_string());
+        }
+        return Ok(None);
+    }
+
+    if bytes_read > MAX_BACKUP_CHUNK_BYTES
+        || bytes_read as u64 > remaining
+        || import.bytes_read.saturating_add(bytes_read as u64) > MAX_BACKUP_BYTES
+    {
+        return Err("所选备份文件在读取期间发生变化或超过 300 MB 安全上限。".to_string());
+    }
+
+    import.bytes_read += bytes_read as u64;
+    buffer.truncate(bytes_read);
+    Ok(Some(buffer))
+}
+
+fn validate_backup_import_size(file_size: u64) -> Result<(), String> {
+    if file_size == 0 {
+        return Err("所选备份文件为空。".to_string());
+    }
+    if file_size > MAX_BACKUP_BYTES {
+        return Err("备份文件超过 300 MB 安全上限。".to_string());
+    }
+    Ok(())
 }
 
 fn lock_exports<'a>(
@@ -111,6 +179,113 @@ async fn begin_backup_export(
         },
     );
     Ok(Some(token))
+}
+
+#[tauri::command]
+async fn begin_backup_import(
+    app: AppHandle,
+    state: State<'_, BackupImportState>,
+) -> Result<Option<(String, String, u64)>, String> {
+    let selected = app
+        .dialog()
+        .file()
+        .set_title("选择知行 ZIP 备份")
+        .add_filter("知行 ZIP 备份", &["zip"])
+        .blocking_pick_file();
+
+    let Some(selected_path) = selected else {
+        return Ok(None);
+    };
+
+    let path = selected_path
+        .into_path()
+        .map_err(|error| format!("无法读取所选备份路径：{error}"))?;
+    let is_zip = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"));
+    if !is_zip {
+        return Err("请选择 .zip 格式的知行备份文件。".to_string());
+    }
+
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| {
+            !name.is_empty()
+                && name.chars().count() <= 255
+                && !name.chars().any(char::is_control)
+        })
+        .ok_or_else(|| "所选备份文件名无效。".to_string())?
+        .to_string();
+    let source_file = File::open(&path)
+        .map_err(|error| format!("无法打开所选备份文件：{error}"))?;
+    let file_size = source_file
+        .metadata()
+        .map_err(|error| format!("无法读取所选备份文件信息：{error}"))?
+        .len();
+    validate_backup_import_size(file_size)?;
+
+    let token = new_export_token();
+    let mut pending = lock_imports(&state)?;
+    if pending.len() >= MAX_PENDING_IMPORTS {
+        return Err("已有备份正在读取，请先完成或取消当前恢复。".to_string());
+    }
+    pending.insert(
+        token.clone(),
+        PendingBackupImport {
+            source_file,
+            file_size,
+            bytes_read: 0,
+        },
+    );
+    Ok(Some((token, file_name, file_size)))
+}
+
+#[tauri::command]
+fn read_backup_import_chunk(
+    state: State<'_, BackupImportState>,
+    token: String,
+) -> Result<Option<String>, String> {
+    let mut pending = lock_imports(&state)?;
+    let result = {
+        let import = pending
+            .get_mut(&token)
+            .ok_or_else(|| "备份读取会话不存在或已结束。".to_string())?;
+        read_backup_import_chunk_bytes(import)
+    };
+
+    match result {
+        Ok(Some(bytes)) => Ok(Some(BASE64.encode(bytes))),
+        Ok(None) => Ok(None),
+        Err(error) => {
+            pending.remove(&token);
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+fn finish_backup_import(
+    state: State<'_, BackupImportState>,
+    token: String,
+) -> Result<(), String> {
+    let import = lock_imports(&state)?
+        .remove(&token)
+        .ok_or_else(|| "备份读取会话不存在或已结束。".to_string())?;
+    if import.bytes_read != import.file_size {
+        return Err("备份文件尚未完整读取，已取消导入。".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn abort_backup_import(
+    state: State<'_, BackupImportState>,
+    token: String,
+) -> Result<(), String> {
+    lock_imports(&state)?.remove(&token);
+    Ok(())
 }
 
 #[tauri::command]
@@ -193,8 +368,13 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(BackupExportState::default())
+        .manage(BackupImportState::default())
         .invoke_handler(tauri::generate_handler![
             begin_backup_export,
+            begin_backup_import,
+            read_backup_import_chunk,
+            finish_backup_import,
+            abort_backup_import,
             write_backup_export_chunk,
             finish_backup_export,
             abort_backup_export
@@ -259,4 +439,64 @@ mod tests {
 
         assert_eq!(fs::read(destination).expect("read previous backup"), b"previous backup");
     }
+    fn temporary_import(content: &[u8], reported_size: u64) -> PendingBackupImport {
+        let mut temporary_file = NamedTempFile::new().expect("create temporary import");
+        temporary_file.write_all(content).expect("write temporary import");
+        PendingBackupImport {
+            source_file: temporary_file.reopen().expect("reopen temporary import"),
+            file_size: reported_size,
+            bytes_read: 0,
+        }
+    }
+
+    #[test]
+    fn native_import_reads_large_archives_in_ordered_bounded_chunks() {
+        let content: Vec<u8> = (0..(MAX_BACKUP_CHUNK_BYTES + 188 * 1024))
+            .map(|index| (index % 251) as u8)
+            .collect();
+        let mut import = temporary_import(&content, content.len() as u64);
+
+        let first = read_backup_import_chunk_bytes(&mut import)
+            .expect("read first chunk")
+            .expect("first chunk exists");
+        let second = read_backup_import_chunk_bytes(&mut import)
+            .expect("read second chunk")
+            .expect("second chunk exists");
+        let end = read_backup_import_chunk_bytes(&mut import).expect("read end of file");
+
+        assert_eq!(first.len(), MAX_BACKUP_CHUNK_BYTES);
+        assert_eq!(second.len(), 188 * 1024);
+        assert!(end.is_none());
+        assert_eq!([first, second].concat(), content);
+        assert_eq!(import.bytes_read, import.file_size);
+    }
+
+    #[test]
+    fn native_import_rejects_files_truncated_after_selection() {
+        let mut import = temporary_import(b"short", 12);
+        let first = read_backup_import_chunk_bytes(&mut import)
+            .expect("read available bytes")
+            .expect("first chunk exists");
+        assert_eq!(first, b"short");
+        assert!(read_backup_import_chunk_bytes(&mut import)
+            .expect_err("truncated file must fail")
+            .contains("截断"));
+    }
+
+    #[test]
+    fn native_import_rejects_files_that_grow_after_selection() {
+        let mut import = temporary_import(b"expanded", 7);
+        let error = read_backup_import_chunk_bytes(&mut import)
+            .expect_err("grown file must fail");
+        assert!(error.contains("发生变化"));
+    }
+
+    #[test]
+    fn native_import_enforces_non_empty_three_hundred_megabyte_limit() {
+        assert!(validate_backup_import_size(1).is_ok());
+        assert!(validate_backup_import_size(0).is_err());
+        assert!(validate_backup_import_size(MAX_BACKUP_BYTES).is_ok());
+        assert!(validate_backup_import_size(MAX_BACKUP_BYTES + 1).is_err());
+    }
+
 }

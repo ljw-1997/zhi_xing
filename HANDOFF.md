@@ -623,3 +623,11 @@ npm run desktop:build:portable
 第二阶段已使用 Rust `tauri-plugin-dialog` 提供原生 ZIP 保存对话框；前端仅通过 Tauri Core `invoke` 传不透明 transfer token 和受限分块数据。Rust 使用目标目录中的临时文件，完成后执行 `sync_all` 并 persist 到用户选择路径。没有添加 `tauri-plugin-fs`、Shell 插件或通用文件系统权限；恢复仍使用 HTML file input，保留现有 `File` 校验与恢复流程。新增命令不得接收任意路径参数。
 
 当前尚未提交 Cargo.lock，尚未完成 Windows 实机验收与桌面 origin 的 Supabase Auth / REST / Storage / TUS / Realtime 联通验证。备份原生导出已经接入，恢复仍使用标准文件输入控件；自动更新、代码签名和正式 Release 尚未实现。网页端仍是稳定主入口，禁止将桌面专用 appDirectoriesOverride 加进通用配置；不得修改生产 Supabase Auth、RLS、Storage policies 或 schema。完整边界与验收见 `WINDOWS_PORTABLE.md`。
+
+## Current authoritative handoff — Windows portable backup restore picker (2026-12-21)
+
+PR #40 is merged to main as `22acadc08d74a640f2f06d19bc349460ad8a5b6e`. Its post-merge Windows and GitHub Pages Actions are green; Cloudflare Pages latest and canonical production deployment both point to the same commit. The branch `feat/native-windows-backup-restore-picker` is the next implementation stage.
+
+Windows desktop backup export uses the native Save dialog and atomic temporary-file replacement. This stage adds the matching native Open dialog for restore. Rust retains the selected filesystem path and open file handle; the WebView receives only an opaque transfer token, display filename, file size, and at most 512 KiB Base64 chunks. The import limit is 300 MiB. Rust rejects empty/oversized files and files whose length changes while being read. The frontend rebuilds a `File` and passes it to the existing `inspectBackup` pipeline; archive format, account ownership checks, manifest and attachment SHA-256 validation, database restore transaction, Storage staging/recovery, and the browser HTML file input remain unchanged.
+
+No `tauri-plugin-fs`, Shell plugin, arbitrary path parameter, new npm/Rust dependency, or general filesystem capability is introduced. Windows 10 22H2 physical-device verification is still required for the native picker, Chinese/long paths, removable drives, memory behavior near the 300 MiB limit, and actual desktop-origin Auth / REST / Storage / TUS / Realtime. Do not infer those checks from CI success. No production Supabase Auth, database schema, RLS, Storage/Realtime policies or user data were changed.

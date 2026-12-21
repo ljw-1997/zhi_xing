@@ -10,7 +10,7 @@ import {
   readBackupStorageRecovery,
   type BackupStorageRecovery,
 } from '../services/backupRestoreRecovery'
-import { createDesktopBackupSink, isTauriDesktop } from '../services/desktopBackupFiles'
+import { chooseDesktopBackupFile, createDesktopBackupSink, isTauriDesktop } from '../services/desktopBackupFiles'
 
 type Props = {
   client: SupabaseClient
@@ -126,18 +126,34 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     } finally { setBusy(false) }
   }
 
+  async function prepareBackupFile(file: File) {
+    const next = await inspectBackup(file, userId)
+    setPrepared(next); setFileName(file.name)
+    onNotify('备份校验通过', 'success')
+  }
+
   async function chooseBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    setPrepared(null); setFileName('');
+    setPrepared(null); setFileName('')
     if (!file) return
     setBusy(true)
     try {
-      const next = await inspectBackup(file, userId)
-      setPrepared(next); setFileName(file.name)
-      onNotify('备份校验通过', 'success')
+      await prepareBackupFile(file)
     } catch (inspectError) {
       onNotify('无法导入此备份：' + (inspectError instanceof Error ? inspectError.message : '文件校验失败。'), 'error')
     } finally { setBusy(false); event.target.value = '' }
+  }
+
+  async function chooseDesktopBackup() {
+    setPrepared(null); setFileName('')
+    setBusy(true)
+    try {
+      const file = await chooseDesktopBackupFile()
+      if (!file) return
+      await prepareBackupFile(file)
+    } catch (inspectError) {
+      onNotify('无法导入此备份：' + (inspectError instanceof Error ? inspectError.message : '文件校验失败。'), 'error')
+    } finally { setBusy(false) }
   }
 
   async function runRestore() {
@@ -268,10 +284,21 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
             <div className="data-manager-section data-manager-restore-section">
               <div className="data-manager-section-title"><Upload size={16}/><b>恢复备份</b></div>
               <p>校验账号、文件关系和 SHA-256 后覆盖当前个人数据；旧版备份不含日常记录时会保留现有记录。</p>
-              <label className="data-manager-file">
-                <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
-                <input type="file" accept=".zip,application/zip" disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)} onChange={(event) => void chooseBackup(event)}/>
-              </label>
+              {isTauriDesktop() ? (
+                <button
+                  type="button"
+                  className="data-manager-file data-manager-file-button"
+                  disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}
+                  onClick={() => void chooseDesktopBackup()}
+                >
+                  <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
+                </button>
+              ) : (
+                <label className="data-manager-file">
+                  <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
+                  <input type="file" accept=".zip,application/zip" disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)} onChange={(event) => void chooseBackup(event)}/>
+                </label>
+              )}
               {prepared && <div className="backup-preview">
                 <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
                 <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.restoreDailyRecords ? prepared.dailyRecords.length + ' 篇日常记录' : '旧版备份不包含日常记录（恢复时保留现有记录）'} · {prepared.attachments.length} 个附件</span>
