@@ -21,7 +21,7 @@
 - GitHub Actions Windows runner：自动构建 x64 EXE、便携 ZIP 和 SHA-256。
 - GitHub Releases：后续正式分发；不使用付费构建服务或付费主机。
 
-当前构建通过临时执行 `@tauri-apps/cli@2.13.1`，不把 Tauri CLI 引入网页运行时依赖，也不改变网页依赖锁文件。
+当前构建通过临时执行 `@tauri-apps/cli@2.13.1`，不把 Tauri CLI 引入网页运行时依赖，也不改变网页依赖锁文件。Rust 依赖完整图固定在 `src-tauri/Cargo.lock`；Windows workflow 使用 `cargo metadata --locked`、`tauri build -- --locked` 和 `cargo test --locked`，防止 CI 静默更新依赖解析结果。
 
 ## 运行环境与便携目录
 
@@ -88,11 +88,12 @@ npm run desktop:build:portable
 
 ## 发布前清单
 
-- [ ] 生成并提交 `src-tauri/Cargo.lock`。
-- [ ] 完成第二阶段 Windows CI 构建并核对便携 ZIP 结构与 SHA-256。
+- [x] 提交 `src-tauri/Cargo.lock`（Cargo lock 格式 v4，390 个 package）；Windows workflow 运行 `cargo metadata --locked`，Tauri release build 与 Rust tests 均启用 `--locked`。
+- [x] 第二阶段 Windows CI 已构建 EXE、运行 3 项原子替换 Rust 测试、组装 portable ZIP / SHA-256 并上传 artifact；后续每次 release build 都必须使用提交的 Cargo.lock。
 - [ ] 验证桌面 WebView origin 对 Supabase Auth / REST / Storage / TUS / Realtime 可用。
 - [x] 桌面端原生“另存为”接入现有流式备份 sink；恢复保留标准文件选择控件对应的 HTML file input 和既有 `File` 校验流程。
-- [ ] 审查并固定桌面端 CSP；验证编辑器样式、媒体、签名 URL、TUS 和 WebSocket 均满足最小域名 allow-list。
+- [x] 固定桌面端 CSP allow-list：`connect-src` 只含 Tauri IPC 所需的 `ipc:` / `http://ipc.localhost`、当前 Supabase API、直连 Storage/TUS 与 Realtime WebSocket 域名；生产端不允许 `unsafe-eval` 或 Supabase 通配域名。
+- [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、Auth / REST / TUS / Realtime WebSocket；CI 静态检查不能代替实机连通性验收。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
 - [ ] 准备 GitHub Release 发布说明、版本号、SHA-256 和清晰的 WebView2 先决条件。
 - [ ] 决定便携目录敏感数据保护与数据重置说明。
