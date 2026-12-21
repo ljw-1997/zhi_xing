@@ -329,6 +329,8 @@ test('dense desktop sidebar keeps taxonomy lists scrollable and account status v
   try {
     await page.getByRole('button', { name: /回归文件夹 28/ }).waitFor({ state: 'visible' })
     await page.getByRole('button', { name: /回归标签20/ }).waitFor({ state: 'visible' })
+    await page.locator('.tiptap-content-host').waitFor({ state: 'visible', timeout: 10_000 })
+    await page.locator('.tiptap-toolbar').waitFor({ state: 'visible', timeout: 10_000 })
     assert.equal(await page.locator('.folder-list .folder-row').count(), folders.length + 1)
     assert.equal(await page.locator('.tag-list .sidebar-tag').count(), tags.length)
 
@@ -428,6 +430,11 @@ test('workspace sidebar switches between knowledge and daily modules', async () 
       document.querySelector('.workspace-module-nav [aria-current="page"]')?.textContent?.includes('日常记录'),
     )
     assert.equal(await dailyButton.getAttribute('aria-current'), 'page')
+    await page.locator('.daily-records-workspace').waitFor({ state: 'visible', timeout: 10_000 })
+
+    await page.getByRole('button', { name: '数据与备份' }).click()
+    await page.getByRole('heading', { name: '数据与备份' }).waitFor({ state: 'visible', timeout: 10_000 })
+    await page.getByRole('button', { name: '关闭' }).click()
 
     await knowledgeButton.click()
     await page.waitForFunction(() =>
