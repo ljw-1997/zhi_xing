@@ -73,17 +73,15 @@ test('keeps recent or undated embedded media in the grace period', () => {
   assert.equal(result.deferredCount, 2)
 })
 
-test('marks zero-byte or missing-size root objects for explicit review', () => {
+test('keeps normal attachments when Storage reports zero or missing size metadata', () => {
   const zero = userId + '/' + documentId + '/zero.pdf'
   const unknown = userId + '/' + documentId + '/unknown.pdf'
   const result = findGarbageStorageObjects(userId, [document()], [
     object(zero, { size: 0 }),
     object(unknown, { size: 0, sizeKnown: false }),
   ], now)
-  assert.deepEqual(result.candidates.map((item) => item.reason), [
-    'missing-size-metadata',
-    'missing-size-metadata',
-  ])
+  assert.deepEqual(result.candidates, [])
+  assert.equal(result.deferredCount, 2)
 })
 
 test('unknown nested paths are never considered for deletion', () => {
