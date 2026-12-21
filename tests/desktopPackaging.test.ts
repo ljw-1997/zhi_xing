@@ -57,6 +57,15 @@ test('desktop native backup writes only through opaque commands and no filesyste
   assert.doesNotMatch(rust, /plugin_fs|std::fs::read|std::fs::write/)
 })
 
+test('backup UI keeps browser downloads and File-based restore while adding native desktop export', async () => {
+  const dialog = await readFile(new URL('../src/modules/knowledge/components/DataManagementDialog.tsx', import.meta.url), 'utf8')
+  assert.match(dialog, /createDesktopBackupSink/)
+  assert.match(dialog, /showSaveFilePicker/)
+  assert.match(dialog, /createElement\('a'\)/)
+  assert.match(dialog, /type="file"/)
+  assert.match(dialog, /inspectBackup\(file, userId\)/)
+})
+
 test('Windows desktop resource contains a valid multi-size ICO file', async () => {
   const icon = await readFile(new URL('../src-tauri/icons/icon.ico', import.meta.url))
   assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0])
