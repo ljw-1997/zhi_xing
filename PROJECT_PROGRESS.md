@@ -819,3 +819,14 @@
 - [ ] 仍需真实 Windows 10 22H2 设备验收中文路径、已有同名备份覆盖、磁盘空间耗尽、强制退出后残留临时文件、WebView2 文件选择、Auth / REST / Storage / TUS / Realtime；CI 不替代实机测试。
 - [ ] `src-tauri/Cargo.lock` 仍待生成并提交，以锁定 Rust 完整依赖图后再作为可重复正式发布构建。
 - [x] 合并提交 `9de4842b1ee87d050bf7c44430e00f06400656af` 的 GitHub Pages main run `50711507165` 构建与部署成功；Cloudflare Pages production deployment `6fd2d638-45b0-4929-a3de-09b1ca7015eb` 的 build / deploy 均成功，canonical commit 与合并 SHA 一致。未修改网页版 Vite base path 或 Supabase 生产配置、schema、Auth、RLS、Storage policy、用户数据。
+
+## 2026-12-21 — Tauri IPC CSP 与 Rust 依赖锁定
+
+- [x] Tauri 生产和开发 CSP 的 `connect-src` 显式允许 IPC 所需的 `ipc:` 与 `http://ipc.localhost`，不依赖放宽 `default-src`。
+- [x] 保留 Supabase 当前 project API host、官方 TUS 直连 Storage host 与 Realtime WSS 精确 allow-list；未增加通配 Supabase 域名，生产 CSP 不允许 `unsafe-eval`。
+- [x] 新增自动化断言覆盖生产/开发 CSP、提交版 Cargo lock 文件，以及 Windows release build/test 的 `--locked` 参数。
+- [x] 从 Windows runner 生成并提交 `src-tauri/Cargo.lock`（Cargo lock 格式 v4，390 个 package）；CI 不再生成或输出临时锁文件，而是校验仓库内锁文件。
+- [x] PR #40 初始 Windows runner 验证通过：Node 测试、npm audit、TypeScript、Supabase 公共配置校验、Tauri Release EXE、3 项原子文件替换 Rust 测试、portable ZIP / SHA-256 与 artifact 上传全部成功（run `50712666427`）。
+- [ ] 最终提交上的 Windows 与 GitHub Pages Actions 重新运行并通过；随后复核 Cloudflare Pages production canonical commit。
+- [ ] Windows 10 22H2 x64 实机完成原生保存对话框、恢复、Auth / REST / Storage / TUS / Realtime 和长时间运行验收；CI 不替代设备验收。
+- [x] 未修改 Supabase 生产 Auth、数据库 schema、RLS、Storage policy、Realtime policy 或用户数据。
