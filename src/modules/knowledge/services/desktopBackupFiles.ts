@@ -134,26 +134,30 @@ export async function chooseTauriBackupFileWithInvoke(
   }
 
   const [tokenValue, fileNameValue, sizeValue] = result
-  if (
-    typeof tokenValue !== 'string' || !tokenValue ||
-    typeof fileNameValue !== 'string' ||
-    fileNameValue.length === 0 || fileNameValue.length > 255 ||
-    fileNameValue.includes('/') || fileNameValue.includes('\\') ||
-    /[\\u0000-\\u001f]/.test(fileNameValue) ||
-    !fileNameValue.toLowerCase().endsWith('.zip') ||
-    typeof sizeValue !== 'number' || !Number.isSafeInteger(sizeValue) ||
-    sizeValue <= 0 || sizeValue > MAX_NATIVE_BACKUP_BYTES
-  ) {
-    throw new Error('所选备份文件信息无效或超过 300 MB 安全上限。')
+  if (typeof tokenValue !== 'string' || !tokenValue) {
+    throw new Error('Windows 备份读取会话标识无效。')
   }
 
   const token = tokenValue
-  const fileName = fileNameValue
-  const expectedSize = sizeValue
   const parts: ArrayBuffer[] = []
   let totalBytes = 0
 
   try {
+    if (
+      typeof fileNameValue !== 'string' ||
+      fileNameValue.length === 0 || fileNameValue.length > 255 ||
+      fileNameValue.includes('/') || fileNameValue.includes('\\') ||
+      /[\u0000-\u001f]/.test(fileNameValue) ||
+      !fileNameValue.toLowerCase().endsWith('.zip') ||
+      typeof sizeValue !== 'number' || !Number.isSafeInteger(sizeValue) ||
+      sizeValue <= 0 || sizeValue > MAX_NATIVE_BACKUP_BYTES
+    ) {
+      throw new Error('所选备份文件信息无效或超过 300 MB 安全上限。')
+    }
+
+    const fileName = fileNameValue
+    const expectedSize = sizeValue
+
     while (true) {
       const result = await invoke('read_backup_import_chunk', { token })
       if (result === null) break
