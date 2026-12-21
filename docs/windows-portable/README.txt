@@ -4,11 +4,11 @@
 
 版本与文件完整性
 - ZIP 名称包含应用版本，例如 zhi-xing-windows-x64-portable-v0.1.0.zip。
-- ZIP 内的“版本信息.json”记录应用版本、Windows x64 目标、源代码 commit、构建运行编号、构建时间、WebView2 前置条件和未签名状态。
+- ZIP 内的“release-manifest.json”记录应用版本、Windows x64 目标、源代码 commit、构建运行编号、构建时间、WebView2 前置条件和未签名状态。
 - ZIP 同目录提供同名 .sha256 文件。发布/转移前可在 PowerShell 中运行：
   Get-FileHash .\zhi-xing-windows-x64-portable-v0.1.0.zip -Algorithm SHA256
   将输出的 Hash 与 .sha256 文件中的值逐字符比对；不一致时不要运行该 ZIP。
-- “版本信息.json”标记 release_channel 为 development-artifact；它不是正式发布声明，也不代表程序已通过 Windows 10 实机验收。
+- “release-manifest.json”标记 release_channel 为 development-artifact；它不是正式发布声明，也不代表程序已通过 Windows 10 实机验收。
 
 首次启动与云端数据
 首次启动需要联网并使用现有知行账号登录。桌面版与网页版使用同一个云端 Supabase 账号和数据，但登录会话、本机草稿与缓存互相独立。成功同步到云端的笔记和日常记录可在两个入口之间共享。
