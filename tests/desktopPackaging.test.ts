@@ -134,6 +134,9 @@ test('portable Windows archive embeds version provenance and validates its check
   const guide = await readFile(new URL('../docs/windows-portable/README.txt', import.meta.url), 'utf8')
 
   assert.match(workflow, /zhi-xing-windows-x64-portable-v\$version\.zip/)
+  assert.match(workflow, /manifestPath = Join-Path \$packageDir "release-manifest\.json"/)
+  assert.match(workflow, /Copy-Item "docs\/windows-portable\/README\.txt" \(Join-Path \$packageDir "README\.txt"\)/)
+  assert.match(workflow, /Portable ZIP entry names must be ASCII/)
   assert.match(workflow, /manifest_version = 1/)
   assert.match(workflow, /release_channel = "development-artifact"/)
   assert.match(workflow, /platform = "windows-x64"/)
