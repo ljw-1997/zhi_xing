@@ -610,7 +610,7 @@ export function KnowledgeToolbar({
     <ToolButton title="二级标题" active={state.heading2} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 2 }) })}><Heading2 size={17}/></ToolButton>
     <ToolButton title="三级标题" active={state.heading3} onClick={() => runToolbarCommand((chain) => { chain.toggleHeading({ level: 3 }) })}><Heading3 size={17}/></ToolButton>
 
-    <div className="tool-paragraph-spacing" ref={lineHeightTriggerRef}>
+    <div className="tool-line-height" ref={lineHeightTriggerRef}>
       <ToolButton title="行间距" active={lineHeightOpen} disabled={!state.canSetLineHeight}
         onClick={toggleLineHeight}><Rows3 size={16}/></ToolButton>
       {lineHeightOpen && lineHeightPosition && createPortal(
