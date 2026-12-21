@@ -67,7 +67,7 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
       </div>
     </div>
     <div id={contentId} className="attachments-content" hidden={!expanded}>
-      <p className="attachments-hint">附件通过编辑工具栏中的“插入附件”添加；此处用于查看、预览、下载和删除已有附件。文件仅对当前账号开放。</p>
+      <p className="attachments-hint">编辑工具栏插入的图片和附件也会列在这里。正文媒体请在正文中删除；普通附件可直接在此删除。文件仅对当前账号开放。</p>
       {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
         ? <div className="attachments-empty">这篇笔记还没有附件。</div>
         : <div className="attachments-list">
@@ -83,8 +83,10 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
               aria-label={'预览 ' + displayName(item.name)} title="预览附件"><Eye size={15}/></a>}
             <a className="attachment-download" href={item.downloadUrl} target="_blank" rel="noreferrer"
               aria-label={'下载 ' + displayName(item.name)} title="下载附件"><Download size={15}/></a>
-            <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
-              disabled={busyPath === item.path || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
+            {item.canDelete
+              ? <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
+                  disabled={busyPath === item.path || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
+              : <span className="attachment-inline-label" title="正文媒体需在编辑器正文中删除">正文媒体</span>}
           </div>)}
         </div>}
     </div>
