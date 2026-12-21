@@ -767,9 +767,6 @@ export function DailyRecordsWorkspace({
             <h2>{selectedDateLabel}</h2>
             <p>{currentRecord ? '这一天的记录' : '还没有记录'}</p>
           </div>
-          <div className={hasConflict ? 'daily-save-status is-conflict' : 'daily-save-status'} role="status" aria-live="polite">
-            {statusIcon}<span>{statusText}</span>
-          </div>
         </div>
 
         {hasConflict && <div className="daily-conflict-banner" role="alert">
@@ -808,5 +805,15 @@ export function DailyRecordsWorkspace({
         </div>
       </section>
     </div>
+    <footer className="daily-records-page-footer">
+      <div className={hasConflict ? 'daily-save-status is-conflict' : 'daily-save-status'} role="status" aria-live="polite">
+        {statusIcon}<span>{statusText}</span>
+      </div>
+      <div className={isOnline ? 'cloud-state daily-cloud-state' : 'cloud-state offline daily-cloud-state'}
+        role="status" aria-live="polite">
+        {isOnline ? <span className="cloud-dot"/> : <CloudOff size={13}/>}
+        <span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span>
+      </div>
+    </footer>
   </section>
 }
