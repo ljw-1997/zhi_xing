@@ -8,6 +8,7 @@ on:
       - "src-tauri/**"
       - "src/**"
       - "scripts/**"
+      - "tests/**"
       - "package.json"
       - "package-lock.json"
       - "vite.config.ts"
