@@ -10,6 +10,7 @@ import {
   readBackupStorageRecovery,
   type BackupStorageRecovery,
 } from '../services/backupRestoreRecovery'
+import { createDesktopBackupSink, isTauriDesktop } from '../services/desktopBackupFiles'
 
 type Props = {
   client: SupabaseClient
@@ -260,7 +261,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
               <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
               <p>导出文件夹、笔记、日常记录、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
               <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
-                <Download size={16}/>{busy ? '正在处理…' : '创建完整 ZIP 备份'}
+                <Download size={16}/>{busy ? '正在处理…' : isTauriDesktop() ? '保存完整 ZIP 备份' : '下载完整 ZIP 备份'}
               </button>
             </div>
 
