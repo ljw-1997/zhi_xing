@@ -456,7 +456,7 @@ alter default privileges for role postgres
 
 - Tauri 依赖系统 WebView2 Evergreen Runtime，不是内含 WebView 的完全自包含 EXE；Windows 10 22H2 是首轮实测基线。
 - WebView origin 不同于 pages.dev，Auth 持久化数据隔离是预期行为；Supabase CORS、Realtime 和 TUS 联通性仍需验证。
-- 当前便携包构建脚本尚未生成并提交 `src-tauri/Cargo.lock`；正式可重复发布前必须锁定 Rust 传递依赖。
+- 首轮 Windows build 的 Rust/Tauri 依赖编译成功，但 tauri-build 因缺少 `src-tauri/icons/icon.ico` 而停止；已补入 ICO 资源和文件头回归测试，等待下一轮 Windows runner 验证。Cargo.lock 仍未生成并提交，正式可重复发布前必须锁定 Rust 传递依赖。
 - 当前备份 UI 以浏览器 API 为主，尚未接入 Tauri native dialog；断网机制仍是本机草稿而不是完整离线知识库。
 - GitHub Actions 构建成功不能代替 Windows 10 实机测试；还需验证中文/空格路径、磁盘移动、会话恢复、文件系统权限和 WebView2 缺失提示。
 - Windows workflow 的 PR artifact 为短期测试用途，目前未创建正式 GitHub Release。
