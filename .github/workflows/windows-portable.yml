@@ -1,0 +1,114 @@
+name: Build Windows portable application
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows-portable.yml"
+      - "src-tauri/**"
+      - "src/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "index.html"
+      - ".env.example"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows-portable.yml"
+      - "src-tauri/**"
+      - "src/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "index.html"
+      - ".env.example"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows-x64:
+    name: Build Windows x64 portable ZIP
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: always
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: stable
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build portable Windows executable
+        run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json
+
+      - name: Assemble portable ZIP and checksum
+        shell: pwsh
+        run: |
+          $binary = Join-Path $PWD "src-tauri/target/release/zhi-xing.exe"
+          if (-not (Test-Path $binary)) {
+            throw "Tauri executable not found at $binary"
+          }
+
+          $packageDir = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-portable"
+          $zipPath = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-x64-portable.zip"
+          $hashPath = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-x64-portable.sha256"
+
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $packageDir "app-data") | Out-Null
+          Copy-Item $binary (Join-Path $packageDir "zhi-xing.exe")
+
+          @'
+          知行 Windows 便携版（开发构建）
+
+          1. 将整个 ZIP 解压到一个当前 Windows 用户有写入权限的目录。
+          2. 双击 zhi-xing.exe 启动。
+          3. 第一次运行需要联网登录现有知行账号。
+          4. app-data 保存本桌面版的 WebView 数据和本机草稿，请与 EXE 一起保留和备份。
+          5. 本版本使用系统 WebView2 Evergreen Runtime；若系统缺少该运行时，请先安装微软官方 WebView2 Runtime。
+          6. 本机草稿和登录会话不与浏览器网页版共享；成功同步到云端的笔记、日常记录和附件在两个入口间共享。
+          7. 这是未签名的开发构建，Windows SmartScreen 可能显示未知发布者提示。
+          '@ | Set-Content -Path (Join-Path $packageDir "使用说明.txt") -Encoding utf8
+
+          Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $zipPath -Force
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  zhi-xing-windows-x64-portable.zip" | Set-Content -Path $hashPath -Encoding ascii
+
+          "Portable ZIP SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload portable build artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zhi-xing-windows-x64-portable
+          path: |
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable.zip
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable.sha256
+          if-no-files-found: error
+          retention-days: 14
