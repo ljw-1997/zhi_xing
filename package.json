@@ -10,7 +10,9 @@
     "typecheck": "tsc -b --pretty",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "npm exec --yes --package=playwright@1.66.1 --package=@axe-core/playwright@4.14.1 -- node scripts/browser-a11y.test.mjs",
-    "check:bundle": "node scripts/check-bundle-size.mjs"
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "desktop:dev": "npx --yes @tauri-apps/cli@2.13.1 dev",
+    "desktop:build:portable": "npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
