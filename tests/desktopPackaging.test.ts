@@ -45,5 +45,13 @@ test('desktop CSP permits only the configured Supabase project and local Vite de
 test('Windows desktop resource contains a valid multi-size ICO file', async () => {
   const icon = await readFile(new URL('../src-tauri/icons/icon.ico', import.meta.url))
   assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0])
-  assert.ok(icon.byteLength > 1000)
+  const imageCount = icon.readUInt16LE(4)
+  assert.ok(imageCount >= 3)
+  for (let index = 0; index < imageCount; index += 1) {
+    const entryOffset = 6 + index * 16
+    const imageSize = icon.readUInt32LE(entryOffset + 8)
+    const imageOffset = icon.readUInt32LE(entryOffset + 12)
+    assert.ok(imageSize > 0)
+    assert.ok(imageOffset + imageSize <= icon.byteLength, 'ICO image data must be complete')
+  }
 })
