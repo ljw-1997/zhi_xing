@@ -18,6 +18,7 @@ export type KnowledgeAttachment = {
   previewUrl: string
   downloadUrl: string
   isEmbeddedMedia: boolean
+  canDelete: boolean
 }
 
 export type EmbeddedMediaUpload = {
@@ -207,6 +208,7 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
       previewUrl: previewUrls[index],
       downloadUrl: downloadUrls[index],
       isEmbeddedMedia: file.path.startsWith(getDocumentPrefix(userId, documentId) + '/embedded-media/'),
+      canDelete: !file.path.slice(getDocumentPrefix(userId, documentId).length + 1).includes('/'),
     }
   })
 }
