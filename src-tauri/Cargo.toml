@@ -3,10 +3,13 @@ name = "zhi-xing"
 version = "0.1.0"
 description = "知行个人知识与信息管理空间"
 edition = "2021"
-rust-version = "1.92"
+rust-version = "1.94"
 
 [dependencies]
+base64 = "=0.22.1"
 tauri = "=2.13.1"
+tauri-plugin-dialog = "=2.9.0"
+tempfile = "=3.27.0"
 
 [build-dependencies]
 tauri-build = "=2.8.1"
