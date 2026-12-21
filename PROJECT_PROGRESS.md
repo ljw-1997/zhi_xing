@@ -860,6 +860,7 @@
 - [x] 独立解包验证 source/build commit 区分：PR 构建的 source commit 取 PR head，build commit 取实际编译的 merge ref；main push 两者相同。
 - [x] 更新便携包说明：如何核对 SHA-256、保留 app-data、更新 EXE 不删除既有数据；提供先同步/导出、再时间戳改名、确认新环境、保留回滚目录的本机重置步骤。
 - [x] 明确云端 ZIP 不包含未同步的本机 IndexedDB 草稿；删除文件夹不保证 SSD/同步盘/备份历史中的取证级安全擦除。
-- [ ] PR #43 Windows package manifest validation、unit tests、Pages workflow 全绿；合并后复核 main artifact 和 production deployment。
+- [x] PR #43 最终 head `cbc7af8a90bb4e7eb0d21d8d38461106a21aae66` 的 Windows run `50724770542` / Pages run `50724770531` 全绿；合并 commit `a7f7dc97fb5bafec679289b62df8f3d21178dd46` 的 main Windows run `50725435369` / Pages run `50725435327` 全绿，Cloudflare latest/canonical deployment `4782a6d3-c3c8-45f1-8e70-b347b7cfd127` 成功并指向同一 SHA。
+- [x] main Windows artifact `17406376355`（14 天保留）已下载独立解压；内部 ZIP 文件 `zhi-xing-windows-x64-portable-v0.1.0.zip` 的 SHA-256 为 `786107bcbeea683f0143bb7c015e437c4067694b0b13a3d17a88408f8d54d0b0`，与 `.sha256` sidecar 完全匹配。ZIP 条目名均为 ASCII；manifest 的 source/build commit 均为 main commit。
 - [ ] Windows 10 22H2 实机验证 app-data 保留升级、改名重置和回滚；正式 GitHub Release 仍待设备验收与发布审核。
 - [x] 不创建公开 Release、不签名 EXE、不增加付费服务；未修改 Supabase production Auth/CORS/schema/RLS/Storage/Realtime policy 或用户数据。
