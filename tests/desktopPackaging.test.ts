@@ -131,6 +131,7 @@ test('backup UI keeps browser downloads and File-based restore while adding nati
 
 test('portable Windows archive embeds version provenance and validates its checksum', async () => {
   const workflow = await readFile(new URL('../.github/workflows/windows-portable.yml', import.meta.url), 'utf8')
+  const guide = await readFile(new URL('../docs/windows-portable/README.txt', import.meta.url), 'utf8')
 
   assert.match(workflow, /zhi-xing-windows-x64-portable-v\$version\.zip/)
   assert.match(workflow, /manifest_version = 1/)
@@ -145,6 +146,10 @@ test('portable Windows archive embeds version provenance and validates its check
   assert.match(workflow, /Get-FileHash -Path \$zipPath -Algorithm SHA256/)
   assert.match(workflow, /portable-v\*\.zip\.sha256/)
   assert.match(workflow, /retention-days: 14/)
+  assert.match(guide, /版本信息.json/)
+  assert.match(guide, /app-data\.backup-/)
+  assert.match(guide, /云端 ZIP 不包含尚未上传的本机 IndexedDB 草稿/)
+  assert.match(guide, /删除文件夹不等于安全擦除/)
 })
 
 test('Windows desktop resource contains a valid multi-size ICO file', async () => {
