@@ -18,7 +18,7 @@ use tempfile::NamedTempFile;
 
 const MAX_BACKUP_BYTES: u64 = 300 * 1024 * 1024;
 const MAX_BACKUP_CHUNK_BYTES: usize = 512 * 1024;
-const MAX_BASE64_CHUNK_BYTES: usize = MAX_BACKUP_CHUNK_BYTES.div_ceil(3) * 4;
+const MAX_BASE64_CHUNK_BYTES: usize = ((MAX_BACKUP_CHUNK_BYTES + 2) / 3) * 4;
 const MAX_PENDING_EXPORTS: usize = 1;
 
 static NEXT_EXPORT_ID: AtomicU64 = AtomicU64::new(1);
@@ -158,6 +158,10 @@ fn finish_backup_export(
         .remove(&token)
         .ok_or_else(|| "备份写入会话不存在或已结束。".to_string())?;
 
+    persist_backup_export(export)
+}
+
+fn persist_backup_export(export: PendingBackupExport) -> Result<(), String> {
     if export.bytes_written == 0 {
         return Err("备份文件为空，已取消保存。".to_string());
     }
@@ -197,4 +201,62 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("failed to run 知行 desktop application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tempfile::tempdir;
+
+    fn temporary_export(directory: &std::path::Path, destination: PathBuf, content: &[u8]) -> PendingBackupExport {
+        let mut temporary_file = NamedTempFile::new_in(directory).expect("create temporary export");
+        temporary_file.write_all(content).expect("write temporary export");
+        PendingBackupExport {
+            temporary_file,
+            destination,
+            bytes_written: content.len() as u64,
+        }
+    }
+
+    #[test]
+    fn completed_export_replaces_an_existing_backup_file() {
+        let directory = tempdir().expect("create test directory");
+        let destination = directory.path().join("backup.zip");
+        fs::write(&destination, b"previous backup").expect("write previous backup");
+
+        let export = temporary_export(directory.path(), destination.clone(), b"complete backup");
+        persist_backup_export(export).expect("persist completed backup");
+
+        assert_eq!(fs::read(destination).expect("read persisted backup"), b"complete backup");
+    }
+
+    #[test]
+    fn empty_export_does_not_replace_an_existing_backup_file() {
+        let directory = tempdir().expect("create test directory");
+        let destination = directory.path().join("backup.zip");
+        fs::write(&destination, b"previous backup").expect("write previous backup");
+        let temporary_file = NamedTempFile::new_in(directory.path()).expect("create empty export");
+
+        let result = persist_backup_export(PendingBackupExport {
+            temporary_file,
+            destination: destination.clone(),
+            bytes_written: 0,
+        });
+
+        assert!(result.is_err());
+        assert_eq!(fs::read(destination).expect("read previous backup"), b"previous backup");
+    }
+
+    #[test]
+    fn dropping_an_aborted_temporary_export_preserves_the_existing_backup() {
+        let directory = tempdir().expect("create test directory");
+        let destination = directory.path().join("backup.zip");
+        fs::write(&destination, b"previous backup").expect("write previous backup");
+        let export = temporary_export(directory.path(), destination.clone(), b"incomplete backup");
+
+        drop(export);
+
+        assert_eq!(fs::read(destination).expect("read previous backup"), b"previous backup");
+    }
 }
