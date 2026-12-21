@@ -103,6 +103,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       path: { default: null, parseHTML: (element: HTMLElement) => readDataPath(element), renderHTML: (attrs) => ({ 'data-storage-path': attrs.path }) },
       name: { default: '图片', parseHTML: (element: HTMLElement) => element.getAttribute('data-file-name') ?? '图片', renderHTML: (attrs) => ({ 'data-file-name': attrs.name }) },
       mimeType: { default: 'image/png', parseHTML: (element: HTMLElement) => element.getAttribute('data-mime-type') ?? 'image/png', renderHTML: (attrs) => ({ 'data-mime-type': attrs.mimeType }) },
+      size: { default: 0, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-file-size') ?? 0), renderHTML: (attrs) => ({ 'data-file-size': attrs.size }) },
       alt: { default: '', parseHTML: (element: HTMLElement) => element.querySelector('img')?.getAttribute('alt') ?? '', renderHTML: () => ({}) },
       width: { default: 100, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-width') ?? 100), renderHTML: (attrs) => ({ 'data-width': attrs.width }) },
       height: { default: null, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-image-height')) || null, renderHTML: (attrs) => attrs.height ? { 'data-image-height': attrs.height } : {} },
