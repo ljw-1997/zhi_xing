@@ -86,16 +86,15 @@ test('marks zero-byte or missing-size root objects for explicit review', () => {
   ])
 })
 
-test('unexpected nested objects are deferred until the grace period has elapsed', () => {
+test('unknown nested paths are never considered for deletion', () => {
   const recent = userId + '/' + documentId + '/unexpected/deep/file.bin'
   const old = userId + '/' + documentId + '/unexpected/old.bin'
   const result = findGarbageStorageObjects(userId, [document()], [
     object(recent, { createdAt: recentDate }),
     object(old),
   ], now)
-  assert.equal(result.deferredCount, 1)
-  assert.equal(result.candidates.length, 1)
-  assert.equal(result.candidates[0].reason, 'unexpected-path')
+  assert.equal(result.deferredCount, 2)
+  assert.deepEqual(result.candidates, [])
 })
 
 test('ignores objects outside the authenticated user prefix', () => {
