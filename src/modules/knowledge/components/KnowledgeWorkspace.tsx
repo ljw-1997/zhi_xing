@@ -35,6 +35,11 @@ import {
   type KnowledgeDocument, type KnowledgeDocumentListItem, type KnowledgeFolder, type TiptapDocument,
 } from '../types'
 
+import {
+  formatDate, formatDateTime, formatStatusbarDateTime, getDocumentPreviewText,
+  getErrorMessage, normalizeTags, sortKnowledgeDocuments,
+} from '../services/workspacePresentation'
+
 const KnowledgeEditor = lazy(async () => {
   const module = await import('./KnowledgeEditor')
   return { default: module.KnowledgeEditor }
@@ -47,11 +52,6 @@ const DataManagementDialog = lazy(async () => {
   const module = await import('./DataManagementDialog')
   return { default: module.DataManagementDialog }
 })
-
-import {
-  formatDate, formatDateTime, formatStatusbarDateTime, getDocumentPreviewText,
-  getErrorMessage, normalizeTags, sortKnowledgeDocuments,
-} from '../services/workspacePresentation'
 
 type FilterMode = WorkspaceFilterMode
 
