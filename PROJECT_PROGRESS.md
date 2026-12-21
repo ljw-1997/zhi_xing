@@ -773,3 +773,30 @@
 - [x] Added `supabase/tests/business_security_and_realtime.sql`; executed against production after the migration with all assertions passing.
 - [ ] Run a real-browser two-session test for note update/delete and daily-record update/delete, including a pending local draft conflict. CI/build success does not replace this device/browser verification.
 - [ ] Add database test execution to CI when a dedicated read-only/test database connection is available; do not put database owner credentials in the public frontend workflow.
+
+## 2026-12-21 — Windows 便携桌面版启动
+
+### 已建立
+
+- [x] 创建独立分支 `feat/windows-portable-tauri`，基于 main `4663ad96204f9b8b6073254f85560507d5ea31cc`，不直接修改 main。
+- [x] 记录网页版与 Windows 桌面版共用业务代码、共用 Supabase 云端数据、但登录会话/本机草稿独立的产品边界。
+- [x] 新增 `WINDOWS_PORTABLE.md`，定义 Tauri 2.13.1、Windows 10 22H2 x64、WebView2 Evergreen、便携目录、免费工具链、安全边界和发布验收。
+- [x] 新增最小 Tauri Rust 入口、通用配置和便携专用目录覆盖配置。
+- [x] 新增独立 Windows x64 CI：PR / main push 构建，运行 Node tests 和 TypeScript，构建 EXE、组装 ZIP 并生成 SHA-256；当前仅上传 14 天 artifact，不自动创建 Release。
+- [x] 增加 `desktop:dev` 与 `desktop:build:portable` npm scripts；没有新增前端运行时依赖，未改变网页依赖锁文件。
+- [x] Tauri 前端未启用全局原生 API，当前没有 Dialog / FS / Shell 插件或 capability；便携目录只指向 EXE 同级专用 `app-data` 子目录。
+
+### 当前阶段状态与待办
+
+- [x] Windows 首轮 runner 已确认 Tauri/Rust 编译依赖正常；首次已补入图标后，runner 又确认 PNG-compressed ICO 无法通过当前 Windows RC；现已换为完整的 16/32/48px 经典 DIB 图标，并加入 DIB 头、位深、宽高与数据边界回归测试。
+- [ ] 生成并提交 `src-tauri/Cargo.lock`，锁定完整 Rust 传递依赖后再视为可重复发布构建。
+- [ ] 验证桌面 origin 对 Supabase Auth、REST、Storage、TUS、Realtime WebSocket 的 CORS / CSP / 登录 / 上传联通性。
+- [ ] 将原生文件选择与写入 API 接入现有流式 ZIP 备份 sink / 恢复流程。
+- [ ] 完成 Windows 10 22H2 x64 实机验收，包括中文路径、带空格路径、外接磁盘、离线草稿和两端并发冲突。
+- [ ] 首版正式 Release 需提供 ZIP、SHA-256、WebView2 前置条件、未签名提示和数据目录保护说明。
+
+### 保护边界
+
+- 网页部署工作流、Cloudflare Pages 项目、GitHub Pages 回退站点和现有 Vite base path 不变。
+- 不新建 Supabase 项目、不读取真实用户数据、不修改生产 Auth / RLS / Storage policies / schema。
+- Windows 桌面构建和发布与网页构建、发布独立；桌面失败不得阻断 Web deploy。

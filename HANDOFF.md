@@ -602,3 +602,24 @@ This section supersedes earlier notes about the browser's Realtime transport and
 - This migration changes privileges, triggers and Realtime authorization only. It does not modify user rows, Auth users, Storage objects, backup payloads or note/journal content.
 - Supabase verification completed after application: authenticated CRUD is intact; the four excess privileges are false across business tables; all three Broadcast triggers exist; the private topic policy and fixed-search-path trigger function are present; the SQL regression script passes.
 
+## Windows 便携桌面版开发交接（2026-12-21）
+
+开发分支：`feat/windows-portable-tauri`。桌面框架：Tauri 2.13.1 / tauri-build 2.8.1，Rust MSRV 1.92；Windows 目标 x64，使用系统 WebView2 Evergreen Runtime。桌面前端直接复用仓库 React/Vite，不新增独立业务 UI 或服务端。
+
+常用命令（需 Node.js 22、Rust stable/MSVC、Visual Studio C++ Desktop Build Tools 与 Windows SDK）：
+
+```powershell
+npm ci
+npm test
+npm run typecheck
+npm run desktop:dev
+npm run desktop:build:portable
+```
+
+`desktop:build:portable` 通过 `@tauri-apps/cli@2.13.1` 使用 `src-tauri/tauri.portable.conf.json`；生成 EXE 位于 `src-tauri/target/release/zhi-xing.exe`。便携配置将 WebView 数据、Auth 会话及 IndexedDB 存储放入 EXE 同级专用 `app-data` 目录。只复制 EXE 不会迁移数据；目录须可写、须整体保留，并按个人敏感数据保护。
+
+`.github/workflows/windows-portable.yml` 在相关 PR 和 main 变更时使用 Windows runner，运行 Node 单元测试、TypeScript 和 Tauri x64 build，装配便携 ZIP 与 SHA-256，并上传 14 天构建 artifact。此 workflow 不创建 Release，也不改动现有 Pages 部署。
+
+首次集成重点：验证 `http://tauri.localhost` 桌面 origin 的 Supabase 网络请求；确认 CSP 覆盖 Auth / REST / Storage / `<project-ref>.storage.supabase.co` TUS / Realtime WSS；随后再引入 Tauri Dialog / FS 插件实现 ZIP 原生文件选择和写入。增加插件前必须配置最小 capability 和路径 scope，禁止给前端根目录级文件访问。
+
+当前尚未提交 Cargo.lock，尚未完成 Windows 实机验收、备份原生化、自动更新、代码签名或正式 Release。网页端仍是稳定主入口，禁止将桌面专用 appDirectoriesOverride 加进通用配置；不得修改生产 Supabase Auth、RLS、Storage policies 或 schema。完整边界与验收见 `WINDOWS_PORTABLE.md`。

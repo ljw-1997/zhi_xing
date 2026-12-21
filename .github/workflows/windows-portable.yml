@@ -1,0 +1,120 @@
+name: Build Windows portable application
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows-portable.yml"
+      - "src-tauri/**"
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "index.html"
+      - ".env.example"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows-portable.yml"
+      - "src-tauri/**"
+      - "src/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "index.html"
+      - ".env.example"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows-x64:
+    name: Build Windows x64 portable ZIP
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: stable
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Validate public Supabase frontend configuration
+        shell: pwsh
+        run: |
+          if (-not $env:VITE_SUPABASE_URL) {
+            throw "Missing VITE_SUPABASE_URL Actions variable or secret."
+          }
+          if ($env:VITE_SUPABASE_PUBLISHABLE_KEY -notlike "sb_publishable_*") {
+            throw "Use the Supabase Publishable Key (sb_publishable_...), never a Secret/service_role key."
+          }
+
+      - name: Build portable Windows executable
+        run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json
+
+      - name: Assemble portable ZIP and checksum
+        shell: pwsh
+        run: |
+          $binary = Join-Path $PWD "src-tauri/target/release/zhi-xing.exe"
+          if (-not (Test-Path $binary)) {
+            throw "Tauri executable not found at $binary"
+          }
+
+          $packageDir = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-portable"
+          $zipPath = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-x64-portable.zip"
+          $hashPath = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-x64-portable.sha256"
+
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $packageDir "app-data") | Out-Null
+          Copy-Item $binary (Join-Path $packageDir "zhi-xing.exe")
+
+          Copy-Item "docs/windows-portable/README.txt" (Join-Path $packageDir "使用说明.txt")
+          Set-Content -Path (Join-Path $packageDir "app-data/.keep") -Value "This folder stores this portable copy's WebView data." -Encoding utf8
+
+          Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $zipPath -Force
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  zhi-xing-windows-x64-portable.zip" | Set-Content -Path $hashPath -Encoding ascii
+
+          "Portable ZIP SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload portable build artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zhi-xing-windows-x64-portable
+          path: |
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable.zip
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable.sha256
+          if-no-files-found: error
+          retention-days: 14

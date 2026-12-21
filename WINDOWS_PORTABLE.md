@@ -1,0 +1,97 @@
+# 知行 Windows 便携版
+
+状态：开发中；当前只建立 Tauri 桌面外壳与 Windows CI 构建路径，尚未发布可供日常使用的正式便携版。
+
+## 产品与架构边界
+
+知行继续维护一个 React + TypeScript + Vite 业务前端，同时提供两个入口：
+
+- 网页版：现有 Cloudflare Pages 站点与 GitHub Pages 回退站点，继续按原方式构建、部署和运行。
+- Windows 便携版：Tauri 2 桌面窗口加载同一套 Vite 构建产物，通过 WebView2 在 Windows 上运行。
+
+两个入口共用现有 Supabase Auth、PostgreSQL、Storage 和 Realtime；成功同步到云端的笔记、文件夹、标签、收藏/归档、日常记录和附件在两边共享。桌面端与浏览器端的登录会话、IndexedDB 本机草稿、缓存和 WebView 用户数据目录彼此独立。首次启动桌面版需要单独登录。
+
+便携版不得替换或重定向网页版。Vite 的现有 `VITE_BASE_PATH` 行为必须保留：Cloudflare Pages 默认根路径，GitHub Pages 仍使用 `/zhi_xing/`。桌面构建不设置 GitHub Pages base path。
+
+## 免费工具链
+
+- Node.js 22、npm：沿用现有前端构建。
+- Rust stable（最低版本遵循 Tauri 当前 MSRV）：编译 Windows 桌面外壳。
+- Tauri 2.13.1 / tauri-build 2.8.1：桌面运行时与构建。
+- GitHub Actions Windows runner：自动构建 x64 EXE、便携 ZIP 和 SHA-256。
+- GitHub Releases：后续正式分发；不使用付费构建服务或付费主机。
+
+当前构建通过临时执行 `@tauri-apps/cli@2.13.1`，不把 Tauri CLI 引入网页运行时依赖，也不改变网页依赖锁文件。
+
+## 运行环境与便携目录
+
+首阶段目标为 Windows 10 22H2 x64 和 Windows 11 x64。Tauri Windows WebView 使用系统安装的 Microsoft Edge WebView2 Evergreen Runtime；本分发不嵌入约百 MB 级的固定 WebView Runtime，因此不是面向完全未安装 WebView2 的离线裸机自包含包。
+
+便携构建专用覆盖配置 `src-tauri/tauri.portable.conf.json` 设置：
+
+```json
+{
+  "app": {
+    "appDirectoriesOverride": "./app-data"
+  }
+}
+```
+
+相对路径解析到 EXE 所在目录。程序应将数据放入 EXE 同级的专用 `app-data` 子目录，而不是直接读写程序根目录。该配置只应用于便携构建，不放进通用 `tauri.conf.json`，避免开发构建和未来的安装式分发被迫写入程序目录。目标目录必须可写；只复制 EXE 而不复制整个便携目录不属于受支持的数据迁移方式。
+
+因为 `app-data` 可能包含登录会话与未加密的 IndexedDB 草稿，便携目录应视为个人敏感数据。不要把它放入公共共享目录或未经保护的 U 盘；转移设备前应退出登录，并按需清除本机数据。应用本身不提供本机草稿加密。
+
+## Supabase 与生产安全
+
+- 只复用当前前端 Supabase URL 与 Publishable Key。
+- 不在桌面二进制中放入 Secret Key、service_role Key、数据库密码或任何服务端凭据。
+- 不为桌面版新建 Supabase 项目，不迁移数据，不修改生产 Auth、RLS、Storage policy、Realtime policy 或数据库 schema。
+- Tauri 应用来源与网页版不同，桌面端 Auth、REST、Storage、TUS 上传和 Realtime WebSocket 必须真实验收；如遇 CORS 或 redirect 问题，先定位具体来源，不通过扩大数据库权限或放宽 RLS 来规避。
+- Tauri 的原生 API 默认不暴露给前端（`withGlobalTauri: false`、无插件 capability）。每次新增原生插件时只授予所需窗口、命令和最小文件范围。
+
+## 构建
+
+开发机前置条件：Node.js 22、Rust stable、Rust MSVC 工具链、Visual Studio Build Tools 的 C++ 桌面开发组件与 Windows SDK、WebView2 Runtime。
+
+```powershell
+npm ci
+npm test
+npm run typecheck
+
+# 开发模式（会启动 Vite dev server）
+npm run desktop:dev
+
+# 构建便携 EXE（只对该构建使用 app-data 相对目录）
+npm run desktop:build:portable
+```
+
+构建结果位于 `src-tauri/target/release/zhi-xing.exe`。便携 ZIP 的正式装配步骤还会将该 EXE 放入 ZIP 根目录、放入使用说明和空的 `app-data` 目录，并计算 SHA-256。GitHub Actions 目前仅上传短期构建 artifact；没有自动发布正式 Release。
+
+## 与网页版互不影响的验收要求
+
+1. 原有 PR Web CI、Vite 根路径构建、Cloudflare Pages 生产部署和 GitHub Pages 回退部署必须保持原状。
+2. Windows 构建失败不能影响网页构建/部署；Windows 桌面版发布不要求修改网页版托管配置。
+3. Windows 桌面端的登录、恢复会话、笔记 CRUD、日常记录、Tiptap 编辑、附件上传/预览/下载、Realtime、ZIP 备份恢复必须分别测试。
+4. 使用浏览器网页版修改内容后，桌面端应通过 Realtime 或刷新看到云端结果；反向同样成立。
+5. 两个入口同时编辑同一文档时，现有版本号冲突保护应保留，不得静默覆盖。
+6. 离线草稿只在各自运行环境内；不能宣传为两个入口共享的本机缓存。
+7. 在 Windows 10 22H2 x64 上完成实际运行测试，包括中文用户名/路径、带空格路径、非系统盘和可移动磁盘。
+
+## 已知限制（首阶段）
+
+- 当前 ZIP 备份 UI 面向浏览器下载 / File System Access API；Tauri 原生保存/打开文件对话框仍待适配。
+- 当前离线机制主要保护本机草稿，并不代表完整的离线知识库。
+- 首阶段无自动更新、无代码签名、无自定义安装器，也未包含 WebView2 固定版本运行时。
+- 未签名 EXE 可能触发 Windows SmartScreen 提示；SHA-256 校验只证明文件一致性，不证明发布者身份。
+- GitHub Actions 构建成功不等于已完成真实 Windows 10 设备验收。
+
+## 发布前清单
+
+- [ ] 生成并提交 `src-tauri/Cargo.lock`。
+- [ ] 完成 Windows CI 构建并核对便携 ZIP 结构与 SHA-256。
+- [ ] 验证桌面 WebView origin 对 Supabase Auth / REST / Storage / TUS / Realtime 可用。
+- [ ] 原生文件选择器接入现有流式备份 sink 和 ZIP restore 流程。
+- [ ] 审查并固定桌面端 CSP；验证编辑器样式、媒体、签名 URL、TUS 和 WebSocket 均满足最小域名 allow-list。
+- [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
+- [ ] 准备 GitHub Release 发布说明、版本号、SHA-256 和清晰的 WebView2 先决条件。
+- [ ] 决定便携目录敏感数据保护与数据重置说明。

@@ -69,6 +69,12 @@ GitHub Pages 回退地址：https://ljw-1997.github.io/zhi_xing/
 这是公开仓库。前端代码、项目 URL 和 Publishable Key 均可能被查看；个人数据必须由 Supabase RLS 保护。不得提交 Secret Key、Service Role Key、数据库密码、个人备份或私密知识库内容。
 
 
+## Windows 便携版（开发中）
+
+知行正在增加 Windows x64 便携桌面入口，采用 Tauri 2 + WebView2，继续复用本仓库 React/Vite 前端与现有 Supabase 云端数据。桌面版不会替换网页版；两个入口分别部署、分别保存登录会话和本机草稿，云端同步成功的数据共享。
+
+当前仅完成桌面外壳与 Windows CI 构建骨架，尚未发布可供日常使用的正式便携版。运行环境目标为 Windows 10 22H2 x64 / Windows 11，并要求系统提供 WebView2 Evergreen Runtime。构建、开发命令、便携数据目录、风险和待验收项目见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
+
 ## 工程质量与审计
 
 - ENGINEERING_AUDIT.md：风险分级、审计依据、整改记录和后续验收路线图。

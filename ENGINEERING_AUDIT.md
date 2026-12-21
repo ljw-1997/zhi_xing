@@ -436,3 +436,29 @@ alter default privileges for role postgres
 - Production SQL confirms trigger function isolation and that anon/authenticated cannot use its schema or execute it.
 - `supabase/tests/business_security_and_realtime.sql` ran successfully against production with no row mutations.
 - A full two-browser/device end-to-end verification remains outstanding. The test SQL validates database configuration, not actual WebSocket delivery or visual UI behavior.
+
+## 2026-12-21 — Windows 便携桌面版设计审查
+
+### 范围与结论
+
+启动 Tauri 2.13.1 Windows x64 外壳，复用现有 React/Vite 应用和 Supabase 客户端。此变更新增桌面运行时和独立 Windows 构建工作流，不迁移或改写现有 Web 运行路径。桌面与浏览器分别保存 session、IndexedDB 草稿和缓存；仅已同步到 Supabase 的记录与附件共享。
+
+### 安全控制
+
+- Tauri `withGlobalTauri=false`；未注册插件、未配置 capability，不暴露通用文件系统或 Shell API。
+- 通用配置保留默认系统数据目录；只有 portable build overlay 将数据目录定向到 EXE 同级 `./app-data` 专用子目录。没有把 `./` 或程序根目录授权给 WebView。
+- CSP 明确列出当前 Supabase HTTPS / Storage TUS / Realtime WSS 域名及 Vite 本机开发来源。桌面真实请求是否完整匹配仍待运行验证。
+- 构建只使用 VITE Supabase URL 与 Publishable Key；禁止使用 Secret / service_role Key。
+- 不创建 Supabase 项目，不修改生产 Auth / RLS / Storage / schema / 数据。
+- 不购买证书或签名服务；未签名构建可能触发 Windows SmartScreen，checksum 仅验证文件完整性，不证明发行者身份。
+
+### 风险与未完成项
+
+- Tauri 依赖系统 WebView2 Evergreen Runtime，不是内含 WebView 的完全自包含 EXE；Windows 10 22H2 是首轮实测基线。
+- WebView origin 不同于 pages.dev，Auth 持久化数据隔离是预期行为；Supabase CORS、Realtime 和 TUS 联通性仍需验证。
+- Windows build 的 Rust/Tauri 依赖编译成功。资源编译器先后暴露缺少 `icon.ico` 和 PNG-compressed ICO 的 RC2176 兼容问题；当前已改为 16/32/48px、4-bit palette 的经典 BITMAPINFOHEADER DIB 图标，并增加 DIB 头、位深、尺寸与数据边界测试，等待下一轮 runner 验证。Cargo.lock 仍未生成并提交，正式可重复发布前必须锁定 Rust 传递依赖。
+- 当前备份 UI 以浏览器 API 为主，尚未接入 Tauri native dialog；断网机制仍是本机草稿而不是完整离线知识库。
+- GitHub Actions 构建成功不能代替 Windows 10 实机测试；还需验证中文/空格路径、磁盘移动、会话恢复、文件系统权限和 WebView2 缺失提示。
+- Windows workflow 的 PR artifact 为短期测试用途，目前未创建正式 GitHub Release。
+
+本轮只增加桌面代码、构建配置、测试 workflow 与文档；未执行生产数据库或用户数据操作。后续每个桌面能力都应先通过独立测试再启用，不得为消除 CORS 错误而放宽生产 RLS / Storage 权限。

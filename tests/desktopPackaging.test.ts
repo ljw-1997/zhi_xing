@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+
+const readJson = async (relativePath: string) => {
+  const url = new URL(relativePath, import.meta.url)
+  return JSON.parse(await readFile(url, 'utf8')) as Record<string, any>
+}
+
+test('portable profile isolates data beside the executable without changing the web profile', async () => {
+  const [desktop, portable] = await Promise.all([
+    readJson('../src-tauri/tauri.conf.json'),
+    readJson('../src-tauri/tauri.portable.conf.json'),
+  ])
+
+  assert.equal(desktop.app.appDirectoriesOverride, undefined)
+  assert.equal(desktop.app.withGlobalTauri, false)
+  assert.deepEqual(desktop.app.security.capabilities, [])
+  assert.equal(portable.app.appDirectoriesOverride, './app-data')
+})
+
+test('desktop build uses the same Vite frontend and a dedicated portable override', async () => {
+  const packageJson = await readJson('../package.json')
+  const viteConfig = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8')
+
+  assert.match(packageJson.scripts['desktop:dev'], /@tauri-apps\/cli@2\.13\.1 dev/)
+  assert.match(packageJson.scripts['desktop:build:portable'], /--no-bundle/)
+  assert.match(packageJson.scripts['desktop:build:portable'], /tauri\.portable\.conf\.json/)
+  assert.match(viteConfig, /process\.env\.VITE_BASE_PATH \|\| '\/'/)
+})
+
+test('desktop CSP permits only the configured Supabase project and local Vite dev server', async () => {
+  const desktop = await readJson('../src-tauri/tauri.conf.json')
+  const csp = String(desktop.app.security.csp)
+  const devCsp = String(desktop.app.security.devCsp)
+
+  assert.match(csp, /nmaljzkxfaqnmwkdhscg\.supabase\.co/)
+  assert.match(csp, /nmaljzkxfaqnmwkdhscg\.storage\.supabase\.co/)
+  assert.match(csp, /wss:\/\/nmaljzkxfaqnmwkdhscg\.supabase\.co/)
+  assert.doesNotMatch(csp, /unsafe-eval|https:\/\/\*\.supabase\.co/)
+  assert.match(devCsp, /http:\/\/localhost:5173/)
+  assert.match(devCsp, /ws:\/\/localhost:5173/)
+})
+
+test('Windows desktop resource contains a valid multi-size ICO file', async () => {
+  const icon = await readFile(new URL('../src-tauri/icons/icon.ico', import.meta.url))
+  assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0])
+  const imageCount = icon.readUInt16LE(4)
+  assert.ok(imageCount >= 3)
+  for (let index = 0; index < imageCount; index += 1) {
+    const entryOffset = 6 + index * 16
+    const imageSize = icon.readUInt32LE(entryOffset + 8)
+    const imageOffset = icon.readUInt32LE(entryOffset + 12)
+    assert.ok(imageSize > 0)
+    assert.ok(imageOffset + imageSize <= icon.byteLength, 'ICO image data must be complete')
+    assert.equal(icon.readUInt32LE(imageOffset), 40, 'Windows icon entries use BITMAPINFOHEADER DIB data')
+    const width = icon[entryOffset] || 256
+    const height = icon[entryOffset + 1] || 256
+    assert.equal(icon.readUInt32LE(imageOffset + 4), width)
+    assert.equal(icon.readUInt32LE(imageOffset + 8), height * 2)
+    assert.equal(icon.readUInt16LE(imageOffset + 14), 4, 'ICO entries use a 4-bit Windows palette')
+  }
+})
