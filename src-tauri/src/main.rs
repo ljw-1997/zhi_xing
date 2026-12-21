@@ -439,4 +439,64 @@ mod tests {
 
         assert_eq!(fs::read(destination).expect("read previous backup"), b"previous backup");
     }
+    fn temporary_import(content: &[u8], reported_size: u64) -> PendingBackupImport {
+        let mut temporary_file = NamedTempFile::new().expect("create temporary import");
+        temporary_file.write_all(content).expect("write temporary import");
+        PendingBackupImport {
+            source_file: temporary_file.reopen().expect("reopen temporary import"),
+            file_size: reported_size,
+            bytes_read: 0,
+        }
+    }
+
+    #[test]
+    fn native_import_reads_large_archives_in_ordered_bounded_chunks() {
+        let content: Vec<u8> = (0..(MAX_BACKUP_CHUNK_BYTES + 188 * 1024))
+            .map(|index| (index % 251) as u8)
+            .collect();
+        let mut import = temporary_import(&content, content.len() as u64);
+
+        let first = read_backup_import_chunk_bytes(&mut import)
+            .expect("read first chunk")
+            .expect("first chunk exists");
+        let second = read_backup_import_chunk_bytes(&mut import)
+            .expect("read second chunk")
+            .expect("second chunk exists");
+        let end = read_backup_import_chunk_bytes(&mut import).expect("read end of file");
+
+        assert_eq!(first.len(), MAX_BACKUP_CHUNK_BYTES);
+        assert_eq!(second.len(), 188 * 1024);
+        assert!(end.is_none());
+        assert_eq!([first, second].concat(), content);
+        assert_eq!(import.bytes_read, import.file_size);
+    }
+
+    #[test]
+    fn native_import_rejects_files_truncated_after_selection() {
+        let mut import = temporary_import(b"short", 12);
+        let first = read_backup_import_chunk_bytes(&mut import)
+            .expect("read available bytes")
+            .expect("first chunk exists");
+        assert_eq!(first, b"short");
+        assert!(read_backup_import_chunk_bytes(&mut import)
+            .expect_err("truncated file must fail")
+            .contains("截断"));
+    }
+
+    #[test]
+    fn native_import_rejects_files_that_grow_after_selection() {
+        let mut import = temporary_import(b"expanded", 7);
+        let error = read_backup_import_chunk_bytes(&mut import)
+            .expect_err("grown file must fail");
+        assert!(error.contains("发生变化"));
+    }
+
+    #[test]
+    fn native_import_enforces_non_empty_three_hundred_megabyte_limit() {
+        assert!(validate_backup_import_size(1).is_ok());
+        assert!(validate_backup_import_size(0).is_err());
+        assert!(validate_backup_import_size(MAX_BACKUP_BYTES).is_ok());
+        assert!(validate_backup_import_size(MAX_BACKUP_BYTES + 1).is_err());
+    }
+
 }
