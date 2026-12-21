@@ -48,6 +48,7 @@
 - 不为桌面版新建 Supabase 项目，不迁移数据，不修改生产 Auth、RLS、Storage policy、Realtime policy 或数据库 schema。
 - Tauri 应用来源与网页版不同，桌面端 Auth、REST、Storage、TUS 上传和 Realtime WebSocket 必须真实验收；如遇 CORS 或 redirect 问题，先定位具体来源，不通过扩大数据库权限或放宽 RLS 来规避。
 - 桌面端通过 `withGlobalTauri: true` 仅使用 Tauri Core `invoke` 调用四个窄范围的备份命令；没有注册 `plugin-fs` / Shell，也不开放文件系统 capability。系统文件对话框由 Rust 侧 `tauri-plugin-dialog` 执行，前端只拿到不透明传输 ID，不接收路径。
+- 桌面生产与开发 CSP 的 `connect-src` 显式包含 Tauri IPC 所需的 `ipc:` 和 `http://ipc.localhost`；Supabase 网络域名仍收敛到当前项目 API host、TUS 直连 Storage host 与 Realtime WebSocket，不使用通配域名。
 
 ## 构建
 
