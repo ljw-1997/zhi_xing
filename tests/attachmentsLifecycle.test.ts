@@ -159,10 +159,10 @@ test('failed editor attachment upload rolls back its newly-created Storage objec
   assert.ok(calls.removals[0][0].startsWith(documentPrefix + '/embedded-media/'))
 })
 
-test('attachment upload rejects extension and browser MIME disagreement before Storage writes', async () => {
+test('editor attachment upload rejects extension and browser MIME disagreement before Storage writes', async () => {
   const { client, calls } = createStorageClient()
   await assert.rejects(
-    () => uploadKnowledgeAttachment(client, userId, documentId, namedBlob('report.pdf', 'image/png')),
+    () => uploadEmbeddedMedia(client, userId, documentId, namedBlob('report.pdf', 'image/png'), 'attachment'),
     /文件扩展名与浏览器识别的文件类型不一致/,
   )
   assert.equal(calls.uploads.length, 0)
@@ -176,15 +176,24 @@ test('attachment list includes editor media but prevents deleting a referenced n
       name: storedName,
       id: 'embedded-storage-object',
       created_at: '2026-12-20T10:00:00.000Z',
-      metadata: { size: '2048', mimetype: 'application/pdf' },
+      metadata: { size: '0', mimetype: 'application/octet-stream' },
     }],
   )
+  const path = documentPrefix + '/embedded-media/' + storedName
+  const documentContent = {
+    type: 'doc',
+    content: [{
+      type: 'embeddedAttachment',
+      attrs: { path, name: '项目资料.pdf', size: 2048, mimeType: 'application/pdf' },
+    }],
+  }
 
-  const attachments = await listKnowledgeAttachments(client, userId, documentId)
+  const attachments = await listKnowledgeAttachments(client, userId, documentId, documentContent)
 
   assert.equal(attachments.length, 1)
   assert.equal(attachments[0].name, '项目资料.pdf')
   assert.equal(attachments[0].size, 2048)
+  assert.equal(attachments[0].contentType, 'application/pdf')
   assert.equal(attachments[0].isEmbeddedMedia, true)
   assert.equal(attachments[0].canDelete, false)
   assert.ok(calls.lists.some((entry) => entry.prefix === documentPrefix + '/embedded-media'))
