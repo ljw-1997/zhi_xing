@@ -37,6 +37,8 @@ test('desktop CSP permits only the configured Supabase project and local Vite de
   assert.match(csp, /nmaljzkxfaqnmwkdhscg\.supabase\.co/)
   assert.match(csp, /nmaljzkxfaqnmwkdhscg\.storage\.supabase\.co/)
   assert.match(csp, /wss:\/\/nmaljzkxfaqnmwkdhscg\.supabase\.co/)
+  assert.match(csp, /connect-src 'self' ipc: http:\/\/ipc\.localhost https:\/\/nmaljzkxfaqnmwkdhscg\.supabase\.co https:\/\/nmaljzkxfaqnmwkdhscg\.storage\.supabase\.co wss:\/\/nmaljzkxfaqnmwkdhscg\.supabase\.co/)
+  assert.match(devCsp, /connect-src 'self' ipc: http:\/\/ipc\.localhost http:\/\/localhost:5173 ws:\/\/localhost:5173/)
   assert.doesNotMatch(csp, /unsafe-eval|https:\/\/\*\.supabase\.co/)
   assert.match(devCsp, /http:\/\/localhost:5173/)
   assert.match(devCsp, /ws:\/\/localhost:5173/)
