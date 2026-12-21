@@ -4,7 +4,7 @@
 
 版本与文件完整性
 - ZIP 名称包含应用版本，例如 zhi-xing-windows-x64-portable-v0.1.0.zip。
-- ZIP 内的“release-manifest.json”记录应用版本、Windows x64 目标、源代码 commit、构建运行编号、构建时间、WebView2 前置条件和未签名状态。
+- ZIP 内使用 ASCII 文件名 `README.txt`、`release-manifest.json` 和 `app-data/`，以避免不同 Windows 解压器/代码页对中文 ZIP 条目名的误解码；`README.txt` 的正文仍是中文。`release-manifest.json` 记录应用版本、Windows x64 目标、源代码 commit、构建运行编号、构建时间、WebView2 前置条件和未签名状态。
 - ZIP 同目录提供同名 .sha256 文件。发布/转移前可在 PowerShell 中运行：
   Get-FileHash .\zhi-xing-windows-x64-portable-v0.1.0.zip -Algorithm SHA256
   将输出的 Hash 与 .sha256 文件中的值逐字符比对；不一致时不要运行该 ZIP。
