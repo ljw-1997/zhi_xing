@@ -622,7 +622,7 @@ npm run desktop:build:portable
 
 第二阶段已使用 Rust `tauri-plugin-dialog` 提供原生 ZIP 保存对话框；前端仅通过 Tauri Core `invoke` 传不透明 transfer token 和受限分块数据。Rust 使用目标目录中的临时文件，完成后执行 `sync_all` 并 persist 到用户选择路径。没有添加 `tauri-plugin-fs`、Shell 插件或通用文件系统权限；恢复仍使用 HTML file input，保留现有 `File` 校验与恢复流程。新增命令不得接收任意路径参数。
 
-当前尚未提交 Cargo.lock，尚未完成 Windows 实机验收与桌面 origin 的 Supabase Auth / REST / Storage / TUS / Realtime 联通验证。备份原生导出已经接入，恢复仍使用标准文件输入控件；自动更新、代码签名和正式 Release 尚未实现。网页端仍是稳定主入口，禁止将桌面专用 appDirectoriesOverride 加进通用配置；不得修改生产 Supabase Auth、RLS、Storage policies 或 schema。完整边界与验收见 `WINDOWS_PORTABLE.md`。
+`src-tauri/Cargo.lock` 已在 PR #40 提交并由 Windows CI 使用 `--locked` 验证；Windows 原生备份保存与恢复均已通过 PR #39 / PR #41 接入。桌面 origin 的公共 CORS 与 WebSocket handshake CI 检查在 Stage 67 分支加入；Windows 实机用户会话、实际文件读写和 Realtime 频道仍待验收。自动更新、代码签名和正式 Release 尚未实现。网页端仍是稳定主入口，禁止将桌面专用 appDirectoriesOverride 加进通用配置；不得修改生产 Supabase Auth、RLS、Storage policies 或 schema。完整边界与验收见 `WINDOWS_PORTABLE.md`。
 
 ## Current authoritative handoff — Windows portable backup restore picker (2026-12-21)
 
@@ -639,3 +639,13 @@ Main is at merge commit `2cf7089451c18048ea44bacdf8f5bf369782326b`. PR #41 deliv
 The Windows production WebView origin is explicitly pinned to `http://tauri.localhost` via `app.windows[0].useHttpsScheme=false`. Do not change the scheme without a migration plan: Tauri warns that changing the origin changes the app's IndexedDB, cookies and LocalStorage. Current UI uses only `signInWithPassword`, so there is no OAuth, OTP, magic-link or password-recovery redirect callback. If such a flow is added, first add the exact `http://tauri.localhost/**` pattern to Supabase Auth Redirect URLs; this stage does not modify production Auth settings.
 
 A read-only Windows CI smoke script `scripts/verify-desktop-supabase-origin.mjs` now checks CORS preflight for Auth password sign-in, PostgREST, standard Storage upload, TUS creation/chunk/resume and opens a Realtime WebSocket handshake with Origin `http://tauri.localhost`. It uses only the public Publishable Key, does not sign in, join channels, read/write rows or upload objects. A successful handshake proves the server accepts the origin, not that a user-authorized Realtime topic is accessible. Real Windows 10 22H2 verification is still needed for login, user-owned REST operations, Storage policy, actual TUS upload/resume, Realtime channel authorization/events, and native pickers. No production Supabase configuration, Auth, schema, RLS, Storage or Realtime policies or user data are changed.
+
+## Current authoritative handoff — Windows Supabase desktop-origin checks (2026-12-21)
+
+Main baseline is `2cf7089451c18048ea44bacdf8f5bf369782326b`, with PR #39 native ZIP export, PR #40 committed Rust lock + IPC CSP, and PR #41 native ZIP restore all merged and verified on main Windows/Pages Actions plus Cloudflare production. Current branch: `feat/desktop-origin-supabase-connectivity-checks`.
+
+The Tauri Windows production origin is explicitly pinned to `http://tauri.localhost` using `app.windows[0].useHttpsScheme=false`. Do not change this setting casually: the Tauri documentation warns that a scheme/origin change moves WebView IndexedDB, cookies and LocalStorage to a different storage origin. Current authentication UI only calls `signInWithPassword`; it does not issue OAuth, OTP, magic-link or password-reset redirects. If one is added later, add `http://tauri.localhost/**` to Supabase Auth Redirect URLs before enabling it; no production redirect setting is changed in this stage.
+
+A new Windows Actions script `scripts/verify-desktop-supabase-origin.mjs` uses the public Publishable Key to send read-only CORS preflights for Auth password sign-in, PostgREST, Storage standard upload, and the direct Storage-host TUS POST/PATCH/HEAD methods. It also sends a Realtime WebSocket upgrade handshake with Origin `http://tauri.localhost`. The script does not sign in, join a Realtime topic, read or mutate database rows, or upload Storage objects. CI smoke success is a service-origin reachability check, not proof of user-authorized channel access or a real file upload; retain Windows 10 22H2 device validation for actual session Auth, Storage policies, large TUS uploads/resume, Realtime channel events and native file dialogs.
+
+No Supabase production Auth/redirect configuration, CORS setting, schema, RLS, Storage policy, Realtime policy or user data is changed.
