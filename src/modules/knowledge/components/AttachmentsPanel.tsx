@@ -32,11 +32,33 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (expectedPaths: string[] = []): Promise<boolean> => {
     setLoading(true)
-    try { setAttachments(await listKnowledgeAttachments(client, userId, documentId)) }
-    catch (loadError) { onNotify(loadError instanceof Error ? loadError.message : '附件列表读取失败。', 'error') }
-    finally { setLoading(false) }
+    let latest: KnowledgeAttachment[] | null = null
+    let lastError: unknown = null
+    const retryDelays = [350, 800, 1400]
+    try {
+      for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+        try {
+          latest = await listKnowledgeAttachments(client, userId, documentId)
+          lastError = null
+          if (expectedPaths.every((path) => latest?.some((item) => item.path === path))) break
+        } catch (loadError) {
+          lastError = loadError
+        }
+        if (attempt < retryDelays.length) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, retryDelays[attempt]))
+        }
+      }
+      if (!latest) throw lastError instanceof Error ? lastError : new Error('附件列表读取失败。')
+      setAttachments(latest)
+      return expectedPaths.every((path) => latest?.some((item) => item.path === path))
+    } catch (loadError) {
+      onNotify(loadError instanceof Error ? loadError.message : '附件列表读取失败。', 'error')
+      return false
+    } finally {
+      setLoading(false)
+    }
   }, [client, userId, documentId, onNotify])
 
   useEffect(() => {
@@ -52,22 +74,26 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
 
     setExpanded(true)
     setUploading(true)
-    let uploaded = 0
+    const uploadedPaths: string[] = []
     const failures: string[] = []
     for (const [index, file] of files.entries()) {
       setUploadProgress({ fileName: file.name + '（' + (index + 1) + '/' + files.length + '）', progress: { uploadedBytes: 0, totalBytes: file.size, percent: 0, stage: 'uploading' } })
       try {
-        await uploadKnowledgeAttachment(client, userId, documentId, file, (progress) => setUploadProgress({ fileName: file.name + '（' + (index + 1) + '/' + files.length + '）', progress }))
-        uploaded += 1
+        const path = await uploadKnowledgeAttachment(client, userId, documentId, file, (progress) => setUploadProgress({ fileName: file.name + '（' + (index + 1) + '/' + files.length + '）', progress }))
+        uploadedPaths.push(path)
       }
       catch (uploadError) {
         failures.push(file.name + '：' + (uploadError instanceof Error ? uploadError.message : '上传失败'))
       }
     }
-    await refresh()
+    const attachmentsVisible = await refresh(uploadedPaths)
     setUploading(false)
     setUploadProgress(null)
-    if (uploaded > 0) onNotify('已上传 ' + uploaded + ' 个附件。', 'success')
+    if (uploadedPaths.length > 0 && attachmentsVisible) {
+      onNotify('已上传并确认显示 ' + uploadedPaths.length + ' 个附件。', 'success')
+    } else if (uploadedPaths.length > 0) {
+      onNotify('上传接口已返回成功，但附件列表暂未确认这些文件。请稍后刷新附件列表，不要立即重复上传。', 'error')
+    }
     if (failures.length > 0) onNotify(failures.join('；'), 'error')
   }
 
