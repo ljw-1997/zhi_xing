@@ -788,7 +788,7 @@
 
 ### 当前阶段状态与待办
 
-- [ ] 等待 Windows CI 首次编译验证；需根据真实 runner 错误修正 Cargo / Tauri 配置。
+- [x] Windows 首轮 runner 已确认 Tauri/Rust 编译依赖正常；失败原因是仓库缺少默认 Windows `icon.ico` 资源，已补齐多尺寸应用图标并添加 ICO 文件头回归测试，正在重跑构建。
 - [ ] 生成并提交 `src-tauri/Cargo.lock`，锁定完整 Rust 传递依赖后再视为可重复发布构建。
 - [ ] 验证桌面 origin 对 Supabase Auth、REST、Storage、TUS、Realtime WebSocket 的 CORS / CSP / 登录 / 上传联通性。
 - [ ] 将原生文件选择与写入 API 接入现有流式 ZIP 备份 sink / 恢复流程。
