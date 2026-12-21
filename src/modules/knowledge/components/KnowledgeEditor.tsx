@@ -22,6 +22,28 @@ function isSafeLinkHref(value: unknown): value is string {
     !/[\u0000-\u001F\u007F]/.test(value)
 }
 
+type TauriLinkWindow = Window & {
+  __TAURI__?: {
+    core?: {
+      invoke?: (command: string, args?: Record<string, unknown>) => Promise<unknown>
+    }
+  }
+}
+
+function openEditorLink(href: string): void {
+  const invoke = (window as TauriLinkWindow).__TAURI__?.core?.invoke
+  if (typeof invoke === 'function') {
+    void invoke('open_external_url', { url: href.trim() }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : '请检查链接地址后重试。'
+      window.alert('无法打开外部链接：' + message)
+    })
+    return
+  }
+
+  const opened = window.open(href.trim(), '_blank', 'noopener,noreferrer')
+  if (!opened) window.alert('浏览器阻止了新标签页，请允许此站点打开外部链接后重试。')
+}
+
 const UnderlineMark = Mark.create({
   name: 'underline',
   parseHTML() {
@@ -417,7 +439,7 @@ export function KnowledgeEditor({
           const href = anchor?.getAttribute('href')
           if (!isSafeLinkHref(href)) return false
           event.preventDefault()
-          window.open(href.trim(), '_blank', 'noopener,noreferrer')
+          openEditorLink(href)
           return true
         },
       },
