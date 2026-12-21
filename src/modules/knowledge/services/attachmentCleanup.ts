@@ -126,9 +126,11 @@ export function findGarbageStorageObjects(
     if (!documentIds.has(documentId)) {
       const recognizedLegacyLayout = segments.length === 1 ||
         (segments[0] === 'embedded-media' && segments.length === 2)
-      if (recognizedLegacyLayout) {
+      if (recognizedLegacyLayout && isOlderThanGracePeriod(object.createdAt, now)) {
         candidates.push({ ...base, reason: 'missing-document' })
       } else {
+        // Avoid racing an upload or a document deletion still propagating
+        // across devices. Unknown folder layouts are always kept.
         deferredCount += 1
       }
       continue
@@ -137,9 +139,14 @@ export function findGarbageStorageObjects(
     if (segments.length === 1) {
       // Root-level files are the normal attachment panel's data. Empty or
       // incomplete size metadata cannot represent a valid app upload (0-byte
-      // files are rejected before upload), so those objects are reviewable.
+      // files are rejected before upload), but must still age through the
+      // same grace period before they can be reviewed for removal.
       if (!object.sizeKnown || object.size <= 0) {
-        candidates.push({ ...base, reason: 'missing-size-metadata' })
+        if (isOlderThanGracePeriod(object.createdAt, now)) {
+          candidates.push({ ...base, reason: 'missing-size-metadata' })
+        } else {
+          deferredCount += 1
+        }
       }
       continue
     }
