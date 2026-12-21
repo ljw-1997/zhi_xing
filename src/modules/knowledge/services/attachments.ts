@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits'
-import { encodeStorageFileName, getAttachmentMimeTypeByName, getStoredAttachmentDisplayName, normalizeAttachmentFileName, resolveAttachmentContentType } from './attachmentValidation'
-import { uploadStorageObject, type StorageUploadProgress } from './storageUpload'
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits.ts'
+import { encodeStorageFileName, getAttachmentMimeTypeByName, getStoredAttachmentDisplayName, normalizeAttachmentFileName, resolveAttachmentContentType } from './attachmentValidation.ts'
+import { uploadStorageObject, type StorageUploadProgress } from './storageUpload.ts'
 
 const BUCKET = 'knowledge-attachments'
 const SIGNED_URL_SECONDS = 60 * 60
