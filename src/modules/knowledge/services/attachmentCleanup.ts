@@ -4,10 +4,11 @@ const BUCKET = 'knowledge-attachments'
 const DOCUMENT_PAGE_SIZE = 500
 const STORAGE_PAGE_SIZE = 1000
 const MAX_DOCUMENTS = 20_000
+const MAX_STORAGE_OBJECTS = 20_000
 const EMBEDDED_MEDIA_GRACE_MS = 24 * 60 * 60 * 1000
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-type KnowledgeDocumentRow = {
+export type GarbageStorageDocument = {
   id: string
   content_json: unknown
 }
@@ -23,7 +24,6 @@ export type GarbageStorageReason =
   | 'missing-document'
   | 'unreferenced-embedded-media'
   | 'missing-size-metadata'
-  | 'unexpected-path'
 
 export type GarbageStorageObject = {
   path: string
@@ -41,7 +41,7 @@ export type GarbageStorageScan = {
   deferredCount: number
 }
 
-type ScannedStorageObject = {
+export type GarbageStorageObjectInput = {
   path: string
   name: string
   size: number
@@ -92,8 +92,8 @@ function collectEmbeddedMediaReferences(value: unknown, references: Set<string>)
  */
 export function findGarbageStorageObjects(
   userId: string,
-  documents: KnowledgeDocumentRow[],
-  objects: ScannedStorageObject[],
+  documents: GarbageStorageDocument[],
+  objects: GarbageStorageObjectInput[],
   now = Date.now(),
 ): GarbageStorageScan {
   const documentIds = new Set(documents.map((document) => document.id))
@@ -114,6 +114,13 @@ export function findGarbageStorageObjects(
       size: object.size,
       sizeKnown: object.sizeKnown,
       createdAt: object.createdAt,
+    }
+
+    // Only a UUID first segment is known to be a note directory in this bucket.
+    // Keep any other namespace untouched rather than assuming it is garbage.
+    if (!UUID_PATTERN.test(documentId)) {
+      deferredCount += 1
+      continue
     }
 
     if (!documentIds.has(documentId)) {
@@ -142,21 +149,16 @@ export function findGarbageStorageObjects(
       continue
     }
 
-    // Current application uploads use either the document root or the
-    // embedded-media subfolder. Unknown nested layouts are not immediately
-    // deleted; they pass the same grace period before being reviewable.
-    if (isOlderThanGracePeriod(object.createdAt, now)) {
-      candidates.push({ ...base, reason: 'unexpected-path' })
-    } else {
-      deferredCount += 1
-    }
+    // Unknown nested layouts may belong to future features or legacy data.
+    // They are never auto-classified for deletion.
+    deferredCount += 1
   }
 
   return { scannedCount: objects.length, candidates, deferredCount }
 }
 
-async function loadUserDocuments(client: SupabaseClient, userId: string): Promise<KnowledgeDocumentRow[]> {
-  const rows: KnowledgeDocumentRow[] = []
+async function loadUserDocuments(client: SupabaseClient, userId: string): Promise<GarbageStorageDocument[]> {
+  const rows: GarbageStorageDocument[] = []
   for (let offset = 0; ; offset += DOCUMENT_PAGE_SIZE) {
     const { data, error } = await client
       .from('knowledge_documents')
@@ -165,7 +167,7 @@ async function loadUserDocuments(client: SupabaseClient, userId: string): Promis
       .order('id', { ascending: true })
       .range(offset, offset + DOCUMENT_PAGE_SIZE - 1)
     if (error) throw error
-    const page = (data ?? []) as KnowledgeDocumentRow[]
+    const page = (data ?? []) as GarbageStorageDocument[]
     rows.push(...page)
     if (rows.length > MAX_DOCUMENTS) {
       throw new Error('笔记数量超过安全扫描上限，已中止清理。')
@@ -175,9 +177,9 @@ async function loadUserDocuments(client: SupabaseClient, userId: string): Promis
   return rows
 }
 
-async function listUserStorageObjects(client: SupabaseClient, userId: string): Promise<ScannedStorageObject[]> {
+async function listUserStorageObjects(client: SupabaseClient, userId: string): Promise<GarbageStorageObjectInput[]> {
   const storage = client.storage.from(BUCKET)
-  const result: ScannedStorageObject[] = []
+  const result: GarbageStorageObjectInput[] = []
   const visited = new Set<string>()
 
   async function walk(directory: string): Promise<void> {
@@ -208,6 +210,9 @@ async function listUserStorageObjects(client: SupabaseClient, userId: string): P
           rawSize !== '' &&
           Number.isFinite(numericSize) &&
           numericSize >= 0
+        if (result.length >= MAX_STORAGE_OBJECTS) {
+          throw new Error('附件对象数量超过安全扫描上限，已中止清理。')
+        }
         result.push({
           path,
           name: entry.name,
