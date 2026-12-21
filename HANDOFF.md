@@ -649,3 +649,15 @@ The Tauri Windows production origin is explicitly pinned to `http://tauri.localh
 A new Windows Actions script `scripts/verify-desktop-supabase-origin.mjs` uses the public Publishable Key to send read-only CORS preflights for Auth password sign-in, PostgREST, Storage standard upload, and the direct Storage-host TUS POST/PATCH/HEAD methods. It also sends a Realtime WebSocket upgrade handshake with Origin `http://tauri.localhost`. The script does not sign in, join a Realtime topic, read or mutate database rows, or upload Storage objects. CI smoke success is a service-origin reachability check, not proof of user-authorized channel access or a real file upload; retain Windows 10 22H2 device validation for actual session Auth, Storage policies, large TUS uploads/resume, Realtime channel events and native file dialogs.
 
 No Supabase production Auth/redirect configuration, CORS setting, schema, RLS, Storage policy, Realtime policy or user data is changed.
+
+## Current authoritative handoff — versioned Windows portable package (2026-12-21)
+
+Main is at `75bb922a646076b505fb23e6c20a3dde1043ac46`. PR #42 pinned the desktop WebView origin to `http://tauri.localhost` and added a read-only Windows CI connectivity smoke. On both the PR run and the post-merge main run, Auth password sign-in, PostgREST, standard Storage upload and TUS create/chunk/resume CORS preflights returned HTTP 200; Realtime WebSocket upgrade returned HTTP 101. The check did not sign in or touch rows, objects or Realtime topics. GitHub Pages and Cloudflare production both point to the same main commit.
+
+Current branch: `feat/versioned-portable-package-manifest`.
+
+This stage versions the Windows ZIP name from `src-tauri/tauri.conf.json` (currently development version `0.1.0`), embeds `版本信息.json` with app version, source commit, workflow run, build UTC, platform/target, WebView2 prerequisite, local data folder and unsigned status, and emits a matching external `.sha256` sidecar. Windows CI expands the produced archive and checks required entries, manifest provenance and checksum text before uploading the short-lived artifact. It remains `development-artifact`, not a public GitHub Release.
+
+The portable README now explains app-data sensitivity, preserving that directory when updating the EXE, and a reversible reset approach (sync/export cloud data, inspect local-only drafts/conflicts, close the app, timestamp-rename app-data, verify clean startup, retain rollback folder until satisfied). Cloud ZIP does not include unsynced IndexedDB drafts. File deletion is not guaranteed secure erasure. The reset procedure and update-in-place behavior still require Windows 10 22H2 device verification.
+
+No public release is created, no code-signing identity is used, and no Supabase production configuration, Auth, schema, RLS, Storage/Realtime policies or user data are changed.
