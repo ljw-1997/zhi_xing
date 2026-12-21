@@ -13,7 +13,6 @@ import {
   removeEmbeddedMediaObjects,
   removeKnowledgeAttachment,
   uploadEmbeddedMedia,
-  uploadKnowledgeAttachment,
 } from '../src/modules/knowledge/services/attachments.ts'
 
 const userId = '00000000-0000-4000-8000-000000000001'
@@ -35,7 +34,11 @@ function namedBlob(name: string, type: string, contents = 'fixture'): File {
   }) as File
 }
 
-function createStorageClient(listEntries: ListEntry[] = []) {
+function createStorageClient(
+  listEntries: ListEntry[] = [],
+  embeddedMediaEntries: ListEntry[] = [],
+  uploadError: { message: string } | null = null,
+) {
   const calls = {
     buckets: [] as string[],
     uploads: [] as Array<{ path: string; options: Record<string, unknown> }>,
@@ -52,7 +55,9 @@ function createStorageClient(listEntries: ListEntry[] = []) {
         return {
           async upload(path: string, _file: Blob, options: Record<string, unknown>) {
             calls.uploads.push({ path, options })
-            return { data: { path }, error: null }
+            return uploadError
+              ? { data: null, error: uploadError }
+              : { data: { path }, error: null }
           },
           async createSignedUrl(path: string, expiresIn: number, options?: Record<string, unknown>) {
             calls.signed.push({ path, expiresIn, options })
@@ -71,7 +76,10 @@ function createStorageClient(listEntries: ListEntry[] = []) {
           },
           async list(prefix: string, options: Record<string, unknown>) {
             calls.lists.push({ prefix, options })
-            return { data: listEntries, error: null }
+            return {
+              data: prefix === documentPrefix + '/embedded-media' ? embeddedMediaEntries : listEntries,
+              error: null,
+            }
           },
           async remove(paths: string[]) {
             calls.removals.push(paths)
@@ -106,19 +114,7 @@ test('embedded image upload uses the user and note scoped path and reports compl
   assert.deepEqual(progress, [0, 100])
 })
 
-test('ordinary attachment upload returns the exact Storage object path', async () => {
-  const { client, calls } = createStorageClient()
-  const file = namedBlob('report.pdf', 'application/pdf', 'small attachment')
-
-  const path = await uploadKnowledgeAttachment(client, userId, documentId, file)
-
-  assert.equal(calls.uploads.length, 1)
-  assert.equal(path, calls.uploads[0].path)
-  assert.ok(path.startsWith(documentPrefix + '/'))
-  assert.ok(!path.includes('/embedded-media/'))
-})
-
-test('attachment upload validation rejects empty, oversized and non-image content before Storage writes', async () => {
+test('editor attachment upload validation rejects empty, oversized and invalid image content before Storage writes', async () => {
   const { client, calls } = createStorageClient()
   const empty = { name: 'empty.pdf', type: 'application/pdf', size: 0 } as unknown as File
   const oversized = {
@@ -128,11 +124,11 @@ test('attachment upload validation rejects empty, oversized and non-image conten
   } as unknown as File
 
   await assert.rejects(
-    () => uploadKnowledgeAttachment(client, userId, documentId, empty),
-    /不能上传空文件/,
+    () => uploadEmbeddedMedia(client, userId, documentId, empty, 'attachment'),
+    /不能插入空文件/,
   )
   await assert.rejects(
-    () => uploadKnowledgeAttachment(client, userId, documentId, oversized),
+    () => uploadEmbeddedMedia(client, userId, documentId, oversized, 'attachment'),
     /50 MB/,
   )
   await assert.rejects(
@@ -143,6 +139,26 @@ test('attachment upload validation rejects empty, oversized and non-image conten
   assert.equal(calls.uploads.length, 0)
 })
 
+test('failed editor attachment upload rolls back its newly-created Storage object', async () => {
+  const { client, calls } = createStorageClient([], [], { message: 'simulated final upload failure' })
+
+  await assert.rejects(
+    () => uploadEmbeddedMedia(
+      client,
+      userId,
+      documentId,
+      namedBlob('report.pdf', 'application/pdf'),
+      'attachment',
+    ),
+    /simulated final upload failure/,
+  )
+
+  assert.equal(calls.uploads.length, 1)
+  assert.equal(calls.removals.length, 1)
+  assert.equal(calls.removals[0].length, 1)
+  assert.ok(calls.removals[0][0].startsWith(documentPrefix + '/embedded-media/'))
+})
+
 test('attachment upload rejects extension and browser MIME disagreement before Storage writes', async () => {
   const { client, calls } = createStorageClient()
   await assert.rejects(
@@ -150,6 +166,28 @@ test('attachment upload rejects extension and browser MIME disagreement before S
     /文件扩展名与浏览器识别的文件类型不一致/,
   )
   assert.equal(calls.uploads.length, 0)
+})
+
+test('attachment list includes editor media but prevents deleting a referenced nested object directly', async () => {
+  const storedName = '1700000000000-' + documentId + '-' + encodeStorageFileName('项目资料.pdf')
+  const { client, calls } = createStorageClient(
+    [{ name: 'embedded-media', id: null, metadata: null }],
+    [{
+      name: storedName,
+      id: 'embedded-storage-object',
+      created_at: '2026-12-20T10:00:00.000Z',
+      metadata: { size: '2048', mimetype: 'application/pdf' },
+    }],
+  )
+
+  const attachments = await listKnowledgeAttachments(client, userId, documentId)
+
+  assert.equal(attachments.length, 1)
+  assert.equal(attachments[0].name, '项目资料.pdf')
+  assert.equal(attachments[0].size, 2048)
+  assert.equal(attachments[0].isEmbeddedMedia, true)
+  assert.equal(attachments[0].canDelete, false)
+  assert.ok(calls.lists.some((entry) => entry.prefix === documentPrefix + '/embedded-media'))
 })
 
 test('embedded media signed URLs reject paths owned by another note before Storage access', async () => {
