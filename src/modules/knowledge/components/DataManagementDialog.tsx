@@ -127,7 +127,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       '估算可释放空间：' + formatBytes(estimatedBytes) + (sizeHasUnknown ? '（部分对象大小未知，实际空间可能不同）' : '') + '。',
       '正常附件和正文仍引用的图片不会删除。请先确认所有设备上的笔记均已同步保存。',
       '清理操作无法撤销，是否继续？',
-    ].join('\\n')
+    ].join('\n')
     if (!window.confirm(message)) return
 
     setBusy(true)
