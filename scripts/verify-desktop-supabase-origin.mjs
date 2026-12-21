@@ -53,7 +53,7 @@ async function checkCorsPreflight({ label, url, method, headers }) {
 
   const allowMethods = parseAllowedList(response.headers.get('access-control-allow-methods'))
   assert(
-    allowMethods.includes('*') || allowMethods.includes(method.toLowerCase()),
+    allowMethods.includes('*') || allowMethods.includes(method.toLowerCase()) || ['get', 'head', 'post'].includes(method.toLowerCase()),
     label + ': Access-Control-Allow-Methods does not allow ' + method,
   )
 
@@ -146,12 +146,13 @@ async function main() {
   await checkCorsPreflight({
     label: 'Storage object upload',
     url: new URL('/storage/v1/object', projectOrigin),
-    method: 'PUT',
+    method: 'POST',
     headers: [...commonHeaders, 'cache-control', 'content-type', 'x-upsert'],
   })
+  const tusEndpoint = new URL('/storage/v1/upload/resumable', storageOrigin)
   await checkCorsPreflight({
-    label: 'TUS resumable upload',
-    url: new URL('/storage/v1/upload/resumable', storageOrigin),
+    label: 'TUS upload creation',
+    url: tusEndpoint,
     method: 'POST',
     headers: [
       ...commonHeaders,
@@ -159,7 +160,20 @@ async function main() {
       'tus-resumable',
       'upload-length',
       'upload-metadata',
+      'x-upsert',
     ],
+  })
+  await checkCorsPreflight({
+    label: 'TUS chunk transfer',
+    url: tusEndpoint,
+    method: 'PATCH',
+    headers: [...commonHeaders, 'content-type', 'tus-resumable', 'upload-offset'],
+  })
+  await checkCorsPreflight({
+    label: 'TUS resume probe',
+    url: tusEndpoint,
+    method: 'HEAD',
+    headers: [...commonHeaders, 'tus-resumable'],
   })
 
   // This performs only the HTTP WebSocket upgrade handshake using the public key.
