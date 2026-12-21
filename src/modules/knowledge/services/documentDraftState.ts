@@ -50,6 +50,25 @@ export function isOfflineDraftSameAsCloud(
 }
 
 /**
+ * Whether an incoming remote document may replace the current editable draft.
+ *
+ * The active editor flag closes the small window where the user has typed but
+ * React has not committed the corresponding draft state yet. Existing local
+ * drafts are otherwise compared with the exact cloud baseline they were based
+ * on; missing baselines are treated conservatively by the comparison helper.
+ */
+export function canAdoptRemoteDocumentDraft(
+  localDraft: DocumentDraftSnapshot | null | undefined,
+  sourceDocument: CloudDocumentBaseline | null | undefined,
+  sourceContent: CloudDocumentContentBaseline | null | undefined,
+  activeEditorHasChanges = false,
+): boolean {
+  if (activeEditorHasChanges) return false
+  if (!localDraft) return true
+  return !hasOfflineDraftChangedSinceBaseline(localDraft, sourceDocument, sourceContent)
+}
+
+/**
  * Detects whether a stored local draft has moved beyond the currently loaded
  * cloud-list/body baseline. Missing source data is treated conservatively as
  * changed so a local draft is never silently overwritten.

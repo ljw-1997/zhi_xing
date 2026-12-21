@@ -1,5 +1,5 @@
 import {
-  Archive, BookOpenText, CalendarDays, Folder, FolderPlus, LogOut, Pencil, Star, Tag, Trash2, WifiOff,
+  Archive, BookOpenText, CalendarDays, Folder, FolderPlus, LogOut, Pencil, Star, Tag, Trash2,
 } from 'lucide-react'
 import type { KnowledgeDocumentListItem, KnowledgeFolder } from '../types'
 
@@ -24,7 +24,6 @@ type KnowledgeSidebarProps = {
   onSignOut: () => void
   mobileFileDrawerOpen: boolean
   onCloseMobileFileDrawer: () => void
-  isOnline: boolean
 }
 
 export function KnowledgeSidebar({
@@ -45,7 +44,6 @@ export function KnowledgeSidebar({
   onSignOut,
   mobileFileDrawerOpen,
   onCloseMobileFileDrawer,
-  isOnline,
 }: KnowledgeSidebarProps) {
   return <>
     {mobileFileDrawerOpen && <button type="button" className="mobile-file-drawer-backdrop" onClick={onCloseMobileFileDrawer} aria-label="关闭文件侧栏"/>}
@@ -105,7 +103,6 @@ export function KnowledgeSidebar({
       </div>
       <div className="sidebar-bottom">
         <div className="sidebar-account"><span className="avatar">{(email ?? '知').slice(0, 1).toUpperCase()}</span><span className="account-email">{email}</span><button onClick={onSignOut} aria-label="退出登录" title="退出登录"><LogOut size={16}/></button></div>
-        <div className={isOnline ? 'cloud-state' : 'cloud-state offline'}>{isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}<span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span></div>
       </div>
     </aside>
   </>
