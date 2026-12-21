@@ -789,9 +789,9 @@
 ### 当前阶段状态与待办
 
 - [x] Windows 首轮 runner 已确认 Tauri/Rust 编译依赖正常；首次已补入图标后，runner 又确认 PNG-compressed ICO 无法通过当前 Windows RC；现已换为完整的 16/32/48px 经典 DIB 图标，并加入 DIB 头、位深、宽高与数据边界回归测试。
-- [ ] 生成并提交 `src-tauri/Cargo.lock`，锁定完整 Rust 传递依赖后再视为可重复发布构建。
+- [x] `src-tauri/Cargo.lock` 已在 PR #40 提交（Cargo lock v4，390 个 package），Windows release/build/test 均用 `--locked`。
 - [ ] 验证桌面 origin 对 Supabase Auth、REST、Storage、TUS、Realtime WebSocket 的 CORS / CSP / 登录 / 上传联通性。
-- [ ] 将原生文件选择与写入 API 接入现有流式 ZIP 备份 sink / 恢复流程。
+- [x] 原生 ZIP 保存与恢复均已接入现有流式备份/校验/恢复流程（PR #39、#41）。
 - [ ] 完成 Windows 10 22H2 x64 实机验收，包括中文路径、带空格路径、外接磁盘、离线草稿和两端并发冲突。
 - [ ] 首版正式 Release 需提供 ZIP、SHA-256、WebView2 前置条件、未签名提示和数据目录保护说明。
 
@@ -838,6 +838,15 @@
 - [x] Windows 桌面界面使用原生“选择备份”入口；网页版继续保留 HTML file input，不改变网页交互路径。
 - [x] 前端把读取分块重组成 File，继续复用现有 `inspectBackup`，不改变 ZIP 格式、账号归属、manifest、附件 SHA-256、恢复事务和 Storage 恢复日志。
 - [x] 增加前端 IPC 流测试与 Rust bounded chunk / file-size-change 单元测试；补充桌面打包安全断言和使用说明。
-- [ ] 最终 PR Windows CI / Pages CI 全绿、主分支部署与 Cloudflare canonical SHA 核验。
+- [x] PR #41 最终 Windows run `50716790516` 与 Pages run `50716790438` 成功；合并提交 `2cf7089451c18048ea44bacdf8f5bf369782326b` 的 main Windows run `50717388461` 和 Pages run `50717388413` 成功，Cloudflare latest/canonical 均为 `a1b99054-9845-4545-b7be-c55728916c83` 且 commit SHA 一致。
 - [ ] Windows 10 22H2 x64 实机验证系统打开/保存对话框、中文/长文件名、外接磁盘、300 MiB 边界与内存占用；WebView2 Auth / REST / Storage / TUS / Realtime 仍需实机验证。
 - [x] 未增加依赖；未改 Supabase production Auth、schema、RLS、Storage policies、Realtime policies 或真实用户数据。
+
+## Stage 67 — Windows WebView Supabase origin smoke checks
+
+- [x] 显式固定 Tauri Windows production origin 为 `http://tauri.localhost`（`useHttpsScheme=false`），避免隐式默认值和未来构建配置漂移。
+- [x] 新增 Windows runner 只读 Origin 检查：Auth password sign-in、PostgREST、Storage 标准上传、TUS POST/PATCH/HEAD preflight 和 Realtime WSS upgrade；全部请求显式使用桌面 Origin。
+- [x] 探测脚本只使用 Publishable Key；OPTIONS 检查不读取或写入数据库/对象；Realtime 只执行 HTTP 101 WebSocket upgrade，不 join topic。
+- [x] 确认当前登录 UI 使用密码登录而非 OAuth/OTP callback；未修改生产 Auth redirect URL、CORS、RLS、Storage policy 或 Realtime policy。
+- [ ] 最新 PR Windows Actions 执行 Origin smoke 后全绿；Pages workflow 保持独立并通过；再核对 main production deployment。
+- [ ] Windows 10 22H2 实机验证真实用户 Auth 会话、对象上传/TUS 续传及 Realtime 频道事件；服务端握手测试不能代替真实功能验收。
