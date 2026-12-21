@@ -1,7 +1,200 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::{
+    collections::HashMap,
+    io::Write,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+use tempfile::NamedTempFile;
+
+const MAX_BACKUP_BYTES: u64 = 300 * 1024 * 1024;
+const MAX_BACKUP_CHUNK_BYTES: usize = 512 * 1024;
+const MAX_BASE64_CHUNK_BYTES: usize = MAX_BACKUP_CHUNK_BYTES.div_ceil(3) * 4;
+const MAX_PENDING_EXPORTS: usize = 1;
+
+static NEXT_EXPORT_ID: AtomicU64 = AtomicU64::new(1);
+
+struct PendingBackupExport {
+    temporary_file: NamedTempFile,
+    destination: PathBuf,
+    bytes_written: u64,
+}
+
+#[derive(Default)]
+struct BackupExportState {
+    pending: Mutex<HashMap<String, PendingBackupExport>>,
+}
+
+fn new_export_token() -> String {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let sequence = NEXT_EXPORT_ID.fetch_add(1, Ordering::Relaxed);
+    format!("{timestamp:x}-{sequence:x}")
+}
+
+fn lock_exports(
+    state: &State<'_, BackupExportState>,
+) -> Result<std::sync::MutexGuard<'_, HashMap<String, PendingBackupExport>>, String> {
+    state
+        .pending
+        .lock()
+        .map_err(|_| "备份写入状态不可用，请重启知行后重试。".to_string())
+}
+
+#[tauri::command]
+async fn begin_backup_export(
+    app: AppHandle,
+    state: State<'_, BackupExportState>,
+    suggested_name: String,
+) -> Result<Option<String>, String> {
+    if suggested_name.trim().is_empty()
+        || suggested_name.len() > 128
+        || suggested_name.contains('/')
+        || suggested_name.contains('\\')
+        || suggested_name.chars().any(char::is_control)
+    {
+        return Err("备份文件名无效。".to_string());
+    }
+
+    let selected = app
+        .dialog()
+        .file()
+        .set_title("保存知行完整备份")
+        .set_file_name(&suggested_name)
+        .add_filter("知行 ZIP 备份", &["zip"])
+        .blocking_save_file();
+
+    let Some(selected_path) = selected else {
+        return Ok(None);
+    };
+
+    let mut destination = selected_path
+        .into_path()
+        .map_err(|error| format!("无法读取所选备份路径：{error}"))?;
+    let has_zip_extension = destination
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"));
+    if !has_zip_extension {
+        destination.set_extension("zip");
+    }
+
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .ok_or_else(|| "无法确定备份目标目录。".to_string())?;
+    let temporary_file = NamedTempFile::new_in(parent)
+        .map_err(|error| format!("无法在目标目录创建临时备份文件：{error}"))?;
+
+    let token = new_export_token();
+    let mut pending = lock_exports(&state)?;
+    if pending.len() >= MAX_PENDING_EXPORTS {
+        return Err("已有备份正在写入，请先完成或取消当前备份。".to_string());
+    }
+    pending.insert(
+        token.clone(),
+        PendingBackupExport {
+            temporary_file,
+            destination,
+            bytes_written: 0,
+        },
+    );
+    Ok(Some(token))
+}
+
+#[tauri::command]
+fn write_backup_export_chunk(
+    state: State<'_, BackupExportState>,
+    token: String,
+    chunk_base64: String,
+) -> Result<(), String> {
+    if chunk_base64.is_empty() || chunk_base64.len() > MAX_BASE64_CHUNK_BYTES {
+        return Err("备份数据块大小无效。".to_string());
+    }
+    let decoded = BASE64
+        .decode(chunk_base64.as_bytes())
+        .map_err(|_| "备份数据块编码无效。".to_string())?;
+    if decoded.is_empty() || decoded.len() > MAX_BACKUP_CHUNK_BYTES {
+        return Err("备份数据块超过安全上限。".to_string());
+    }
+
+    let mut pending = lock_exports(&state)?;
+    let export = pending
+        .get_mut(&token)
+        .ok_or_else(|| "备份写入会话不存在或已结束。".to_string())?;
+    let next_size = export
+        .bytes_written
+        .checked_add(decoded.len() as u64)
+        .ok_or_else(|| "备份文件大小超出安全上限。".to_string())?;
+    if next_size > MAX_BACKUP_BYTES {
+        return Err("备份文件超过 300 MB 安全上限。".to_string());
+    }
+
+    export
+        .temporary_file
+        .write_all(&decoded)
+        .map_err(|error| format!("写入备份文件失败：{error}"))?;
+    export.bytes_written = next_size;
+    Ok(())
+}
+
+#[tauri::command]
+fn finish_backup_export(
+    state: State<'_, BackupExportState>,
+    token: String,
+) -> Result<(), String> {
+    let export = lock_exports(&state)?
+        .remove(&token)
+        .ok_or_else(|| "备份写入会话不存在或已结束。".to_string())?;
+
+    if export.bytes_written == 0 {
+        return Err("备份文件为空，已取消保存。".to_string());
+    }
+    export
+        .temporary_file
+        .as_file()
+        .sync_all()
+        .map_err(|error| format!("同步备份文件失败：{error}"))?;
+
+    export
+        .temporary_file
+        .persist(&export.destination)
+        .map_err(|error| format!("无法安全替换目标备份文件：{}", error.error))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn abort_backup_export(
+    state: State<'_, BackupExportState>,
+    token: String,
+) -> Result<(), String> {
+    // Dropping NamedTempFile removes the incomplete temporary archive. This
+    // command is deliberately idempotent so UI cleanup can safely retry.
+    lock_exports(&state)?.remove(&token);
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(BackupExportState::default())
+        .invoke_handler(tauri::generate_handler![
+            begin_backup_export,
+            write_backup_export_chunk,
+            finish_backup_export,
+            abort_backup_export
+        ])
         .run(tauri::generate_context!())
         .expect("failed to run 知行 desktop application");
 }
