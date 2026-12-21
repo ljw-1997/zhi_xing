@@ -106,6 +106,18 @@ test('embedded image upload uses the user and note scoped path and reports compl
   assert.deepEqual(progress, [0, 100])
 })
 
+test('ordinary attachment upload returns the exact Storage object path', async () => {
+  const { client, calls } = createStorageClient()
+  const file = namedBlob('report.pdf', 'application/pdf', 'small attachment')
+
+  const path = await uploadKnowledgeAttachment(client, userId, documentId, file)
+
+  assert.equal(calls.uploads.length, 1)
+  assert.equal(path, calls.uploads[0].path)
+  assert.ok(path.startsWith(documentPrefix + '/'))
+  assert.ok(!path.includes('/embedded-media/'))
+})
+
 test('attachment upload validation rejects empty, oversized and non-image content before Storage writes', async () => {
   const { client, calls } = createStorageClient()
   const empty = { name: 'empty.pdf', type: 'application/pdf', size: 0 } as unknown as File
