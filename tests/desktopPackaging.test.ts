@@ -53,5 +53,11 @@ test('Windows desktop resource contains a valid multi-size ICO file', async () =
     const imageOffset = icon.readUInt32LE(entryOffset + 12)
     assert.ok(imageSize > 0)
     assert.ok(imageOffset + imageSize <= icon.byteLength, 'ICO image data must be complete')
+    assert.equal(icon.readUInt32LE(imageOffset), 40, 'Windows icon entries use BITMAPINFOHEADER DIB data')
+    const width = icon[entryOffset] || 256
+    const height = icon[entryOffset + 1] || 256
+    assert.equal(icon.readUInt32LE(imageOffset + 4), width)
+    assert.equal(icon.readUInt32LE(imageOffset + 8), height * 2)
+    assert.equal(icon.readUInt16LE(imageOffset + 14), 4, 'ICO entries use a 4-bit Windows palette')
   }
 })
