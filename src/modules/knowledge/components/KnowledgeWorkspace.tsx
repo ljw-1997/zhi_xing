@@ -1086,38 +1086,33 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           return
         }
 
-        let inserted = false
         try {
           const insertChain = targetEditor.chain().focus()
           if (selection && selection.from >= 0 && selection.from <= selection.to &&
             selection.to <= targetEditor.state.doc.content.size) {
             insertChain.setTextSelection(selection)
           }
-          inserted = insertChain.insertContent(nodes).run()
+          insertChain.insertContent(nodes).run()
         } catch (insertError) {
           setError('附件已上传，但插入正文时发生错误：' + getErrorMessage(insertError))
         }
 
-        // Do not trust only the chain's boolean result. Verify every uploaded
-        // object is actually referenced by the editor document before keeping it.
+        // The current document JSON is the source of truth. This also handles
+        // a command that reports failure after having partially dispatched.
         const referencedPaths = collectEmbeddedMediaPaths(targetEditor.getJSON())
-        const insertedPaths = inserted
-          ? uploadedPaths.filter((path) => referencedPaths.has(path))
-          : []
+        const insertedPaths = uploadedPaths.filter((path) => referencedPaths.has(path))
         if (insertedPaths.length > 0) {
           setAttachmentRefreshKey((current) => current + 1)
         }
-        const unusedPaths = inserted
-          ? uploadedPaths.filter((path) => !referencedPaths.has(path))
-          : uploadedPaths
+        const unusedPaths = uploadedPaths.filter((path) => !referencedPaths.has(path))
         const cleanupSucceeded = unusedPaths.length === 0
           ? true
           : await removeUninsertedMedia(unusedPaths, '未能插入正文的媒体')
-        if (inserted && unusedPaths.length === 0) {
-          setNotice(kind === 'image' ? '已插入 ' + nodes.length + ' 张图片' : '已插入 ' + nodes.length + ' 个附件')
-        } else if (cleanupSucceeded && inserted) {
+        if (insertedPaths.length === uploadedPaths.length && uploadedPaths.length > 0) {
+          setNotice(kind === 'image' ? '已插入 ' + insertedPaths.length + ' 张图片' : '已插入 ' + insertedPaths.length + ' 个附件')
+        } else if (insertedPaths.length > 0 && cleanupSucceeded) {
           setError('部分媒体未能写入正文，未使用的云端文件已回收。')
-        } else if (cleanupSucceeded) {
+        } else if (insertedPaths.length === 0 && cleanupSucceeded) {
           setError('媒体未能插入正文，未使用的云端文件已回收。')
         }
       }
