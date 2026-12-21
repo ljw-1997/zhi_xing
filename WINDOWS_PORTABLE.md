@@ -47,7 +47,8 @@
 - 不在桌面二进制中放入 Secret Key、service_role Key、数据库密码或任何服务端凭据。
 - 不为桌面版新建 Supabase 项目，不迁移数据，不修改生产 Auth、RLS、Storage policy、Realtime policy 或数据库 schema。
 - Tauri 应用来源与网页版不同，桌面端 Auth、REST、Storage、TUS 上传和 Realtime WebSocket 必须真实验收；如遇 CORS 或 redirect 问题，先定位具体来源，不通过扩大数据库权限或放宽 RLS 来规避。
-- 桌面端通过 `withGlobalTauri: true` 仅使用 Tauri Core `invoke` 调用四个窄范围的备份命令；没有注册 `plugin-fs` / Shell，也不开放文件系统 capability。系统文件对话框由 Rust 侧 `tauri-plugin-dialog` 执行，前端只拿到不透明传输 ID，不接收路径。
+- 桌面端通过 `withGlobalTauri: true` 仅使用 Tauri Core `invoke` 调用窄范围的备份命令；没有注册 `plugin-fs` / Shell，也不开放文件系统 capability。保存与打开对话框均由 Rust 侧 `tauri-plugin-dialog` 执行，文件系统路径仅留在 Rust。前端只接收不透明传输 ID、文件名/大小和受限分块数据，不接收或指定路径。
+- 原生恢复每次最多读取 512 KiB，通过 Base64 分块返回；单文件上限为 300 MiB。前端重建为 `File` 后继续调用现有 `inspectBackup`，原 ZIP 格式、账号归属、清单/文件关系与 SHA-256 校验逻辑不变。取消、读取错误、文件在读取期间大小变化都会释放 Rust 读取会话。
 - 桌面生产与开发 CSP 的 `connect-src` 显式包含 Tauri IPC 所需的 `ipc:` 和 `http://ipc.localhost`；Supabase 网络域名仍收敛到当前项目 API host、TUS 直连 Storage host 与 Realtime WebSocket，不使用通配域名。
 
 ## 构建
@@ -66,7 +67,7 @@ npm run desktop:dev
 npm run desktop:build:portable
 ```
 
-构建结果位于 `src-tauri/target/release/zhi-xing.exe`。便携 ZIP 的装配步骤会将该 EXE 放入 ZIP 根目录、放入使用说明和空的 `app-data` 目录，并计算 SHA-256。GitHub Actions 目前仅上传短期构建 artifact；没有自动发布正式 Release。桌面端完整备份使用 Windows 原生“另存为”对话框；备份数据由现有 ZIP 引擎分块传给 Rust，先写入目标目录中的临时文件，完成后才替换目标 ZIP。
+构建结果位于 `src-tauri/target/release/zhi-xing.exe`。便携 ZIP 的装配步骤会将该 EXE 放入 ZIP 根目录、放入使用说明和空的 `app-data` 目录，并计算 SHA-256。GitHub Actions 目前仅上传短期构建 artifact；没有自动发布正式 Release。桌面端完整备份的保存与恢复均使用 Windows 原生文件对话框：保存由 Rust 在目标目录使用临时文件并在完成后原子提交；恢复由 Rust 在本地打开用户选中的 ZIP 并通过受限分块送入现有 ZIP inspector。
 
 ## 与网页版互不影响的验收要求
 
@@ -80,7 +81,7 @@ npm run desktop:build:portable
 
 ## 已知限制（首阶段）
 
-- 桌面端 ZIP 备份导出已接入原生保存对话框和临时文件替换；恢复仍使用 WebView 标准文件选择控件，生成浏览器 `File` 后交给现有 ZIP 校验/恢复引擎。尚未进行 Windows 10 真实设备验收。
+- 桌面端 ZIP 备份的保存与恢复均已接入原生文件对话框；恢复读取由 Rust 分块执行，前端仍使用原有 `File` / ZIP inspector 与恢复引擎。尚未进行 Windows 10 真实设备验收。
 - 当前离线机制主要保护本机草稿，并不代表完整的离线知识库。
 - 首阶段无自动更新、无代码签名、无自定义安装器，也未包含 WebView2 固定版本运行时。
 - 未签名 EXE 可能触发 Windows SmartScreen 提示；SHA-256 校验只证明文件一致性，不证明发布者身份。
@@ -91,7 +92,7 @@ npm run desktop:build:portable
 - [x] 提交 `src-tauri/Cargo.lock`（Cargo lock 格式 v4，390 个 package）；Windows workflow 运行 `cargo metadata --locked`，Tauri release build 与 Rust tests 均启用 `--locked`。
 - [x] 第二阶段 Windows CI 已构建 EXE、运行 3 项原子替换 Rust 测试、组装 portable ZIP / SHA-256 并上传 artifact；后续每次 release build 都必须使用提交的 Cargo.lock。
 - [ ] 验证桌面 WebView origin 对 Supabase Auth / REST / Storage / TUS / Realtime 可用。
-- [x] 桌面端原生“另存为”接入现有流式备份 sink；恢复保留标准文件选择控件对应的 HTML file input 和既有 `File` 校验流程。
+- [x] 桌面端原生“另存为”接入现有流式备份 sink；原生打开对话框通过不透明 token、512 KiB 分块和 300 MiB 上限将备份读入 `File`，继续复用既有 `File` 校验流程。网页版仍保留 HTML file input。
 - [x] 固定桌面端 CSP allow-list：`connect-src` 只含 Tauri IPC 所需的 `ipc:` / `http://ipc.localhost`、当前 Supabase API、直连 Storage/TUS 与 Realtime WebSocket 域名；生产端不允许 `unsafe-eval` 或 Supabase 通配域名。
 - [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、Auth / REST / TUS / Realtime WebSocket；CI 静态检查不能代替实机连通性验收。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
