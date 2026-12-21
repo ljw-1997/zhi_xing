@@ -57,7 +57,6 @@ function cleanupReasonLabel(reason: GarbageStorageReason): string {
     case 'missing-document': return '所属笔记已不存在'
     case 'unreferenced-embedded-media': return '正文已不再引用'
     case 'missing-size-metadata': return '大小信息缺失或为 0'
-    case 'unexpected-path': return '附件目录结构异常'
   }
 }
 
