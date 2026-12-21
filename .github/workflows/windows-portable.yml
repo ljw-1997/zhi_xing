@@ -59,6 +59,15 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Verify committed Rust dependency lockfile
+        shell: pwsh
+        run: |
+          $lockPath = Join-Path $PWD "src-tauri/Cargo.lock"
+          if (-not (Test-Path $lockPath)) {
+            throw "Committed Cargo.lock is missing."
+          }
+          cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 --locked --no-deps | Out-Null
+
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
@@ -82,10 +91,10 @@ jobs:
           }
 
       - name: Build portable Windows executable
-        run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json
+        run: npx --yes @tauri-apps/cli@2.13.1 build --no-bundle --config src-tauri/tauri.portable.conf.json -- --locked
 
       - name: Run Windows temporary-file replacement tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
 
       - name: Assemble portable ZIP and checksum
         shell: pwsh
