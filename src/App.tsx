@@ -1,10 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import {
   ArrowRight, CheckCircle2, Cloud, KeyRound, LockKeyhole, Mail,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
-import { KnowledgeWorkspace } from './modules/knowledge/components/KnowledgeWorkspace'
+const KnowledgeWorkspace = lazy(async () => {
+  const module = await import('./modules/knowledge/components/KnowledgeWorkspace')
+  return { default: module.KnowledgeWorkspace }
+})
 
 function Login({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
@@ -72,7 +75,10 @@ export default function App() {
 
   return <div className="app">
     {loading ? <div className="loading"><span>知</span><p>正在准备你的空间…</p></div> :
-      session && supabase ? <KnowledgeWorkspace client={supabase} session={session}/> :
+      session && supabase
+        ? <Suspense fallback={<div className="loading" role="status"><span>知</span><p>正在准备你的空间…</p></div>}>
+            <KnowledgeWorkspace client={supabase} session={session}/>
+          </Suspense> :
       <main className="landing">
         <header className="topbar"><a className="brand" href="#home"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL WORKSPACE</small></span></a><span className="private"><i/>PRIVATE BY DESIGN</span></header>
         <section className="hero">
