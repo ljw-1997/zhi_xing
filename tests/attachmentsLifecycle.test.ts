@@ -14,6 +14,7 @@ import {
   removeKnowledgeAttachment,
   uploadEmbeddedMedia,
 } from '../src/modules/knowledge/services/attachments.ts'
+import { uploadStorageObject } from '../src/modules/knowledge/services/storageUpload.ts'
 
 const userId = '00000000-0000-4000-8000-000000000001'
 const documentId = '00000000-0000-4000-8000-000000000002'
@@ -159,6 +160,22 @@ test('failed editor attachment upload rolls back its newly-created Storage objec
   assert.ok(calls.removals[0][0].startsWith(documentPrefix + '/embedded-media/'))
 })
 
+test('generic Storage uploads do not delete reusable paths unless rollback is explicitly enabled', async () => {
+  const { client, calls } = createStorageClient([], [], { message: 'simulated upload conflict' })
+  const path = documentPrefix + '/backup-staging/archive.zip'
+
+  await assert.rejects(
+    () => uploadStorageObject(client, 'knowledge-attachments', path, new Blob(['zip']), {
+      contentType: 'application/zip',
+      scopePrefix: documentPrefix + '/backup-staging',
+      fileName: 'archive.zip',
+    }),
+    /simulated upload conflict/,
+  )
+
+  assert.equal(calls.removals.length, 0)
+})
+
 test('editor attachment upload rejects extension and browser MIME disagreement before Storage writes', async () => {
   const { client, calls } = createStorageClient()
   await assert.rejects(
@@ -168,34 +185,54 @@ test('editor attachment upload rejects extension and browser MIME disagreement b
   assert.equal(calls.uploads.length, 0)
 })
 
-test('attachment list includes editor media but prevents deleting a referenced nested object directly', async () => {
-  const storedName = '1700000000000-' + documentId + '-' + encodeStorageFileName('项目资料.pdf')
+test('attachment list includes editor media and falls back to saved image/attachment metadata', async () => {
+  const attachmentName = '1700000000000-' + documentId + '-' + encodeStorageFileName('项目资料.pdf')
+  const imageName = '1700000000001-' + documentId + '-' + encodeStorageFileName('演示图片.png')
   const { client, calls } = createStorageClient(
     [{ name: 'embedded-media', id: null, metadata: null }],
-    [{
-      name: storedName,
-      id: 'embedded-storage-object',
-      created_at: '2026-12-20T10:00:00.000Z',
-      metadata: { size: '0', mimetype: 'application/octet-stream' },
-    }],
+    [
+      {
+        name: attachmentName,
+        id: 'embedded-attachment-object',
+        created_at: '2026-12-20T10:00:00.000Z',
+        metadata: { size: '0', mimetype: 'application/octet-stream' },
+      },
+      {
+        name: imageName,
+        id: 'embedded-image-object',
+        created_at: '2026-12-20T10:00:00.000Z',
+        metadata: { size: '0', mimetype: 'application/octet-stream' },
+      },
+    ],
   )
-  const path = documentPrefix + '/embedded-media/' + storedName
+  const attachmentPath = documentPrefix + '/embedded-media/' + attachmentName
+  const imagePath = documentPrefix + '/embedded-media/' + imageName
   const documentContent = {
     type: 'doc',
-    content: [{
-      type: 'embeddedAttachment',
-      attrs: { path, name: '项目资料.pdf', size: 2048, mimeType: 'application/pdf' },
-    }],
+    content: [
+      {
+        type: 'embeddedAttachment',
+        attrs: { path: attachmentPath, name: '项目资料.pdf', size: 2048, mimeType: 'application/pdf' },
+      },
+      {
+        type: 'embeddedImage',
+        attrs: { path: imagePath, name: '演示图片.png', size: 20 * 1024 * 1024, mimeType: 'image/png' },
+      },
+    ],
   }
 
   const attachments = await listKnowledgeAttachments(client, userId, documentId, documentContent)
 
-  assert.equal(attachments.length, 1)
+  assert.equal(attachments.length, 2)
   assert.equal(attachments[0].name, '项目资料.pdf')
   assert.equal(attachments[0].size, 2048)
   assert.equal(attachments[0].contentType, 'application/pdf')
   assert.equal(attachments[0].isEmbeddedMedia, true)
   assert.equal(attachments[0].canDelete, false)
+  assert.equal(attachments[1].name, '演示图片.png')
+  assert.equal(attachments[1].size, 20 * 1024 * 1024)
+  assert.equal(attachments[1].contentType, 'image/png')
+  assert.equal(attachments[1].canDelete, false)
   assert.ok(calls.lists.some((entry) => entry.prefix === documentPrefix + '/embedded-media'))
 })
 
