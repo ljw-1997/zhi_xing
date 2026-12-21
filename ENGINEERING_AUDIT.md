@@ -445,7 +445,7 @@ alter default privileges for role postgres
 
 ### 安全控制
 
-- Tauri `withGlobalTauri=false`；未注册插件、未配置 capability，不暴露通用文件系统或 Shell API。
+- Tauri `withGlobalTauri=true` 仅为 Core `invoke` 暴露桥接；已注册 `tauri-plugin-dialog`，没有注册 FS / Shell 插件，也没有添加文件系统 capability。前端只调用白名单中的四个备份命令。
 - 通用配置保留默认系统数据目录；只有 portable build overlay 将数据目录定向到 EXE 同级 `./app-data` 专用子目录。没有把 `./` 或程序根目录授权给 WebView。
 - CSP 明确列出当前 Supabase HTTPS / Storage TUS / Realtime WSS 域名及 Vite 本机开发来源。桌面真实请求是否完整匹配仍待运行验证。
 - 构建只使用 VITE Supabase URL 与 Publishable Key；禁止使用 Secret / service_role Key。
@@ -457,8 +457,17 @@ alter default privileges for role postgres
 - Tauri 依赖系统 WebView2 Evergreen Runtime，不是内含 WebView 的完全自包含 EXE；Windows 10 22H2 是首轮实测基线。
 - WebView origin 不同于 pages.dev，Auth 持久化数据隔离是预期行为；Supabase CORS、Realtime 和 TUS 联通性仍需验证。
 - Windows build 的 Rust/Tauri 依赖编译成功。资源编译器先后暴露缺少 `icon.ico` 和 PNG-compressed ICO 的 RC2176 兼容问题；当前已改为 16/32/48px、4-bit palette 的经典 BITMAPINFOHEADER DIB 图标，并增加 DIB 头、位深、尺寸与数据边界测试，等待下一轮 runner 验证。Cargo.lock 仍未生成并提交，正式可重复发布前必须锁定 Rust 传递依赖。
-- 当前备份 UI 以浏览器 API 为主，尚未接入 Tauri native dialog；断网机制仍是本机草稿而不是完整离线知识库。
+- 桌面 ZIP 导出使用 Rust 原生保存对话框，前端仅传输不透明 transfer ID 和最多 512 KiB 原始数据块的 Base64。Rust 只对用户明确选择的目标路径写入：先创建同目录临时文件，分块写入并 `sync_all` 后调用 `NamedTempFile::persist` 替换目标。没有暴露任意路径读写命令。恢复仍通过 HTML file input 获取浏览器 `File`，复用现有 ZIP 校验/恢复引擎。
 - GitHub Actions 构建成功不能代替 Windows 10 实机测试；还需验证中文/空格路径、磁盘移动、会话恢复、文件系统权限和 WebView2 缺失提示。
 - Windows workflow 的 PR artifact 为短期测试用途，目前未创建正式 GitHub Release。
 
 本轮只增加桌面代码、构建配置、测试 workflow 与文档；未执行生产数据库或用户数据操作。后续每个桌面能力都应先通过独立测试再启用，不得为消除 CORS 错误而放宽生产 RLS / Storage 权限。
+
+
+## 2026-12-21 — Windows portable native backup export review
+
+- 第二阶段在独立分支增加 Rust `tauri-plugin-dialog`、`tempfile` 与 `base64`；Rust MSRV 提升到 1.94。桌面窗口通过 Core `invoke` 调用四个白名单命令。
+- 不使用 Tauri FS 插件、不授予通用目录 scope、不提供任意路径参数，也不接受前端提供的目标文件路径。目标路径只能由用户在原生保存对话框中选择。
+- 备份流复用现有 `BackupArchiveSink`，以 512 KiB 批次传输。Rust 在目标目录创建临时文件，写入后同步文件，再调用 tempfile persist；写入失败/取消通过 abort 删除未完成临时文件。进程被强制终止时仍可能留下临时文件，真实 Windows 覆盖语义需设备测试。
+- 浏览器分支的 `showSaveFilePicker` 与下载回退未改变；恢复分支仍由 file input 产生 `File` 并走现有 ZIP 安全校验。
+- PR CI 待验证；Windows 10 实机、Supabase desktop origin 网络和登录仍未验收。无 Supabase / 数据库 / RLS / Storage / 用户数据操作。
