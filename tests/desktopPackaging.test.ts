@@ -128,6 +128,25 @@ test('backup UI keeps browser downloads and File-based restore while adding nati
   assert.match(dialog, /inspectBackup\(file, userId\)/)
 })
 
+
+test('portable Windows archive embeds version provenance and validates its checksum', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/windows-portable.yml', import.meta.url), 'utf8')
+
+  assert.match(workflow, /zhi-xing-windows-x64-portable-v\$version\.zip/)
+  assert.match(workflow, /manifest_version = 1/)
+  assert.match(workflow, /release_channel = "development-artifact"/)
+  assert.match(workflow, /platform = "windows-x64"/)
+  assert.match(workflow, /rust_target = "x86_64-pc-windows-msvc"/)
+  assert.match(workflow, /source_commit = \$env:GITHUB_SHA/)
+  assert.match(workflow, /webview_runtime = "Microsoft Edge WebView2 Evergreen Runtime \(required; not bundled\)"/)
+  assert.match(workflow, /digitally_signed = \$false/)
+  assert.match(workflow, /Expand-Archive -Path \$zipPath/)
+  assert.match(workflow, /embeddedManifest\.source_commit -ne \$env:GITHUB_SHA/)
+  assert.match(workflow, /Get-FileHash -Path \$zipPath -Algorithm SHA256/)
+  assert.match(workflow, /portable-v\*\.zip\.sha256/)
+  assert.match(workflow, /retention-days: 14/)
+})
+
 test('Windows desktop resource contains a valid multi-size ICO file', async () => {
   const icon = await readFile(new URL('../src-tauri/icons/icon.ico', import.meta.url))
   assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0])
