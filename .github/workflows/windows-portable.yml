@@ -107,22 +107,91 @@ jobs:
             throw "Tauri executable not found at $binary"
           }
 
+          $desktopConfig = Get-Content -Raw "src-tauri/tauri.conf.json" | ConvertFrom-Json
+          $version = [string]$desktopConfig.version
+          if ($version -notmatch '^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?
+      - name: Upload portable build artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zhi-xing-windows-x64-portable
+          path: |
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip
+            ${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+) {
+            throw "Invalid desktop application version in tauri.conf.json: $version"
+          }
+
           $packageDir = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-portable"
-          $zipPath = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-x64-portable.zip"
-          $hashPath = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-x64-portable.sha256"
+          $zipName = "zhi-xing-windows-x64-portable-v$version.zip"
+          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
+          $hashPath = Join-Path $env:RUNNER_TEMP "$zipName.sha256"
+          $manifestPath = Join-Path $packageDir "版本信息.json"
 
           New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
           New-Item -ItemType Directory -Force -Path (Join-Path $packageDir "app-data") | Out-Null
           Copy-Item $binary (Join-Path $packageDir "zhi-xing.exe")
-
           Copy-Item "docs/windows-portable/README.txt" (Join-Path $packageDir "使用说明.txt")
           Set-Content -Path (Join-Path $packageDir "app-data/.keep") -Value "This folder stores this portable copy's WebView data." -Encoding utf8
 
-          Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $zipPath -Force
-          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  zhi-xing-windows-x64-portable.zip" | Set-Content -Path $hashPath -Encoding ascii
+          $manifest = [ordered]@{
+            manifest_version = 1
+            product_name = [string]$desktopConfig.productName
+            app_version = $version
+            package_type = "portable"
+            release_channel = "development-artifact"
+            platform = "windows-x64"
+            rust_target = "x86_64-pc-windows-msvc"
+            source_commit = $env:GITHUB_SHA
+            workflow_run_id = $env:GITHUB_RUN_ID
+            built_at_utc = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+            webview_runtime = "Microsoft Edge WebView2 Evergreen Runtime (required; not bundled)"
+            data_directory = "app-data"
+            package_checksum_file = "$zipName.sha256"
+            executable = "zhi-xing.exe"
+            digitally_signed = $false
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -Path $manifestPath -Encoding utf8
 
-          "Portable ZIP SHA-256: $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $zipPath -Force
+
+          # Re-open the archive and validate its required files and embedded source metadata.
+          $verifyDir = Join-Path $env:RUNNER_TEMP "zhi-xing-portable-verify"
+          if (Test-Path $verifyDir) { Remove-Item $verifyDir -Recurse -Force }
+          Expand-Archive -Path $zipPath -DestinationPath $verifyDir -Force
+          foreach ($relativePath in @("zhi-xing.exe", "使用说明.txt", "版本信息.json", "app-data/.keep")) {
+            if (-not (Test-Path (Join-Path $verifyDir $relativePath))) {
+              throw "Portable ZIP is missing required entry: $relativePath"
+            }
+          }
+
+          $embeddedManifest = Get-Content -Raw (Join-Path $verifyDir "版本信息.json") | ConvertFrom-Json
+          if ($embeddedManifest.app_version -ne $version -or
+              $embeddedManifest.source_commit -ne $env:GITHUB_SHA -or
+              $embeddedManifest.platform -ne "windows-x64" -or
+              $embeddedManifest.release_channel -ne "development-artifact" -or
+              $embeddedManifest.digitally_signed -ne $false) {
+            throw "Portable ZIP manifest does not match the current build."
+          }
+
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zipName" | Set-Content -Path $hashPath -Encoding ascii
+          $sidecar = (Get-Content -Raw $hashPath).Trim()
+          if ($sidecar -ne "$hash  $zipName") {
+            throw "Portable ZIP checksum sidecar verification failed."
+          }
+
+          @(
+            "## Windows portable package"
+            ""
+            "- File: `$zipName`"
+            "- Version: `$version`"
+            "- Source commit: `$env:GITHUB_SHA`"
+            "- SHA-256: `$hash`"
+            "- Manifest: embedded `版本信息.json`"
+            "- Release status: development artifact (not a public Release)"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload portable build artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
