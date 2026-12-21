@@ -207,14 +207,14 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
   })
 }
 
-export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, file: File, onProgress?: (progress: StorageUploadProgress) => void): Promise<void> {
+export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, file: File, onProgress?: (progress: StorageUploadProgress) => void): Promise<string> {
   const prefix = getDocumentPrefix(userId, documentId)
   if (file.size <= 0) throw new Error('不能上传空文件。')
   if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
   const contentType = resolveContentType(file)
   const safeName = normalizeAttachmentFileName(file.name)
   const storagePath = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
-  await uploadStorageObject(client, BUCKET, storagePath, file, {
+  return await uploadStorageObject(client, BUCKET, storagePath, file, {
     cacheControl: '3600',
     contentType,
     scopePrefix: prefix,
