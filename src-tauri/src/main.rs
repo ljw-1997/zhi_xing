@@ -43,9 +43,9 @@ fn new_export_token() -> String {
     format!("{timestamp:x}-{sequence:x}")
 }
 
-fn lock_exports(
-    state: &State<'_, BackupExportState>,
-) -> Result<std::sync::MutexGuard<'_, HashMap<String, PendingBackupExport>>, String> {
+fn lock_exports<'a>(
+    state: &'a State<'_, BackupExportState>,
+) -> Result<std::sync::MutexGuard<'a, HashMap<String, PendingBackupExport>>, String> {
     state
         .pending
         .lock()
