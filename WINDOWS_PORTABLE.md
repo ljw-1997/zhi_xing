@@ -1,10 +1,10 @@
 # 知行 Windows 便携版
 
-状态：开发/验收阶段；Windows x64 开发构建可从 GitHub Actions 下载，尚未发布正式 GitHub Release，也未完成 Windows 实机验收。
+状态：便携版正式 Release 发布流水线已在本分支实现，待 PR 合并及签名密钥配置；尚未创建正式 Release。应用内自动检查、下载、辅助进程替换和失败回滚仍属于后续阶段，Windows 实机验收也尚未完成。
 
-## 当前开发快照（2026-12-21）
+## 当前开发快照（2026-12-22）
 
-- 当前 `main`：`f61fd44ba53973e0a460ecde52db633acc5da3d5`（PR #46 squash merge）。PR #45 的跨设备活动笔记 Realtime 草稿协调修复仍是当前运行时代码基线；PR #46 更新了开发文档与 Windows 工作流路径触发规则，没有改变运行时业务逻辑。
+- 当前 main：0bd2550d4c272eceeb5fcba8d178920b3c6d0753（Workspace 第一、二轮拆分已合并）。本分支只新增 Windows 便携 Release 产物生成、版本清单和签名发布流程；未更改 Tauri 运行时、Supabase、Cloudflare Pages 或 app-data 路径。
 - 已完成：Tauri 2 桌面外壳、React/Vite 共用业务前端、EXE 同级 `app-data`、系统 WebView2 Evergreen 运行时、原生 ZIP 保存/恢复、Rust 依赖锁定、受限 IPC、Supabase 桌面 Origin 只读连通性 smoke、版本化 ZIP、`release-manifest.json`、SHA-256 sidecar。
 - 跨设备同步：收到远端笔记 UPDATE/INSERT 后按笔记重新取数；只有本地草稿仍干净时才同步更新云端基线与编辑草稿；若读取期间用户继续输入，则保留本地内容并标记冲突。该逻辑已合入网页和桌面共用前端，但仍需真实 Web ↔ Windows 双端实测确认。
 - PR #46 合并后的验证：Pages workflow run [50747825966](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825966) 与 Windows portable workflow run [50747825983](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983) 均成功。Windows job 的单元测试、依赖审计、TypeScript 类型检查、Supabase 桌面 Origin 检查、Tauri EXE 构建、Rust 临时文件替换测试、ZIP/manifest/checksum 回读验证及 artifact 上传步骤全部成功。
@@ -89,7 +89,58 @@ npm run desktop:dev
 npm run desktop:build:portable
 ```
 
-构建结果位于 `src-tauri/target/release/zhi-xing.exe`。Windows CI 依据 `tauri.conf.json` 的版本生成带版本号的 ZIP 文件名，例如 `zhi-xing-windows-x64-portable-v0.1.0.zip`。包内条目名使用 ASCII（`zhi-xing.exe`、`README.txt`、`release-manifest.json`、`app-data/`），避免 ZIP 文件名受 Windows 区域代码页影响；`README.txt` 正文保留中文。manifest 记录应用版本、PR head source commit、实际检出的 build commit、workflow run、目标平台、WebView2 前置条件及未签名状态。PR 构建中 source/build commit 可能不同；main push 构建中二者相同。ZIP 同目录生成 `.sha256` sidecar，runner 会重新解压并检查必需文件、manifest provenance 与 sidecar 内容。Actions 仅上传 14 天 artifact，不自动发布 GitHub Release。桌面端完整备份的保存与恢复均使用 Windows 原生文件对话框：保存由 Rust 在目标目录使用临时文件并在完成后原子提交；恢复由 Rust 在本地打开用户选中的 ZIP 并通过受限分块送入现有 ZIP inspector。
+构建结果位于 `src-tauri/target/release/zhi-xing.exe`。Windows CI 依据 `tauri.conf.json` 的版本生成带版本号的 ZIP 文件名，例如 `zhi-xing-windows-x64-portable-v0.1.0.zip`。包内条目名使用 ASCII（`zhi-xing.exe`、`README.txt`、`release-manifest.json`、`app-data/`），避免 ZIP 文件名受 Windows 区域代码页影响；`README.txt` 正文保留中文。manifest 记录应用版本、PR head source commit、实际检出的 build commit、workflow run、目标平台、WebView2 前置条件、Minisign 发布签名方案及未使用 Authenticode 的状态。PR 构建中 source/build commit 可能不同；main push 构建中二者相同。ZIP 同目录生成 `.sha256` sidecar，runner 会重新解压并检查必需文件、manifest provenance 与 sidecar 内容。PR/main push 上传保留 14 天的开发 Artifact；vX.Y.Z 标签则在构建与签名验证全部成功后，由独立发布 job 创建正式 GitHub Release。桌面端完整备份的保存与恢复均使用 Windows 原生文件对话框：保存由 Rust 在目标目录使用临时文件并在完成后原子提交；恢复由 Rust 在本地打开用户选中的 ZIP 并通过受限分块送入现有 ZIP inspector。
+
+## 正式 Release 与更新清单（Phase 1）
+
+本阶段建立发布链路，不代表应用内自动更新已可用。
+
+### Release 触发与版本规则
+
+- 只有推送 v* 标签才会进入正式发布 job；普通 PR 与 main push 仍只上传保留 14 天的开发 Artifact。
+- 标签必须与 src-tauri/tauri.conf.json 中的三段式版本完全一致。例如版本为 0.2.0 时，只接受标签 v0.2.0；不匹配时 Windows 构建失败，不发布 Release。
+- 正式发布 job 先完成 Windows x64 构建、单元测试、依赖审计、类型检查、桌面 Origin 检查和 Rust 临时文件替换测试，之后才签名及创建 GitHub Release。
+- 同一标签已公开发布后，流水线拒绝覆盖；修复或再次发布必须递增应用版本并使用新标签。已有未发布 Draft 可在重跑 workflow 时续传资产。
+
+### Release 资产
+
+正式 Release 将包含：
+
+- zhi-xing-windows-x64-portable-vX.Y.Z.exe：单个便携 EXE，供后续客户端更新器下载并替换。
+- zhi-xing-windows-x64-portable-vX.Y.Z.zip 及 SHA-256：首次下载、手动恢复和完整便携目录重建。
+- latest.json：应用版本、Windows x64 平台、资产 URL 和 SHA-256；客户端固定获取地址为 https://github.com/ljw-1997/zhi_xing/releases/latest/download/latest.json。
+- EXE、ZIP、latest.json 各自的 .minisig；签名算法为 Minisign Ed25519。另提供 SHA-256 sidecar 便于人工核对。
+
+CI 使用固定版本的 Minisign Windows 工具，并先核验其发行 ZIP 的 SHA-256，再对三个发布资产签名并使用仓库公钥执行验证。签名失败、资产缺失或签名密钥未配置时，Release 不会发布。
+
+### 一次性配置免费签名密钥
+
+在自己的 Windows 开发环境安装 Minisign 2.x，然后执行：
+
+~~~powershell
+minisign -G -E -W -s zhi-xing-update.key -p zhi-xing-update.pub
+
+# 取公钥文件最后一行的裸 Base64 值（不是整份 pub 文件）
+$publicKey = (Get-Content .\zhi-xing-update.pub | Select-Object -Last 1).Trim()
+
+# 把私钥文件整体编码为单行 Base64，复制到 GitHub Actions Secret
+$secretBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\zhi-xing-update.key"))
+~~~
+
+在 GitHub 仓库 Settings → Secrets and variables → Actions 中配置：
+
+- Repository secret：PORTABLE_UPDATE_SIGNING_KEY_B64，值为上面的 $secretBase64。
+- Repository variable：PORTABLE_UPDATE_PUBLIC_KEY，值为上面的 $publicKey（只放公钥的 Base64 行）。
+
+私钥只放入 GitHub Secret，并在本地离线安全备份；绝不能提交到仓库、Artifact、Release 或聊天。不要把私钥交给任何客户端。公钥可以公开，后续客户端更新器将把此公钥固定在应用中，并用它验证下载的 latest.json、EXE 和 ZIP。
+
+### 与 Windows 发布者签名的区别
+
+Minisign Ed25519 用于让知行客户端验证“更新文件来自受信任的发布密钥且未被篡改”。它不是 Windows Authenticode 代码签名。因此 release-manifest.json 中的 digitally_signed 仍为 false，Windows SmartScreen 仍可能提示未知发布者；本阶段不购买代码签名证书。
+
+本阶段不生成版本标签、不发布当前 0.1.0，也不启用应用内自动更新。待客户端检查/验证流程、独立更新辅助程序、回滚逻辑和真实 Windows 设备验收完成后，再发布首个供更新器使用的稳定版本。
+
+**数据目录保护：** Release 构建只将新 EXE 作为独立资产；自动更新实施阶段必须只替换 EXE，严禁删除、覆盖、重命名或重新创建现有 app-data。更新失败时保留旧 EXE 供回滚。
 
 ## 与网页版互不影响的验收要求
 
@@ -105,8 +156,8 @@ npm run desktop:build:portable
 
 - 桌面端 ZIP 备份的保存与恢复均已接入原生文件对话框；恢复读取由 Rust 分块执行，前端仍使用原有 `File` / ZIP inspector 与恢复引擎。尚未进行 Windows 10 真实设备验收。
 - 当前离线机制主要保护本机草稿，并不代表完整的离线知识库。
-- 首阶段无自动更新、无代码签名、无自定义安装器，也未包含 WebView2 固定版本运行时。
-- 未签名 EXE 可能触发 Windows SmartScreen 提示；SHA-256 校验只证明文件一致性，不证明发布者身份。
+- 当前尚无应用内自动更新、独立更新辅助程序、回滚执行器或自定义安装器，也未包含 WebView2 固定版本运行时。
+- Release 工作流的 Minisign Ed25519 验证不等于 Authenticode；EXE 本身仍未获得 Windows 发布者签名，可能触发 Windows SmartScreen 提示。SHA-256 只证明文件一致性，Minisign 才用于验证发行来源。
 - GitHub Actions 构建成功不等于已完成真实 Windows 10 设备验收。
 
 ## 发布前清单
@@ -120,6 +171,8 @@ npm run desktop:build:portable
 - [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、真实 Auth 会话、Storage 策略、TUS 上传/续传和 Realtime 频道事件；CI 只验证服务端允许该 Origin 建立预检和 WebSocket 握手，不能代替端到端验收。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
 - [x] Windows CI 生成版本化开发 artifact：`zhi-xing-windows-x64-portable-v0.1.0.zip`，含 `release-manifest.json`、ASCII ZIP 条目名和匹配 `.sha256` sidecar；main run `50725435369` 成功，artifact ID `17406376355`，14 天保留。
-- [ ] 准备正式 GitHub Release 发布说明、正式版本号/升级策略、签名身份、最终 SHA-256 与清晰的 WebView2 先决条件；当前 `0.1.0` 仍明确标记为 `development-artifact`，并未公开 Release。
+- [x] 在独立 PR 中实现按 vX.Y.Z 标签触发的 GitHub Release 流水线、EXE/ZIP/latest.json 版本清单、SHA-256 sidecar、Minisign Ed25519 签名与发布前公钥回验；尚待 PR 合并及仓库配置签名 Secret/Variable。
+- [ ] 配置 PORTABLE_UPDATE_SIGNING_KEY_B64 Secret 和 PORTABLE_UPDATE_PUBLIC_KEY Variable；安全备份私钥。当前 0.1.0 仍是 development artifact，不应提前发布为首个自动更新版本。
 - [x] 在便携 ZIP 使用说明中标出 `app-data` 的会话/未加密草稿敏感性，提供先备份、确认同步、时间戳改名回滚的本机重置流程，并说明文件删除不等于安全擦除。
-- [ ] 在 Windows 10 22H2 实机验证更新 EXE 时保留既有 app-data、重置后重新建目录与恢复旧目录的操作步骤。
+- [ ] 第二阶段开发客户端更新检查/下载/签名验证；第三阶段实现独立更新辅助程序、EXE 原位替换和失败回滚；在此之前不能从应用内自动更新。
+- [ ] 在 Windows 10 22H2 / Windows 11 实机验证升级只替换 EXE，原有 app-data、登录状态、本机草稿和缓存完整保留；另测下载中断、文件占用、权限不足与更新失败回滚。
