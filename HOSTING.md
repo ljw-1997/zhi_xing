@@ -13,7 +13,7 @@
 - Vite base：`/`
 - PR 预览部署：关闭
 
-截至 2026-12-22，Cloudflare Pages 已成功部署合并提交 `637c23defb6f01f29c0b36503edab872fba95b2f`。生产部署由 Cloudflare Pages GitHub 集成触发，不依赖 GitHub Actions 上传或发布 Pages artifact。
+截至 2026-12-22，Cloudflare Pages 最新 production deployment `213cc628-0187-41a4-bf72-77768367843b` 已成功部署 main / v0.1.1 提交 `9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`（部署时间 2026-12-22 08:06:54 UTC，16:06:54 Asia/Singapore）。手机浏览器与桌面浏览器共用同一响应式站点。生产部署由 Cloudflare Pages GitHub 集成触发，不依赖 GitHub Actions 上传或发布 Pages artifact。
 
 ## 职责边界
 
