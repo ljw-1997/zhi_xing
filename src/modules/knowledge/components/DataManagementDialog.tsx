@@ -452,7 +452,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
                     </div>
                     {hasProjectDatabaseUsage
                       ? <div className="usage-track"><i className={'usage-fill ' + databaseState} style={{ width: Math.min(100, databaseValue / databaseQuota * 100) + '%' }}/></div>
-                      : <p className="data-manager-usage-source">个人 JSON 数据载荷估算 · 不代表项目配额占比</p>}
+                      : <p className="data-manager-usage-source">{databaseSource}{hasProjectDatabaseUsage ? '' : ' · 不代表项目配额占比'}</p>}
                   </div>
                   <div className="data-manager-usage-metric">
                     <div className="data-manager-usage-metric-heading">
