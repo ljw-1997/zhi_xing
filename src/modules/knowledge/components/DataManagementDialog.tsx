@@ -348,104 +348,175 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
         </div>}
         {isTauriDesktop() && onPrepareDesktopUpdate && <DesktopUpdatePanel onPrepareUpdate={onPrepareDesktopUpdate}/>}
 
-        <div className="data-manager-grid">
-          <div className="data-manager-section data-manager-backup-section">
-            <div className="data-manager-section-title"><Archive size={16}/><b>完整备份</b></div>
-            <p>导出文件夹、笔记、日常记录、个人资料及私有附件，附带文件清单与 SHA-256 校验。</p>
-            <button className="data-manager-primary" onClick={() => void createBackup()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
-              <Download size={16}/>{busy ? '正在处理…' : isTauriDesktop() ? '保存完整 ZIP 备份' : '下载完整 ZIP 备份'}
-            </button>
-          </div>
-
-          <div className="data-manager-section data-manager-usage-section">
-            <div className="data-manager-section-title"><HardDrive size={16}/><b>空间用量</b><button className="usage-refresh" onClick={() => void refreshUsage()} disabled={usageLoading || busy} aria-label="刷新用量"><RefreshCw size={13}/></button></div>
-            {usageLoading ? <div className="usage-loading">正在统计个人空间…</div> : usage ? <>
-              <div className="usage-row">
-                <div><span><Database size={14}/>数据库</span><small>{databaseSource}</small></div>
-                <b>{hasProjectDatabaseUsage ? formatBytes(databaseValue) + ' / 500 MB' : formatBytes(databaseValue) + '（估算）'}</b>
+        <section className="data-manager-group" aria-labelledby="data-manager-personal-title">
+          <div className="data-manager-group-heading">
+            <div className="data-manager-group-heading-main">
+              <Database size={17}/>
+              <div>
+                <h3 id="data-manager-personal-title">我的个人数据</h3>
+                <span>备份与恢复</span>
               </div>
-              {hasProjectDatabaseUsage
-                ? <div className="usage-track"><i className={'usage-fill ' + databaseState} style={{ width: Math.min(100, databaseValue / databaseQuota * 100) + '%' }}/></div>
-                : <p className="usage-estimate">个人 JSON 数据载荷估算，不代表项目配额占比。</p>}
-              <div className="usage-row">
-                <div><span><Archive size={14}/>私有附件</span><small>{usage.attachmentCount} 个文件 · 当前账号附件</small></div>
-                <b>{formatBytes(usage.attachmentBytes)} / 1 GB 参考</b>
-              </div>
-              <div className="usage-track"><i className={'usage-fill ' + storageState} style={{ width: Math.min(100, usage.attachmentBytes / storageQuota * 100) + '%' }}/></div>
-              <p className="usage-footnote">包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记、{usage.dailyRecordCount} 篇日常记录。附件仅统计本账号对象；70% / 85% / 95% 为提醒阈值，实际额度和计费以 Supabase Usage 为准。</p>
-            </> : <div className="usage-loading">暂时无法读取用量，请刷新重试。</div>}
+            </div>
+            <small>BACKUP &amp; RESTORE</small>
           </div>
-
-          <div className="data-manager-section data-manager-restore-section">
-            <div className="data-manager-section-title"><Upload size={16}/><b>恢复备份</b></div>
-            <p>校验账号、文件关系和 SHA-256 后覆盖当前个人数据；旧版备份不含日常记录时会保留现有记录。</p>
-            {isTauriDesktop() ? (
+          <div className="data-manager-group-surface data-manager-personal-surface">
+            <div className="data-manager-action-row">
+              <div className="data-manager-action-icon"><Archive size={19}/></div>
+              <div className="data-manager-action-copy">
+                <b>完整备份</b>
+                <span>将个人资料和附件导出为 ZIP 文件</span>
+                <p>包含文件夹、笔记、日常记录、个人资料及私有附件，并附带文件清单与 SHA-256 校验。</p>
+              </div>
               <button
                 type="button"
-                className="data-manager-file data-manager-file-button"
+                className="data-manager-button data-manager-button-primary"
+                onClick={() => void createBackup()}
                 disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}
-                onClick={() => void chooseDesktopBackup()}
               >
-                <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
+                <Download size={15}/>{busy ? '正在处理…' : isTauriDesktop() ? '导出完整 ZIP' : '下载完整 ZIP'}
+                <span aria-hidden="true">→</span>
               </button>
-            ) : (
-              <label className="data-manager-file">
-                <FileArchive size={16}/><span>{fileName || '选择知行 ZIP 备份文件'}</span>
-                <input type="file" accept=".zip,application/zip" disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)} onChange={(event) => void chooseBackup(event)}/>
-              </label>
-            )}
-            {prepared && <div className="backup-preview">
-              <b>校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
+            </div>
+
+            <div className="data-manager-group-divider"/>
+
+            <div className="data-manager-action-row">
+              <div className="data-manager-action-icon"><Upload size={19}/></div>
+              <div className="data-manager-action-copy">
+                <b>恢复备份</b>
+                <span>从本地备份恢复个人资料</span>
+                <p>先校验账号、文件关系和 SHA-256，再预览数据并执行覆盖恢复。旧版备份不含日常记录时会保留现有记录。</p>
+              </div>
+              <div className="data-manager-action-control">
+                {isTauriDesktop() ? (
+                  <button
+                    type="button"
+                    className="data-manager-button data-manager-button-secondary"
+                    disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}
+                    onClick={() => void chooseDesktopBackup()}
+                  >
+                    <FileArchive size={15}/>{fileName || '选择备份文件'}
+                    <span aria-hidden="true">›</span>
+                  </button>
+                ) : (
+                  <label className="data-manager-file data-manager-button data-manager-button-secondary">
+                    <FileArchive size={15}/><span>{fileName || '选择备份文件'}</span>
+                    <span aria-hidden="true">›</span>
+                    <input type="file" accept=".zip,application/zip" disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)} onChange={(event) => void chooseBackup(event)}/>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            {prepared && <div className="backup-preview data-manager-inline-preview">
+              <b>备份校验通过 · {new Date(prepared.manifest.exported_at).toLocaleString('zh-CN')}</b>
               <span>{prepared.folders.length} 个文件夹 · {prepared.documents.length} 篇笔记 · {prepared.restoreDailyRecords ? prepared.dailyRecords.length + ' 篇日常记录' : '旧版备份不包含日常记录（恢复时保留现有记录）'} · {prepared.attachments.length} 个附件</span>
               <div className="backup-preview-actions">
-                <button className="backup-replace" onClick={() => void runRestore()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>覆盖恢复</button>
+                <button className="backup-replace" onClick={() => void runRestore()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>确认覆盖恢复</button>
               </div>
             </div>}
           </div>
+        </section>
 
-          <section className="data-manager-section data-manager-cleanup-section" aria-labelledby="data-manager-cleanup-title">
-            <div className="data-manager-cleanup-bar">
-              <div className="data-manager-cleanup-label">
-                <ShieldCheck size={17}/>
-                <div>
-                  <b id="data-manager-cleanup-title">存储清理</b>
-                  <small>扫描并清理无效文件</small>
-                </div>
+        <section className="data-manager-group" aria-labelledby="data-manager-cloud-title">
+          <div className="data-manager-group-heading">
+            <div className="data-manager-group-heading-main">
+              <HardDrive size={17}/>
+              <div>
+                <h3 id="data-manager-cloud-title">云端存储</h3>
+                <span>空间用量与存储维护</span>
               </div>
-              <button type="button" className="data-manager-cleanup-scan"
-                onClick={() => void scanStorageGarbage()}
-                disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
-                <Search size={14}/>{busy ? '正在扫描…' : '扫描文件'}
+            </div>
+            <small>CLOUD STORAGE</small>
+          </div>
+          <div className="data-manager-group-surface data-manager-cloud-surface">
+            <div className="data-manager-usage-heading">
+              <div>
+                <b>空间使用情况</b>
+                <span>当前账号的数据库与私有附件</span>
+              </div>
+              <button className="data-manager-refresh-button" onClick={() => void refreshUsage()} disabled={usageLoading || busy} aria-label="刷新用量" title="刷新用量">
+                <RefreshCw size={15} className={usageLoading ? 'data-manager-refresh-spin' : ''}/>
+                <span>刷新</span>
               </button>
             </div>
-            {cleanupScan && <div className="data-manager-cleanup-preview" role="status" aria-live="polite">
-              {cleanupScan.candidates.length === 0
-                ? <b>没有发现可清理文件</b>
-                : <>
-                  <div className="data-manager-cleanup-summary">
-                    <b>{cleanupScan.candidates.length} 个可清理文件</b>
-                    <span>预计释放 {formatBytes(cleanupScan.candidates.reduce((sum, item) => sum + (item.sizeKnown ? item.size : 0), 0))}</span>
+
+            {usageLoading
+              ? <div className="usage-loading data-manager-usage-loading">正在统计个人空间…</div>
+              : usage ? <>
+                <div className="data-manager-usage-metrics">
+                  <div className="data-manager-usage-metric">
+                    <div className="data-manager-usage-metric-heading">
+                      <span><Database size={14}/>数据库</span>
+                      <strong>{hasProjectDatabaseUsage ? formatBytes(databaseValue) + ' / 500 MB' : formatBytes(databaseValue)}</strong>
+                    </div>
+                    {hasProjectDatabaseUsage
+                      ? <div className="usage-track"><i className={'usage-fill ' + databaseState} style={{ width: Math.min(100, databaseValue / databaseQuota * 100) + '%' }}/></div>
+                      : <p className="data-manager-usage-source">个人 JSON 数据载荷估算 · 不代表项目配额占比</p>}
                   </div>
-                  <ul>
-                    {cleanupScan.candidates.slice(0, 3).map((item) => <li key={item.path}>
-                      <span title={item.name}>{item.name}</span>
-                      <small>{cleanupReasonLabel(item.reason)} · {item.sizeKnown ? formatBytes(item.size) : '大小未知'}</small>
-                    </li>)}
-                  </ul>
-                  {cleanupScan.candidates.length > 3 && <small>另有 {cleanupScan.candidates.length - 3} 个文件。</small>}
-                  <div className="data-manager-cleanup-actions">
-                    <button type="button" onClick={() => void clearStorageGarbage()} disabled={busy}><Trash2 size={12}/>确认清理</button>
-                    <button type="button" onClick={() => setCleanupScan(null)} disabled={busy}>取消</button>
+                  <div className="data-manager-usage-metric">
+                    <div className="data-manager-usage-metric-heading">
+                      <span><Archive size={14}/>私有附件</span>
+                      <strong>{formatBytes(usage.attachmentBytes)}</strong>
+                    </div>
+                    <div className="usage-track"><i className={'usage-fill ' + storageState} style={{ width: Math.min(100, usage.attachmentBytes / storageQuota * 100) + '%' }}/></div>
+                    <p className="data-manager-usage-source">{usage.attachmentCount} 个文件 · 1 GB 仅作参考</p>
                   </div>
-                </>}
-              {cleanupScan.deferredCount > 0 && <small>已跳过 {cleanupScan.deferredCount} 个无法安全识别的对象。</small>}
-            </div>}
-          </section>
-        </div>
+                </div>
+                <div className="data-manager-usage-footnote">
+                  包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记、{usage.dailyRecordCount} 篇日常记录。附件仅统计本账号对象；70% / 85% / 95% 为提醒阈值，实际额度和计费以 Supabase Usage 为准。
+                </div>
+              </> : <div className="usage-loading">暂时无法读取用量，请刷新重试。</div>}
+
+            <div className="data-manager-group-divider"/>
+
+            <section className="data-manager-cleanup-section" aria-labelledby="data-manager-cleanup-title">
+              <div className="data-manager-cleanup-bar">
+                <div className="data-manager-cleanup-label">
+                  <div className="data-manager-cleanup-icon"><ShieldCheck size={17}/></div>
+                  <div>
+                    <b id="data-manager-cleanup-title">存储清理</b>
+                    <small>扫描无效附件，检查原因与预计释放空间</small>
+                  </div>
+                </div>
+                <button type="button" className="data-manager-button data-manager-button-secondary data-manager-cleanup-scan"
+                  onClick={() => void scanStorageGarbage()}
+                  disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
+                  <Search size={14}/>{busy ? '正在扫描…' : '开始扫描'}<span aria-hidden="true">→</span>
+                </button>
+              </div>
+              {cleanupScan && <div className="data-manager-cleanup-preview" role="status" aria-live="polite">
+                {cleanupScan.candidates.length === 0
+                  ? <b>没有发现可清理文件</b>
+                  : <>
+                    <div className="data-manager-cleanup-summary">
+                      <b>{cleanupScan.candidates.length} 个可清理文件</b>
+                      <span>预计释放 {formatBytes(cleanupScan.candidates.reduce((sum, item) => sum + (item.sizeKnown ? item.size : 0), 0))}</span>
+                    </div>
+                    <ul>
+                      {cleanupScan.candidates.slice(0, 3).map((item) => <li key={item.path}>
+                        <span title={item.name}>{item.name}</span>
+                        <small>{cleanupReasonLabel(item.reason)} · {item.sizeKnown ? formatBytes(item.size) : '大小未知'}</small>
+                      </li>)}
+                    </ul>
+                    {cleanupScan.candidates.length > 3 && <small>另有 {cleanupScan.candidates.length - 3} 个文件。</small>}
+                    <div className="data-manager-cleanup-actions">
+                      <button type="button" onClick={() => void clearStorageGarbage()} disabled={busy}><Trash2 size={12}/>确认清理</button>
+                      <button type="button" onClick={() => setCleanupScan(null)} disabled={busy}>取消</button>
+                    </div>
+                  </>}
+                {cleanupScan.deferredCount > 0 && <small>已跳过 {cleanupScan.deferredCount} 个无法安全识别的对象。</small>}
+              </div>}
+            </section>
+            <div className="data-manager-cloud-links">
+              <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">查看 Supabase Usage <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+        </section>
 
         <div className="data-manager-danger">
           <div><b>重置个人数据</b><span>永久清空笔记、文件夹、日常记录和当前账号附件；不会删除登录账号。</span></div>
-          <button onClick={() => void resetData()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>清空数据</button>
+          <button type="button" className="data-manager-danger-button" onClick={() => void resetData()} disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>重置个人数据 <span aria-hidden="true">→</span></button>
         </div>
         {busy && restoreProgress && <div className="data-manager-progress" role="status" aria-live="polite">
           <div className="data-manager-progress-heading">
@@ -457,8 +528,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
         </div>}
         {busy && <div className="data-manager-busy">{restoreProgress ? '正在分块上传附件并恢复数据，请勿关闭窗口或刷新页面…' : pendingRecovery ? '正在继续处理上一次附件恢复任务…' : '正在处理数据，请勿关闭窗口或刷新页面…'}</div>}
         <footer className="data-manager-footer">
-          <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">打开 Supabase Usage 页面</a>
-          <button onClick={onClose} disabled={busy}>完成</button>
+          <button type="button" className="data-manager-close-action" onClick={onClose} disabled={busy}>关闭</button>
         </footer>
       </div>
     </section>

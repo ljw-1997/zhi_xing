@@ -431,6 +431,20 @@ $archiveUrl = 'https://github.com/jedisct1/minisign/releases/download/2.0.1/mini
 $expectedArchiveHash = 'c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9'
 $root = Join-Path $env:TEMP ('zhi-xing-update-' + [guid]::NewGuid().ToString('N'))
 $stagePath = $env:ZHI_XING_STAGE_PATH
+$overallTimeoutSeconds = if ($action -eq 'check') { 30 } else { 300 }
+$requestTimeoutSeconds = if ($action -eq 'check') { 12 } else { 120 }
+$overallStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+function Invoke-UpdateRequest {
+  param([string]$Uri, [string]$OutFile)
+  $elapsedSeconds = [int][Math]::Ceiling($overallStopwatch.Elapsed.TotalSeconds)
+  $remainingSeconds = $overallTimeoutSeconds - $elapsedSeconds
+  if ($remainingSeconds -le 0) { throw '更新操作超过总时限，请检查网络后重试。' }
+  $timeoutSeconds = [Math]::Min($requestTimeoutSeconds, $remainingSeconds)
+  $null = Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile -TimeoutSec $timeoutSeconds
+  if ($overallStopwatch.Elapsed.TotalSeconds -ge $overallTimeoutSeconds) {
+    throw '更新操作超过总时限，请检查网络后重试。'
+  }
+}
 try {
   if ([string]::IsNullOrWhiteSpace($publicKey)) { throw '更新签名公钥尚未配置。' }
   if ($publicKey -notmatch '^[A-Za-z0-9+/]{32,128}={0,2}$') { throw '更新签名公钥格式无效。' }
@@ -439,12 +453,58 @@ try {
 
   $null = New-Item -ItemType Directory -Path $root -Force
   $archivePath = Join-Path $root 'minisign.zip'
-  $null = Invoke-WebRequest -UseBasicParsing -Uri $archiveUrl -OutFile $archivePath
+  $cacheDirectory = $null
+  $cachedArchivePath = $null
+  try {
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+      $cacheDirectory = Join-Path $env:LOCALAPPDATA 'ZhiXing/updater'
+      $null = New-Item -ItemType Directory -Path $cacheDirectory -Force
+      $cachedArchivePath = Join-Path $cacheDirectory 'minisign-2.0.1-win64.zip'
+      if (Test-Path -LiteralPath $cachedArchivePath -PathType Leaf) {
+        $cachedArchiveHash = (Get-FileHash -LiteralPath $cachedArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($cachedArchiveHash -eq $expectedArchiveHash) {
+          $archivePath = $cachedArchivePath
+        } else {
+          Remove-Item -LiteralPath $cachedArchivePath -Force
+        }
+      }
+    }
+  } catch {
+    $cacheDirectory = $null
+    $cachedArchivePath = $null
+    $archivePath = Join-Path $root 'minisign.zip'
+  }
+
+  if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf)) {
+    Invoke-UpdateRequest -Uri $archiveUrl -OutFile $archivePath
+    $actualArchiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualArchiveHash -ne $expectedArchiveHash) { throw 'Minisign 工具包校验失败。' }
+
+    if ($null -ne $cacheDirectory -and $null -ne $cachedArchivePath) {
+      $cacheTempPath = $cachedArchivePath + '.tmp-' + [guid]::NewGuid().ToString('N')
+      try {
+        Copy-Item -LiteralPath $archivePath -Destination $cacheTempPath
+        $cacheTempHash = (Get-FileHash -LiteralPath $cacheTempPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($cacheTempHash -eq $expectedArchiveHash) {
+          Move-Item -LiteralPath $cacheTempPath -Destination $cachedArchivePath -Force
+          $archivePath = $cachedArchivePath
+        } else {
+          Remove-Item -LiteralPath $cacheTempPath -Force -ErrorAction SilentlyContinue
+        }
+      } catch {
+        if (Test-Path -LiteralPath $cacheTempPath) {
+          Remove-Item -LiteralPath $cacheTempPath -Force -ErrorAction SilentlyContinue
+        }
+      }
+    }
+  }
+
   $actualArchiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($actualArchiveHash -ne $expectedArchiveHash) { throw 'Minisign 工具包校验失败。' }
 
   $binDirectory = Join-Path $root 'bin'
   $null = Expand-Archive -LiteralPath $archivePath -DestinationPath $binDirectory -Force
+  if ($overallStopwatch.Elapsed.TotalSeconds -ge $overallTimeoutSeconds) { throw '更新操作超过总时限，请检查网络后重试。' }
   $minisignPath = Join-Path $binDirectory 'minisign-win64/x86_64/minisign.exe'
   if (-not (Test-Path -LiteralPath $minisignPath -PathType Leaf)) { throw '缺少受支持的 Windows x86_64 Minisign 工具。' }
 
@@ -452,8 +512,8 @@ try {
   $manifestSignaturePath = Join-Path $root 'latest.json.minisig'
   $manifestUrl = 'https://github.com/ljw-1997/zhi_xing/releases/latest/download/latest.json'
   $manifestSignatureUrl = $manifestUrl + '.minisig'
-  $null = Invoke-WebRequest -UseBasicParsing -Uri $manifestUrl -OutFile $manifestPath
-  $null = Invoke-WebRequest -UseBasicParsing -Uri $manifestSignatureUrl -OutFile $manifestSignaturePath
+  Invoke-UpdateRequest -Uri $manifestUrl -OutFile $manifestPath
+  Invoke-UpdateRequest -Uri $manifestSignatureUrl -OutFile $manifestSignaturePath
 
   & $minisignPath -V -m $manifestPath -x $manifestSignaturePath -P $publicKey -q
   if ($LASTEXITCODE -ne 0) { throw '更新清单的 Minisign 签名无效。' }
@@ -496,6 +556,9 @@ try {
   }
 
   $available = ([version]$latestVersion) -gt ([version]$currentVersion)
+  if ($action -eq 'check' -and $overallStopwatch.Elapsed.TotalSeconds -ge $overallTimeoutSeconds) {
+    throw '更新检查超过 30 秒总时限，请稍后重试。'
+  }
   if ($action -eq 'check') {
     [ordered]@{
       current_version = $currentVersion
@@ -525,8 +588,8 @@ try {
 
   $downloadPath = Join-Path $root $executableName
   $signaturePath = Join-Path $root ($executableName + '.minisig')
-  $null = Invoke-WebRequest -UseBasicParsing -Uri ([string]$asset.download_url) -OutFile $downloadPath
-  $null = Invoke-WebRequest -UseBasicParsing -Uri ([string]$asset.signature_url) -OutFile $signaturePath
+  Invoke-UpdateRequest -Uri ([string]$asset.download_url) -OutFile $downloadPath
+  Invoke-UpdateRequest -Uri ([string]$asset.signature_url) -OutFile $signaturePath
   $downloadInfo = Get-Item -LiteralPath $downloadPath
   if ($downloadInfo.Length -lt 1024 -or $downloadInfo.Length -gt 300MB) {
     throw '下载的 EXE 大小不在允许范围内。'
@@ -695,9 +758,13 @@ fn run_portable_update_script(
 }
 
 #[tauri::command]
-fn check_portable_update() -> Result<String, String> {
-    let executable = portable_current_executable()?;
-    run_portable_update_script("check", &executable, None, None)
+async fn check_portable_update() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let executable = portable_current_executable()?;
+        run_portable_update_script("check", &executable, None, None)
+    })
+    .await
+    .map_err(|error| format!("更新检查后台任务失败：{error}"))?
 }
 
 #[tauri::command]
