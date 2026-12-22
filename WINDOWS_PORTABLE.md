@@ -2,8 +2,6 @@
 
 状态：开发/验收阶段；Windows x64 开发构建可从 GitHub Actions 下载，尚未发布正式 GitHub Release，也未完成 Windows 实机验收。
 
-状态：开发/验收阶段；Windows x64 开发构建可从 GitHub Actions 下载，尚未发布正式 GitHub Release，也未完成 Windows 实机验收。
-
 ## 当前开发快照（2026-12-22）
 
 - 当前 `main`：`0aa9baf0325c0438e5da27c0008f589d09903807`（PR #51 squash merge）。
