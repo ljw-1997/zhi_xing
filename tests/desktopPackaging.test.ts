@@ -199,6 +199,8 @@ test('Windows CI exercises Minisign Ed25519 signing and rejects tampered executa
   const workflow = await readFile(new URL('../.github/workflows/windows-portable.yml', import.meta.url), 'utf8')
 
   assert.match(workflow, /Smoke-test pinned Minisign signing and tamper rejection/)
+  assert.equal((workflow.match(/minisign-win64\/x86_64\/minisign\.exe/g) ?? []).length, 2)
+  assert.doesNotMatch(workflow, /Get-ChildItem -Path \$extractPath -Filter "minisign\.exe"/)
   assert.match(workflow, /-G -E -W -s \$secretKeyPath -p \$publicKeyPath/)
   assert.match(workflow, /-S -E -s \$secretKeyPath -m \$probePath/)
   assert.match(workflow, /-V -E -m \$probePath -x "\$probePath\.minisig"/)
