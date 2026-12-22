@@ -721,7 +721,7 @@ export function DailyRecordsWorkspace({
       <div className="daily-desktop-header-actions">
         {renderDatePicker(false)}
         <button type="button" className="daily-today-button" onClick={goToToday}>今天</button>
-        <button type="button" className="daily-data-button" onClick={() => void openDataManager()}>数据与备份</button>
+        <button type="button" className="daily-data-button" onClick={() => void openDataManager()}>应用与数据</button>
       </div>
     </div>
 
