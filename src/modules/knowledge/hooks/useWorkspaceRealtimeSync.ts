@@ -12,6 +12,7 @@ import type {
   KnowledgeDocumentListItem,
   TiptapDocument,
 } from '../types'
+import { getErrorMessage } from '../services/workspacePresentation'
 import { getWorkspaceRealtimeDocumentAction } from '../services/workspaceRealtimePolicy'
 
 export type EditableDocumentDraft = {
@@ -231,8 +232,3 @@ export function useWorkspaceRealtimeSync({
   ])
 }
 
-// Kept local to the sync controller so transport failures never leak provider
-// details into the React workspace.
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
