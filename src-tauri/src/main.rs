@@ -1365,7 +1365,7 @@ fn apply_portable_update(app: AppHandle, version: String) -> Result<(), String> 
         })?;
     let (helper_file, helper_path) = helper.keep().map_err(|error| {
         let _ = fs::remove_file(&stage_path);
-        format!("无法保留安全更新辅助脚本：{error.error}")
+        format!("无法保留安全更新辅助脚本：{}", error.error)
     })?;
     drop(helper_file);
 
