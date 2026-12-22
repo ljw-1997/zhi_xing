@@ -85,7 +85,7 @@ export function KnowledgeWorkspaceDialogs({
       </section>
     </div>}
 
-    {showDataDialog && <Suspense fallback={<div className="dialog-backdrop data-manager-backdrop" role="presentation"><section className="data-manager-dialog" role="status">正在加载数据与备份…</section></div>}>
+    {showDataDialog && <Suspense fallback={<div className="dialog-backdrop data-manager-backdrop" role="presentation"><section className="data-manager-dialog" role="status">正在加载应用与数据…</section></div>}>
       <DataManagementDialog
         client={client}
         userId={userId}
