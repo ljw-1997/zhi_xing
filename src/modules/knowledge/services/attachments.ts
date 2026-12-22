@@ -19,6 +19,7 @@ export type KnowledgeAttachment = {
   previewUrl: string
   downloadUrl: string
   isEmbeddedMedia: boolean
+  isEmbeddedImage: boolean
   canDelete: boolean
 }
 
@@ -201,9 +202,10 @@ export async function listKnowledgeAttachments(
       previewUrl: previewUrls[index],
       downloadUrl: downloadUrls[index],
       isEmbeddedMedia: file.path.startsWith(getDocumentPrefix(userId, documentId) + '/embedded-media/'),
+      isEmbeddedImage: embedded?.nodeType === 'embeddedImage',
       canDelete: !file.path.slice(getDocumentPrefix(userId, documentId).length + 1).includes('/'),
     }
-  })
+  }).filter((file) => !file.isEmbeddedImage)
 }
 
 export async function removeKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, path: string): Promise<void> {
