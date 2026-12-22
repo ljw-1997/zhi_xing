@@ -19,7 +19,7 @@ import {
   canAdoptRemoteDocumentDraft, hasUnsavedDocumentChanges,
   isOfflineDraftSameAsCloud,
 } from '../services/documentDraftState'
-import { removeEmbeddedMediaObjects, removeKnowledgeAttachment, removeKnowledgeAttachments, uploadEmbeddedMedia, uploadKnowledgeAttachment } from '../services/attachments'
+import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia, uploadKnowledgeAttachment } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import {
