@@ -1,67 +1,46 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type SetStateAction } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type SetStateAction } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Archive, BookOpenText, Check, ChevronLeft, ChevronRight, Clock3, Cloud, FilePlus2,
-  FileText, Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Pin, Plus, Search, ShieldCheck, Star, Trash2, WifiOff, X,
+  AlertCircle, Check, ChevronRight, Clock3, Cloud, Folder, List, MoreHorizontal, Search, ShieldCheck, WifiOff, X,
 } from 'lucide-react'
 import {
-  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, getKnowledgeDocumentPreviewTexts,
-  listKnowledgeDocumentSearchTexts, listKnowledgeDocuments, listKnowledgeFolders,
-  removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
-  updateKnowledgeDocument,
+  createKnowledgeDocument, getKnowledgeDocument,
+  listKnowledgeDocuments, listKnowledgeFolders,
+  removeKnowledgeDocument, updateKnowledgeDocument,
 } from '../services/knowledge'
-import {
-  beginDocumentRefreshRequest, isCurrentDocumentRefreshRequest,
-} from '../services/documentRefreshRequests'
-import { runDocumentSaveOnce } from '../services/documentSaveRegistry'
-import {
-  canAdoptRemoteDocumentDraft, hasUnsavedDocumentChanges,
-  isOfflineDraftSameAsCloud,
-} from '../services/documentDraftState'
-import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia, uploadKnowledgeAttachment } from '../services/attachments'
-import type { StorageUploadProgress } from '../services/storageUpload'
+import { isOfflineDraftSameAsCloud } from '../services/documentDraftState'
+import { removeKnowledgeAttachments } from '../services/attachments'
+import { useWorkspaceRealtimeSync, type EditableDocumentDraft } from '../hooks/useWorkspaceRealtimeSync'
+import { useWorkspaceMedia } from '../hooks/useWorkspaceMedia'
+import { useWorkspaceDocumentPersistence } from '../hooks/useWorkspaceDocumentPersistence'
+import { useWorkspaceNoteListData } from '../hooks/useWorkspaceNoteListData'
+import { useWorkspaceFolderActions } from '../hooks/useWorkspaceFolderActions'
+import { useWorkspaceBulkDelete } from '../hooks/useWorkspaceBulkDelete'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
-import {
-  collectEmbeddedMediaPaths, completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
-} from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
-import { getPrivateRealtimeTopic, parseRealtimeTableChangeEvent } from '../services/realtimeEvents'
-import { AttachmentsPanel } from './AttachmentsPanel'
+import { KnowledgeNoteListPanel } from './KnowledgeNoteListPanel'
+import { KnowledgeDocumentEditorPanel } from './KnowledgeDocumentEditorPanel'
+import { KnowledgeWorkspaceDialogs } from './KnowledgeWorkspaceDialogs'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
-import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, saveOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
+import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
   type KnowledgeDocument, type KnowledgeDocumentListItem, type KnowledgeFolder, type TiptapDocument,
 } from '../types'
 
 import {
-  formatDate, formatDateTime, formatStatusbarDateTime, getDocumentPreviewText,
+  formatDateTime, formatStatusbarDateTime,
   getErrorMessage, normalizeTags, sortKnowledgeDocuments,
 } from '../services/workspacePresentation'
 
-const KnowledgeEditor = lazy(async () => {
-  const module = await import('./KnowledgeEditor')
-  return { default: module.KnowledgeEditor }
-})
 const DailyRecordsWorkspace = lazy(async () => {
   const module = await import('./DailyRecordsWorkspace')
   return { default: module.DailyRecordsWorkspace }
 })
-const DataManagementDialog = lazy(async () => {
-  const module = await import('./DataManagementDialog')
-  return { default: module.DataManagementDialog }
-})
 
 type FilterMode = WorkspaceFilterMode
-
-type EditableDocumentDraft = {
-  documentId: string
-  title: string
-  contentJson: TiptapDocument
-  tags: string[]
-}
 
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
@@ -76,16 +55,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [documents, setDocuments] = useState<KnowledgeDocumentListItem[]>([])
   const [documentContents, setDocumentContents] = useState<Record<string, { version: number; contentJson: TiptapDocument }>>({})
   const documentContentsRef = useRef<Record<string, { version: number; contentJson: TiptapDocument }>>({})
-  const [previewTexts, setPreviewTexts] = useState<Record<string, { version: number; text: string }>>({})
-  const previewRequestsRef = useRef(new Set<string>())
-  const [previewLoadingIds, setPreviewLoadingIds] = useState<string[]>([])
-  const [searchTextById, setSearchTextById] = useState<Record<string, string> | null>(null)
-  const [searchIndexLoading, setSearchIndexLoading] = useState(false)
-  const [searchIndexError, setSearchIndexError] = useState('')
-  const searchIndexRequestRef = useRef(0)
   const [activeDocumentLoading, setActiveDocumentLoading] = useState(false)
   const documentDetailRequestRef = useRef(0)
-  const [visibleNoteLimit, setVisibleNoteLimit] = useState(30)
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
@@ -153,6 +124,31 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const {
+    isSearchActive,
+    searchTextById,
+    setSearchTextById,
+    searchIndexLoading,
+    searchIndexError,
+    previewTexts,
+    setPreviewTexts,
+    previewLoadingIds,
+    setVisibleNoteLimit,
+    visibleDocuments,
+    pagedDocuments,
+    invalidateSearchIndex,
+  } = useWorkspaceNoteListData({
+    client,
+    userId,
+    documents,
+    filterMode,
+    activeFolderId,
+    activeTag,
+    searchQuery,
+    setError,
+  })
   const [tagInput, setTagInput] = useState('')
   const [showAllStatusTags, setShowAllStatusTags] = useState(false)
   useEffect(() => {
@@ -161,12 +157,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
   const [pinningDocumentIds, setPinningDocumentIds] = useState<string[]>([])
-  const [mediaUploading, setMediaUploading] = useState(false)
-  const [mediaUploadProgress, setMediaUploadProgress] = useState<{ fileName: string; progress: StorageUploadProgress } | null>(null)
   const [attachmentRefreshKey, setAttachmentRefreshKey] = useState(0)
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [showFolderDialog, setShowFolderDialog] = useState(false)
   const [showDataDialog, setShowDataDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
@@ -174,8 +166,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [localDraftAvailable, setLocalDraftAvailable] = useState<OfflineDraft | null>(null)
   const [showLocalDraftToast, setShowLocalDraftToast] = useState(false)
   const [recoveryPendingByDocumentId, setRecoveryPendingByDocumentId] = useState<Record<string, boolean>>({})
-  const [localDraftSaving, setLocalDraftSaving] = useState(false)
-  const [localDraftError, setLocalDraftError] = useState('')
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
   const [folderBusy, setFolderBusy] = useState(false)
   const [editorReloadKey, setEditorReloadKey] = useState(0)
@@ -183,8 +173,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const savingDocumentIdsRef = useRef(new Set<string>())
   const savingPromisesRef = useRef(new Map<string, Promise<boolean>>())
   const draftRef = useRef({ documentId: null as string | null, hasChanges: false, version: 0 })
-  const uncommittedMediaPathsRef = useRef(new Set<string>())
-  const pendingMediaRemovalPathsRef = useRef(new Set<string>())
 
   // All transient workspace feedback is surfaced as a top-right toast.
   useEffect(() => {
@@ -198,12 +186,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     const timer = window.setTimeout(() => setNotice(''), 3800)
     return () => window.clearTimeout(timer)
   }, [notice])
-
-  useEffect(() => {
-    if (!localDraftError) return
-    const timer = window.setTimeout(() => setLocalDraftError(''), 6500)
-    return () => window.clearTimeout(timer)
-  }, [localDraftError])
 
   useEffect(() => {
     if (!localDraftAvailable) {
@@ -444,80 +426,31 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     ? editorBinding.editor
     : null
 
-  const isSearchActive = Boolean(searchQuery.trim())
+  const refreshAttachmentPanel = useCallback(() => {
+    setAttachmentRefreshKey((current) => current + 1)
+  }, [])
+  const {
+    mediaUploading,
+    mediaUploadProgress,
+    uncommittedMediaPathsRef,
+    pendingMediaRemovalPathsRef,
+    insertMediaFiles,
+    removeEmbeddedMediaFromAttachments,
+  } = useWorkspaceMedia({
+    client,
+    userId,
+    activeDocument,
+    activeEditor,
+    selectedDocumentIdRef,
+    draftRef,
+    conflict,
+    recoveryPending,
+    isOnline,
+    onError: setError,
+    onNotice: setNotice,
+    onAttachmentUploaded: refreshAttachmentPanel,
+  })
 
-  useEffect(() => {
-    if (!isSearchActive || searchTextById !== null) return
-    const requestId = ++searchIndexRequestRef.current
-    setSearchIndexLoading(true)
-    setSearchIndexError('')
-    void listKnowledgeDocumentSearchTexts(client, userId).then((searchText) => {
-      if (requestId === searchIndexRequestRef.current) {
-        setSearchTextById(searchText)
-        setSearchIndexLoading(false)
-      }
-    }).catch((searchError: unknown) => {
-      if (requestId === searchIndexRequestRef.current) {
-        setSearchIndexError('全文搜索内容加载失败：' + getErrorMessage(searchError))
-        setSearchIndexLoading(false)
-      }
-    })
-    return () => {
-      if (requestId === searchIndexRequestRef.current) searchIndexRequestRef.current += 1
-    }
-  }, [isSearchActive, searchTextById, client, userId])
-
-  useEffect(() => {
-    if (isSearchActive) return
-    setSearchIndexLoading(false)
-    setSearchIndexError('')
-    setSearchTextById(null)
-  }, [isSearchActive])
-
-  const visibleDocuments = useMemo(() => {
-    const query = searchQuery.trim().toLocaleLowerCase()
-    return documents.filter((document) => {
-      if (filterMode === 'archived') {
-        if (!document.is_archived) return false
-      } else if (document.is_archived) return false
-      if (filterMode === 'favorites' && !document.is_favorite) return false
-      if (filterMode === 'folder' && document.folder_id !== activeFolderId) return false
-      if (filterMode === 'tag' && (!activeTag || !document.tags?.includes(activeTag))) return false
-      if (!query) return true
-      if (!searchTextById) return false
-      const text = document.title + ' ' + (searchTextById[document.id] ?? '') + ' ' + (document.tags ?? []).join(' ')
-      return text.toLocaleLowerCase().includes(query)
-    })
-  }, [documents, filterMode, activeFolderId, activeTag, searchQuery, searchTextById])
-
-  const pagedDocuments = visibleDocuments.slice(0, visibleNoteLimit)
-  const missingPreviewIds = isSearchActive ? [] : pagedDocuments
-    .filter((document) => !document.summary?.trim() &&
-      previewTexts[document.id]?.version !== document.version &&
-      !previewRequestsRef.current.has(document.id))
-    .map((document) => document.id)
-  const previewRequestKey = missingPreviewIds.join('|')
-
-  useEffect(() => {
-    if (!previewRequestKey) return
-    const ids = previewRequestKey.split('|')
-    ids.forEach((id) => previewRequestsRef.current.add(id))
-    setPreviewLoadingIds((current) => [...new Set([...current, ...ids])])
-    void getKnowledgeDocumentPreviewTexts(client, userId, ids).then((previews) => {
-      setPreviewTexts((current) => {
-        const next = { ...current }
-        for (const preview of previews) {
-          next[preview.id] = { version: preview.version, text: preview.text }
-        }
-        return next
-      })
-    }).catch((previewError: unknown) => {
-      setError('笔记列表预览加载失败：' + getErrorMessage(previewError))
-    }).finally(() => {
-      ids.forEach((id) => previewRequestsRef.current.delete(id))
-      setPreviewLoadingIds((current) => current.filter((id) => !ids.includes(id)))
-    })
-  }, [previewRequestKey, client, userId])
 
 
   const selectedVisibleCount = pagedDocuments.reduce(
@@ -550,25 +483,47 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         : null
   const isEmptyPrimaryCollectionSelection = !loading && activePrimaryCollectionNoteCount === 0
   const hideEmptyListNavigation = isEmptyFolderSelection || isEmptyPrimaryCollectionSelection
-  const saving = Boolean(activeDocument && savingDocumentIds.includes(activeDocument.id))
-  const hasChanges = Boolean(activeDocument && hasUnsavedDocumentChanges(
-    { title, contentJson, tags },
-    {
-      title: activeDocument.title,
-      contentJson: activeDocument.content_json,
-      tags: activeDocument.tags ?? [],
-    },
-  ))
-  const preserveActiveDraftLocally = useCallback(() => {
-    if (!activeDocument || !hasChanges) return
-    void saveOfflineDraft(
-      userId, activeDocument.id, activeDocument.version,
-      title, contentJson, tags,
-    ).catch((draftError: unknown) => {
-      setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
-    })
-  }, [activeDocument, hasChanges, userId, title, contentJson, tags])
-  draftRef.current = { documentId: selectedDocumentId, hasChanges, version: activeDocument?.version ?? 0 }
+  const {
+    saving,
+    hasChanges,
+    persistDraft,
+    preserveActiveDraftLocally,
+    localDraftSaving,
+    localDraftError,
+    setLocalDraftError,
+  } = useWorkspaceDocumentPersistence({
+    client,
+    userId,
+    activeDocument,
+    selectedDocumentId,
+    selectedDocumentIdRef,
+    draftRef,
+    title,
+    contentJson,
+    tags,
+    conflict,
+    recoveryPending,
+    mediaUploading,
+    bulkDeleting,
+    savingDocumentIds,
+    savingDocumentIdsRef,
+    savingPromisesRef,
+    uncommittedMediaPathsRef,
+    pendingMediaRemovalPathsRef,
+    setIsOnline,
+    setSavingDocumentIds,
+    setError,
+    setNotice,
+    setDocumentConflict,
+    setDocumentRecoveryPending,
+    applyDocumentRecord,
+  })
+
+  useEffect(() => {
+    if (!localDraftError) return
+    const timer = window.setTimeout(() => setLocalDraftError(''), 6500)
+    return () => window.clearTimeout(timer)
+  }, [localDraftError])
 
   const refresh = useCallback((silent = false): Promise<boolean> => {
     const requestId = ++refreshRequestRef.current
@@ -601,10 +556,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             nextVersions.get(documentId) === entry.version,
           ),
         ))
-        searchIndexRequestRef.current += 1
-        setSearchTextById(null)
-        setSearchIndexLoading(false)
-        setSearchIndexError('')
+        invalidateSearchIndex()
 
         const preferredId = selectedDocumentIdRef.current
         const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
@@ -630,7 +582,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     })
     refreshPromiseRef.current = coordinated
     return coordinated
-  }, [client, selectDocumentState])
+  }, [client, selectDocumentState, invalidateSearchIndex])
 
   useEffect(() => { void refresh() }, [refresh])
 
@@ -671,269 +623,88 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     return () => { current = false }
   }, [activeDocument?.id, editorReloadKey, userId])
 
-  const persistDraft = useCallback((confirmRecovery = false, showSaveNotice = false): Promise<boolean> => {
-    if (!activeDocument) return Promise.resolve(true)
-    const documentId = activeDocument.id
-    const inFlightSave = savingPromisesRef.current.get(documentId)
-    if (inFlightSave) {
-      if (!showSaveNotice) return inFlightSave
-      return inFlightSave.then((saved) => {
-        if (saved && selectedDocumentIdRef.current === documentId) {
-          setNotice(navigator.onLine ? '已保存到云端' : '当前离线：修改已保存在本机，联网后会尝试同步。')
-        }
-        return saved
-      })
-    }
-    if (mediaUploading) return Promise.resolve(false)
-    if (!hasChanges) return Promise.resolve(true)
-    if (recoveryPending && !confirmRecovery) return Promise.resolve(false)
-    if (conflict) return Promise.resolve(false)
-    if (!title.trim()) {
-      setError('笔记标题不能为空。')
-      return Promise.resolve(false)
-    }
+  useWorkspaceRealtimeSync({
+    client,
+    accessToken: session.access_token,
+    userId,
+    refs: {
+      documentRefreshRequests: documentRefreshRequestsRef,
+      documents: documentsRef,
+      documentContents: documentContentsRef,
+      documentDrafts: documentDraftsRef,
+      selectedDocumentId: selectedDocumentIdRef,
+      draft: draftRef,
+      savingDocumentIds: savingDocumentIdsRef,
+    },
+    actions: {
+      refresh,
+      applyDocumentRecord,
+      clearDocumentDraft,
+      setDocumentConflict,
+      setDocumentDrafts,
+      setDocumentReloadKey: setEditorReloadKey,
+      setDailyRealtimeReloadToken,
+      setError,
+    },
+  })
 
-    const saveTitle = title.trim()
-    const saveContent = contentJson
-    const saveTags = [...tags]
-    const baseVersion = activeDocument.version
-    const sourceDocument = activeDocument
-
-    return runDocumentSaveOnce(savingPromisesRef.current, documentId, async () => {
-      let localSaved = false
-      try {
-        await saveOfflineDraft(userId, documentId, baseVersion, saveTitle, saveContent, saveTags)
-        localSaved = true
-        setLocalDraftError('')
-      } catch (draftError) {
-        setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError))
-        if (!navigator.onLine) return false
-      }
-
-      if (!navigator.onLine) {
-        if (!localSaved) return false
-        setDocumentRecoveryPending(documentId, false)
-        if (showSaveNotice) setNotice('当前离线：修改已保存在本机，联网后会尝试同步。')
-        return true
-      }
-
-      savingDocumentIdsRef.current.add(documentId)
-      setSavingDocumentIds((current) => current.includes(documentId) ? current : [...current, documentId])
-      setError('')
-      try {
-        const updated = await updateKnowledgeDocument(client, userId, sourceDocument, {
-          title: saveTitle,
-          content_json: saveContent,
-          tags: saveTags,
-        })
-        if (!updated) {
-          if (selectedDocumentIdRef.current === documentId) {
-            setDocumentConflict(documentId, true)
-            setError('检测到这篇笔记已在其他窗口或设备更新。本地内容已保留，请载入云端版本或检查本机草稿。')
-          }
-          return false
-        }
-        if (draftRef.current.documentId === documentId) {
-          draftRef.current.version = Math.max(draftRef.current.version, updated.version)
-        }
-        applyDocumentRecord(updated)
-        // Do not write the captured save snapshot back into the editable draft:
-        // newer keystrokes typed during the request must remain pending.
-        setDocumentRecoveryPending(documentId, false)
-
-        const pendingForDocument = stageDocumentMediaCleanup({
-          userId,
-          documentId,
-          previousContent: sourceDocument.content_json,
-          nextContent: saveContent,
-          tracking: {
-            uncommittedPaths: uncommittedMediaPathsRef.current,
-            pendingRemovalPaths: pendingMediaRemovalPathsRef.current,
-          },
-        })
-        if (pendingForDocument.length > 0) {
-          try {
-            await removeEmbeddedMediaObjects(client, userId, documentId, pendingForDocument)
-            completeEmbeddedMediaCleanup(pendingForDocument, pendingMediaRemovalPathsRef.current)
-          } catch (cleanupError) {
-            setError('笔记已保存，但已移除的图片或附件未能从云端清理：' + getErrorMessage(cleanupError))
-          }
-        }
-        try {
-          await deleteOfflineDraftIfMatches(userId, documentId, saveTitle, saveContent, saveTags)
-          setLocalDraftError('')
-        } catch (draftError) {
-          setLocalDraftError('云端已保存，但本机草稿未能清理：' + getErrorMessage(draftError))
-        }
-        if (showSaveNotice && selectedDocumentIdRef.current === documentId) setNotice('已保存到云端')
-        return true
-      } catch (saveError) {
-        setError('云端保存失败；本机草稿已保留。' + getErrorMessage(saveError))
-        return false
-      } finally {
-        savingDocumentIdsRef.current.delete(documentId)
-        setSavingDocumentIds((current) => current.filter((id) => id !== documentId))
-      }
-    })
-  }, [activeDocument, client, userId, hasChanges, recoveryPending, conflict, title, contentJson, tags, mediaUploading, applyDocumentRecord, setDocumentConflict, setDocumentRecoveryPending])
-
-  useEffect(() => {
-    if (!activeDocument || !hasChanges || conflict || recoveryPending || bulkDeleting) return
-    const timer = window.setTimeout(() => { void persistDraft() }, 900)
-    return () => window.clearTimeout(timer)
-  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, conflict, recoveryPending, bulkDeleting, persistDraft])
-
-  useEffect(() => {
-    if (!activeDocument || !hasChanges || bulkDeleting) return
-    let cancelled = false
-    setLocalDraftSaving(true)
-    const timer = window.setTimeout(() => {
-      void saveOfflineDraft(userId, activeDocument.id, activeDocument.version, title, contentJson, tags)
-        .then(() => { if (!cancelled) setLocalDraftError('') })
-        .catch((draftError: unknown) => { if (!cancelled) setLocalDraftError('本机草稿保存失败：' + getErrorMessage(draftError)) })
-        .finally(() => { if (!cancelled) setLocalDraftSaving(false) })
-    }, 350)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-      setLocalDraftSaving(false)
-    }
-  }, [activeDocument?.id, activeDocument?.version, hasChanges, title, contentJson, tags, userId, bulkDeleting])
-
-  useEffect(() => {
-    function onOnline() {
-      setIsOnline(true)
-      setNotice('网络已恢复，正在同步本机修改…')
-      void persistDraft()
-    }
-    function onOffline() {
-      setIsOnline(false)
-      setNotice('网络已断开：可以继续编辑，草稿会保存在本机。')
-    }
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOffline)
-    return () => {
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOffline)
-    }
-  }, [persistDraft])
-
-  useEffect(() => {
-    // Broadcast topics are private and scoped to the authenticated user.
-    // Database triggers send metadata only (never note or journal content).
-    client.realtime.setAuth(session.access_token)
-    const channel = client
-      .channel(getPrivateRealtimeTopic(userId), { config: { private: true } })
-      .on('broadcast', { event: 'table_change' }, (message) => {
-        const event = parseRealtimeTableChangeEvent(message)
-        if (!event) return
-
-        if (event.table === 'daily_records') {
-          setDailyRealtimeReloadToken((current) => current + 1)
-          return
-        }
-
-        if (event.table === 'knowledge_folders') {
-          void refresh(true)
-          return
-        }
-
-        if (event.table !== 'knowledge_documents' || !event.id) return
-        const changedDocumentId = event.id
-        const request = beginDocumentRefreshRequest(documentRefreshRequestsRef.current, changedDocumentId)
-        const isDelete = event.operation === 'DELETE'
-        const isActiveDocument = changedDocumentId === draftRef.current.documentId
-        const eventVersion = Number(event.version)
-
-        // Ignore our own in-flight writes and stale echoes already represented
-        // by the active local baseline. A new token also invalidates older reads.
-        if (isActiveDocument && savingDocumentIdsRef.current.has(changedDocumentId) && !isDelete) return
-        if (
-          isActiveDocument &&
-          !isDelete &&
-          Number.isFinite(eventVersion) &&
-          eventVersion <= draftRef.current.version
-        ) return
-
-        if (isActiveDocument && draftRef.current.hasChanges) {
-          setDocumentConflict(changedDocumentId, true)
-          setError('另一设备修改或删除了当前笔记。本地草稿仍保留，请先处理版本冲突。')
-          return
-        }
-
-        // Deletions need a full list reconciliation. INSERT/UPDATE events,
-        // including the currently selected document, must use the per-row path
-        // below so its editable draft is reconciled with the new cloud baseline.
-        if (isDelete) {
-          void refresh(true).then(() => {
-            if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
-            clearDocumentDraft(changedDocumentId)
-            if (isActiveDocument) setEditorReloadKey((current) => current + 1)
-          })
-          return
-        }
-
-        void getKnowledgeDocument(client, userId, changedDocumentId).then((remoteDocument) => {
-          if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
-          if (!remoteDocument) {
-            // The row may have been deleted while this read was in flight.
-            void refresh(true)
-            return
-          }
-
-          const sourceDocument = documentsRef.current.find((item) => item.id === changedDocumentId)
-          const sourceContent = documentContentsRef.current[changedDocumentId]
-          const localDraft = documentDraftsRef.current[changedDocumentId]
-          const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
-          const activeDraftHasChanges = isActiveNow &&
-            draftRef.current.documentId === changedDocumentId &&
-            draftRef.current.hasChanges
-          // Re-check after the network read: the user may have typed while the
-          // remote row was loading. Never replace a draft that moved beyond its
-          // previous cloud baseline during that interval.
-          const canAdoptRemoteDraft = canAdoptRemoteDocumentDraft(
-            localDraft,
-            sourceDocument ? {
-              title: sourceDocument.title,
-              version: sourceDocument.version,
-              tags: sourceDocument.tags ?? [],
-            } : null,
-            sourceContent,
-            activeDraftHasChanges,
-          )
-
-          applyDocumentRecord(remoteDocument)
-
-          if (localDraft && canAdoptRemoteDraft) {
-            setDocumentDrafts((current) => current[changedDocumentId] ? ({
-              ...current,
-              [changedDocumentId]: {
-                documentId: changedDocumentId,
-                title: remoteDocument.title,
-                contentJson: remoteDocument.content_json,
-                tags: [...(remoteDocument.tags ?? [])],
-              },
-            }) : current)
-            setDocumentConflict(changedDocumentId, false)
-          } else if (!canAdoptRemoteDraft) {
-            setDocumentConflict(changedDocumentId, true)
-            if (isActiveNow) {
-              setError('另一设备修改了当前笔记。本地草稿仍保留，请先处理版本冲突。')
-            }
-          }
-
-          if (isActiveNow && canAdoptRemoteDraft) {
-            setEditorReloadKey((current) => current + 1)
-          }
-        }).catch((syncError: unknown) => {
-          if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
-          setError('同步另一笔记的远端变更失败：' + getErrorMessage(syncError))
-        })
-      })
-      .subscribe()
-
-    return () => { void client.removeChannel(channel) }
-  }, [client, session.access_token, userId, refresh, applyDocumentRecord, clearDocumentDraft, setDocumentConflict])
+  const {
+    openFolderDialog,
+    createFolder,
+    deleteFolder,
+  } = useWorkspaceFolderActions({
+    client,
+    userId,
+    activeFolderId,
+    editingFolderId,
+    folderName,
+    persistDraft,
+    refresh,
+    setFolders,
+    setFilterMode,
+    setActiveFolderId,
+    setActiveTag,
+    setFolderName,
+    setEditingFolderId,
+    setFolderBusy,
+    setShowFolderDialog,
+    setError,
+    setNotice,
+  })
+  const {
+    toggleNoteSelection,
+    toggleVisibleNoteSelection,
+    confirmDeleteSelectedNotes,
+  } = useWorkspaceBulkDelete({
+    client,
+    userId,
+    selectedNoteIds,
+    pagedDocuments,
+    allVisibleNotesSelected,
+    mediaUploading,
+    bulkDeleting,
+    selectedDocumentIdRef,
+    documentsRef,
+    savingPromisesRef,
+    localDraftAvailable,
+    uncommittedMediaPathsRef,
+    pendingMediaRemovalPathsRef,
+    setSelectedNoteIds,
+    setNoteSelectionMode,
+    setShowBulkDeleteDialog,
+    setBulkDeleting,
+    setLocalDraftAvailable,
+    setDocumentDrafts,
+    setConflictsByDocumentId,
+    setRecoveryPendingByDocumentId,
+    removeDocumentRecords,
+    selectDocumentState,
+    onActiveDocumentRemoved: (removedIds) => {
+      setEditorBinding((current) => current && removedIds.has(current.documentId) ? null : current)
+    },
+    setError,
+    setNotice,
+  })
 
   useEffect(() => {
     if (loading) return
@@ -1008,178 +779,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     scrollSelectedNoteToTop()
   }
 
-  const removeEmbeddedMediaFromAttachments = useCallback((path: string) => {
-    if (!activeDocument || !activeEditor || activeEditor.isDestroyed ||
-      activeEditor.isEditable === false || conflict || recoveryPending || mediaUploading) {
-      throw new Error('当前笔记暂不可删除正文媒体，请先完成同步或恢复操作。')
-    }
 
-    const matches: Array<{ from: number; to: number }> = []
-    activeEditor.state.doc.descendants((node, position) => {
-      if ((node.type.name === 'embeddedImage' || node.type.name === 'embeddedAttachment') &&
-        node.attrs.path === path) {
-        matches.push({ from: position, to: position + node.nodeSize })
-      }
-    })
-    if (matches.length === 0) {
-      throw new Error('此媒体已不在当前正文中，请刷新附件列表后重试。')
-    }
-
-    let transaction = activeEditor.state.tr
-    for (const match of matches.sort((left, right) => right.from - left.from)) {
-      transaction = transaction.delete(match.from, match.to)
-    }
-    activeEditor.view.dispatch(transaction)
-    activeEditor.view.focus()
-  }, [activeDocument, activeEditor, conflict, recoveryPending, mediaUploading])
-
-  async function insertMediaFiles(
-    files: File[],
-    kind: 'image' | 'attachment',
-    selection: { from: number; to: number } | null,
-    sourceEditor: Editor,
-  ) {
-    if (!files.length) return
-    if (!activeDocument || sourceEditor.isDestroyed ||
-      selectedDocumentIdRef.current !== activeDocument.id) {
-      setError('笔记已切换，请在当前笔记中重新插入媒体。')
-      return
-    }
-    if (!isOnline) {
-      setError('当前离线，不能上传图片或附件。')
-      return
-    }
-
-    const targetDocumentId = activeDocument.id
-    const targetEditor = sourceEditor
-    setMediaUploading(true)
-    setMediaUploadProgress(null)
-
-    // Toolbar attachments are standalone Storage files. They never become
-    // Tiptap nodes and therefore do not dirty or save the note body.
-    if (kind === 'attachment') {
-      try {
-        const failures: string[] = []
-        let uploadedCount = 0
-
-        for (const file of files) {
-          try {
-            await uploadKnowledgeAttachment(
-              client,
-              userId,
-              targetDocumentId,
-              file,
-              (progress) => setMediaUploadProgress({ fileName: file.name, progress }),
-            )
-            uploadedCount += 1
-          } catch (uploadError) {
-            failures.push(file.name + '：' + getErrorMessage(uploadError))
-          }
-        }
-
-        if (uploadedCount > 0) {
-          if (selectedDocumentIdRef.current === targetDocumentId && !targetEditor.isDestroyed) {
-            setAttachmentRefreshKey((current) => current + 1)
-            setNotice('已添加 ' + uploadedCount + ' 个附件到底部附件区')
-          } else {
-            setNotice('已添加 ' + uploadedCount + ' 个附件到原笔记的附件区；切换回该笔记即可查看')
-          }
-        }
-        if (failures.length > 0) {
-          setError('部分附件上传失败：' + failures.join('；'))
-        }
-      } finally {
-        setMediaUploading(false)
-        setMediaUploadProgress(null)
-      }
-      return
-    }
-
-    async function removeUninsertedMedia(paths: string[], message: string): Promise<boolean> {
-      const uniquePaths = [...new Set(paths)]
-      if (uniquePaths.length === 0) return true
-      for (const path of uniquePaths) {
-        uncommittedMediaPathsRef.current.delete(path)
-        pendingMediaRemovalPathsRef.current.add(path)
-      }
-      try {
-        await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uniquePaths)
-        for (const path of uniquePaths) pendingMediaRemovalPathsRef.current.delete(path)
-        return true
-      } catch (cleanupError) {
-        setError(message + '云端文件清理失败：' + getErrorMessage(cleanupError))
-        return false
-      }
-    }
-
-    try {
-      const nodes: Array<Record<string, unknown>> = []
-      const uploadedPaths: string[] = []
-      const failures: string[] = []
-
-      for (const file of files) {
-        try {
-          const uploaded = await uploadEmbeddedMedia(
-            client,
-            userId,
-            targetDocumentId,
-            file,
-            'image',
-            (progress) => setMediaUploadProgress({ fileName: file.name, progress }),
-          )
-          uncommittedMediaPathsRef.current.add(uploaded.path)
-          uploadedPaths.push(uploaded.path)
-          nodes.push({
-            type: 'embeddedImage',
-            attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, size: uploaded.size, width: 100 },
-          })
-        } catch (uploadError) {
-          failures.push(file.name + '：' + getErrorMessage(uploadError))
-        }
-      }
-
-      if (nodes.length > 0) {
-        if (targetEditor.isDestroyed || draftRef.current.documentId !== targetDocumentId) {
-          await removeUninsertedMedia(uploadedPaths, '笔记已切换，未插入图片的')
-          return
-        }
-
-        let insertionError: unknown = null
-        try {
-          const insertChain = targetEditor.chain().focus()
-          if (selection && selection.from >= 0 && selection.from <= selection.to &&
-            selection.to <= targetEditor.state.doc.content.size) {
-            insertChain.setTextSelection(selection)
-          }
-          insertChain.insertContent(nodes).run()
-        } catch (error) {
-          insertionError = error
-        }
-
-        const referencedPaths = collectEmbeddedMediaPaths(targetEditor.getJSON())
-        const insertedPaths = uploadedPaths.filter((path) => referencedPaths.has(path))
-        const unusedPaths = uploadedPaths.filter((path) => !referencedPaths.has(path))
-        const cleanupSucceeded = unusedPaths.length === 0
-          ? true
-          : await removeUninsertedMedia(unusedPaths, '未能插入正文的图片')
-        const insertionDetail = insertionError ? '插入正文时发生错误：' + getErrorMessage(insertionError) : ''
-        if (insertedPaths.length === uploadedPaths.length && uploadedPaths.length > 0) {
-          setNotice('已插入 ' + insertedPaths.length + ' 张图片')
-        } else if (insertedPaths.length > 0 && cleanupSucceeded) {
-          setError('部分图片未能写入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
-        } else if (insertedPaths.length === 0 && cleanupSucceeded) {
-          setError('图片未能插入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
-        }
-      }
-
-      if (failures.length > 0) {
-        setError('部分图片上传失败：' + failures.join('；'))
-      }
-    } finally {
-      setMediaUploading(false)
-      setMediaUploadProgress(null)
-    }
-  }
 
   async function createDocument(openAfterCreate = false) {
     const saved = await persistDraft()
@@ -1211,61 +811,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }
 
-  function openFolderDialog(folder?: KnowledgeFolder) {
-    setEditingFolderId(folder?.id ?? null)
-    setFolderName(folder?.name ?? '')
-    setError('')
-    setShowFolderDialog(true)
-  }
 
-  async function createFolder(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const normalizedName = folderName.trim()
-    if (!normalizedName) return
-    setFolderBusy(true)
-    setError('')
-    try {
-      if (editingFolderId) {
-        const updated = await updateKnowledgeFolder(client, userId, editingFolderId, normalizedName)
-        setFolders((current) => current.map((folder) => folder.id === updated.id ? updated : folder)
-          .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')))
-        setNotice('文件夹名称已更新')
-      } else {
-        const created = await createKnowledgeFolder(client, userId, normalizedName)
-        setFolders((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')))
-        setFilterMode('folder')
-        setActiveFolderId(created.id)
-        setActiveTag(null)
-        setNotice('文件夹已创建')
-      }
-      setFolderName('')
-      setEditingFolderId(null)
-      setShowFolderDialog(false)
-    } catch (folderError) {
-      setError((editingFolderId ? '修改文件夹名称失败：' : '创建文件夹失败：') + getErrorMessage(folderError))
-    } finally {
-      setFolderBusy(false)
-    }
-  }
-
-  async function deleteFolder(folder: KnowledgeFolder) {
-    if (!window.confirm('删除文件夹「' + folder.name + '」？其中的笔记会保留，并移至未分类。')) return
-    const saved = await persistDraft()
-    if (!saved) return
-    setError('')
-    try {
-      await removeKnowledgeFolder(client, userId, folder.id)
-      setFolders((current) => current.filter((item) => item.id !== folder.id))
-      await refresh(true)
-      if (activeFolderId === folder.id) {
-        setActiveFolderId(null)
-        setFilterMode('all')
-      }
-      setNotice('文件夹已删除，笔记已保留')
-    } catch (folderError) {
-      setError('删除文件夹失败：' + getErrorMessage(folderError))
-    }
-  }
 
   async function deleteDocument() {
     if (!activeDocument) return
@@ -1289,102 +835,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }
 
-  function toggleNoteSelection(documentId: string) {
-    setSelectedNoteIds((current) => current.includes(documentId)
-      ? current.filter((id) => id !== documentId)
-      : [...current, documentId])
-  }
 
-  function toggleVisibleNoteSelection() {
-    const visibleIds = pagedDocuments.map((document) => document.id)
-    if (visibleIds.length === 0) return
-    setSelectedNoteIds((current) => allVisibleNotesSelected
-      ? current.filter((id) => !visibleIds.includes(id))
-      : [...new Set([...current, ...visibleIds])])
-  }
-
-  async function confirmDeleteSelectedNotes() {
-    if (bulkDeleting) return
-    if (mediaUploading) {
-      setError('媒体上传完成后再执行批量删除。')
-      return
-    }
-    const targets = documentsRef.current.filter((document) => selectedNoteIds.includes(document.id))
-    if (targets.length === 0) {
-      setShowBulkDeleteDialog(false)
-      setSelectedNoteIds([])
-      return
-    }
-    const targetIds = targets.map((document) => document.id)
-    setBulkDeleting(true)
-    setError('')
-    try {
-      const activeDocumentId = selectedDocumentIdRef.current
-      if (activeDocumentId && targetIds.includes(activeDocumentId)) {
-        const inFlightSave = savingPromisesRef.current.get(activeDocumentId)
-        if (inFlightSave) await inFlightSave
-      }
-
-      await removeKnowledgeDocuments(client, userId, targetIds)
-      const removedIds = new Set(targetIds)
-      removeDocumentRecords(targetIds)
-      const remaining = documentsRef.current
-      setDocumentDrafts((current) => {
-        const next = { ...current }
-        for (const documentId of targetIds) delete next[documentId]
-        return next
-      })
-      setConflictsByDocumentId((current) => Object.fromEntries(
-        Object.entries(current).filter(([documentId]) => !removedIds.has(documentId)),
-      ))
-      setRecoveryPendingByDocumentId((current) => Object.fromEntries(
-        Object.entries(current).filter(([documentId]) => !removedIds.has(documentId)),
-      ))
-      if (localDraftAvailable && removedIds.has(localDraftAvailable.document_id)) setLocalDraftAvailable(null)
-      if (removedIds.has(selectedDocumentIdRef.current ?? '')) {
-        const nextActive = remaining[0] ?? null
-        selectDocumentState(nextActive?.id ?? null)
-        setEditorBinding((current) => current && removedIds.has(current.documentId) ? null : current)
-      }
-      forgetDocumentMediaTracking(userId, targetIds, {
-        uncommittedPaths: uncommittedMediaPathsRef.current,
-        pendingRemovalPaths: pendingMediaRemovalPathsRef.current,
-      })
-
-      const draftResults = await Promise.allSettled(
-        targetIds.map((documentId) => deleteOfflineDraft(userId, documentId)),
-      )
-      const draftCleanupFailures = draftResults.filter((result) => result.status === 'rejected').length
-      const attachmentCleanupFailures: string[] = []
-      for (const document of targets) {
-        try {
-          await removeKnowledgeAttachments(client, userId, document.id)
-        } catch {
-          attachmentCleanupFailures.push(document.title || '未命名笔记')
-        }
-      }
-
-      setNoteSelectionMode(false)
-      setSelectedNoteIds([])
-      setShowBulkDeleteDialog(false)
-      setNotice('已永久删除 ' + targets.length + ' 篇笔记')
-      setError('')
-      const cleanupWarnings: string[] = []
-      if (attachmentCleanupFailures.length > 0) {
-        cleanupWarnings.push(attachmentCleanupFailures.length + ' 篇笔记的云端附件未能清理')
-      }
-      if (draftCleanupFailures > 0) {
-        cleanupWarnings.push(draftCleanupFailures + ' 篇笔记的本机草稿未能清理')
-      }
-      if (cleanupWarnings.length > 0) {
-        setError(cleanupWarnings.join('；') + '。笔记记录已删除，请稍后复核清理。')
-      }
-    } catch (deleteError) {
-      setError('批量删除失败：' + getErrorMessage(deleteError))
-    } finally {
-      setBulkDeleting(false)
-    }
-  }
 
   function addTags(rawValue: string) {
     const additions = normalizeTags(rawValue)
@@ -1671,176 +1122,101 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
         <div className={['knowledge-workarea', notesCollapsed && 'notes-collapsed', mobileListView && 'mobile-list-view', isEmptyFolderSelection && 'empty-folder-selection', expandedEditorOpen && 'editor-expanded-workarea'].filter(Boolean).join(' ')}>
           {expandedEditorOpen && <button type="button" className="editor-expanded-backdrop" onClick={() => setExpandedEditorOpen(false)} aria-label="关闭大屏编辑" />}
-          {(!isEmptyFolderSelection || mobileListView) && <section className="notes-panel" aria-label="笔记列表">
-            <div className="panel-heading">
-              <div className="notes-heading-label"><b>笔记列表</b><span>{visibleDocuments.length} 篇</span></div>
-              <div className="panel-heading-actions">
-                {visibleDocuments.length > 0 && <button
-                  type="button"
-                  className="panel-create-note-button"
-                  onClick={() => {
-                    setNoteSelectionMode((current) => !current)
-                    setSelectedNoteIds([])
-                    setShowBulkDeleteDialog(false)
-                  }}
-                  aria-pressed={noteSelectionMode}
-                  title={noteSelectionMode ? '退出批量选择' : '批量选择笔记'}
-                >
-                  {noteSelectionMode ? <><X size={13}/><span>退出</span></> : <><Check size={13}/><span>选择</span></>}
-                </button>}
-                <button type="button" className="panel-create-note-button" onClick={() => void createDocument()} title="新建笔记" aria-label="新建笔记">
-                  <FilePlus2 size={14}/><span>新建</span>
-                </button>
-                <button type="button" className="notes-collapse-button" onClick={() => { if (window.matchMedia('(max-width: 760px)').matches) { setMobileListView(false); setMobileSearchOpen(false) } else setNotesCollapsed(true) }} aria-label={mobileListView ? '返回笔记' : '折叠笔记列表'} title={mobileListView ? '返回笔记' : '折叠笔记列表'}>
-                  <ChevronLeft size={16}/>
-                </button>
-              </div>
-            </div>
-            {noteSelectionMode && <div className="notes-bulk-toolbar" role="group" aria-label="批量笔记操作">
-              <button type="button" className="notes-bulk-select-all" onClick={toggleVisibleNoteSelection} disabled={visibleDocuments.length === 0}>
-                {allVisibleNotesSelected ? '取消全选本页' : '全选当前页'}
-              </button>
-              <span className="notes-bulk-selection-count">{selectedNoteIds.length > 0 ? '已选择 ' + selectedNoteIds.length + ' 篇' : '尚未选择笔记'}</span>
-              <button
-                type="button"
-                className="notes-bulk-delete-button"
-                onClick={() => setShowBulkDeleteDialog(true)}
-                disabled={selectedNoteIds.length === 0 || bulkDeleting}
-              >
-                <Trash2 size={13}/><span>删除所选</span>
-              </button>
-            </div>}
-            {loading ? <div className="panel-placeholder"><span className="loading-dot"/>正在同步云端内容…</div> :
-              isSearchActive && searchIndexLoading ? <div className="panel-placeholder"><span className="loading-dot"/>正在按需读取笔记正文以完成全文搜索…</div> :
-              isSearchActive && searchIndexError ? <div className="notes-empty"><div className="empty-icon"><Search size={23}/></div><b>全文搜索暂不可用</b><p>{searchIndexError}</p><p>清空搜索词后重新输入，可以再次尝试。</p></div> :
-              visibleDocuments.length === 0 ?
-                <div className="notes-empty"><div className="empty-icon"><FileText size={23}/></div><b>{searchQuery ? '没有找到相关笔记' : filterMode === 'favorites' ? '还没有收藏笔记' : filterMode === 'archived' ? '暂无归档笔记' : filterMode === 'tag' ? '这个标签下暂无笔记' : '这里还没有笔记'}</b><p>{searchQuery ? '试试其他关键词。' : filterMode === 'archived' ? '归档的笔记会显示在这里。' : filterMode === 'tag' ? '为笔记添加这个标签后，它们会出现在这里。' : '新建一篇笔记，开始沉淀你的知识。'}</p>{!searchQuery && filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={15}/>新建第一篇</button>}</div> : <>
-                <div className="notes-list">{pagedDocuments.map((document) => {
-                  const folderName = folders.find((folder) => folder.id === document.folder_id)?.name ?? '未分类'
-                  const noteSelected = selectedNoteIds.includes(document.id)
-                  const rowClasses = [
-                    selectedDocumentId === document.id ? 'active' : '',
-                    noteSelected ? 'is-bulk-selected' : '',
-                  ].filter(Boolean).join(' ')
-                  const preview = isSearchActive
-                    ? searchTextById?.[document.id]
-                    : previewTexts[document.id]?.version === document.version
-                      ? previewTexts[document.id]?.text
-                      : undefined
-                  const fallbackPreview = previewLoadingIds.includes(document.id) ? '正在加载预览…' : undefined
-                  return <div className={rowClasses ? 'note-item-row ' + rowClasses : 'note-item-row'} key={document.id}>
-                    {noteSelectionMode && <button
-                      type="button"
-                      className={noteSelected ? 'note-select-button selected' : 'note-select-button'}
-                      onClick={() => toggleNoteSelection(document.id)}
-                      aria-pressed={noteSelected}
-                      aria-label={(noteSelected ? '取消选择：' : '选择：') + (document.title || '未命名笔记')}
-                      title={noteSelected ? '取消选择' : '选择笔记'}
-                    >
-                      <span>{noteSelected ? <Check size={12}/> : null}</span>
-                    </button>}
-                    <button className="note-item" onClick={() => {
-                      if (noteSelectionMode) toggleNoteSelection(document.id)
-                      else void selectDocument(document.id)
-                    }} aria-pressed={noteSelectionMode ? noteSelected : undefined}>
-                      <b className="note-item-title">{document.title || '未命名笔记'}</b>
-                      <p className="note-item-preview">{getDocumentPreviewText(document, preview || fallbackPreview)}</p>
-                      <div className="note-item-meta">
-                        <span className="note-item-folder" title={folderName}>{folderName}</span>
-                        <time dateTime={document.updated_at}>{formatDate(document.updated_at)}</time>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      className={document.is_pinned ? 'note-pin-button is-pinned' : 'note-pin-button'}
-                      onClick={() => void togglePinned(document.id)}
-                      disabled={pinningDocumentIds.includes(document.id)}
-                      aria-label={document.is_pinned ? '取消置顶笔记：' + document.title : '置顶笔记：' + document.title}
-                      title={document.is_pinned ? '取消置顶' : '置顶笔记'}
-                    >
-                      <Pin size={14} fill={document.is_pinned ? 'currentColor' : 'none'}/>
-                    </button>
-                  </div>
-                })}</div>
-                {visibleDocuments.length > pagedDocuments.length && <button
-                  type="button"
-                  className="notes-load-more"
-                  onClick={() => setVisibleNoteLimit((current) => current + 30)}
-                >加载更多笔记（还有 {visibleDocuments.length - pagedDocuments.length} 篇）</button>}
-              </>}
-          </section>}
+          {(!isEmptyFolderSelection || mobileListView) && <KnowledgeNoteListPanel
+            loading={loading}
+            searchQuery={searchQuery}
+            isSearchActive={isSearchActive}
+            searchIndexLoading={searchIndexLoading}
+            searchIndexError={searchIndexError}
+            filterMode={filterMode}
+            visibleDocuments={visibleDocuments}
+            pagedDocuments={pagedDocuments}
+            folders={folders}
+            previewTexts={previewTexts}
+            searchTextById={searchTextById}
+            previewLoadingIds={previewLoadingIds}
+            selectedDocumentId={selectedDocumentId}
+            noteSelectionMode={noteSelectionMode}
+            selectedNoteIds={selectedNoteIds}
+            allVisibleNotesSelected={allVisibleNotesSelected}
+            pinningDocumentIds={pinningDocumentIds}
+            bulkDeleting={bulkDeleting}
+            mobileListView={mobileListView}
+            onToggleSelectionMode={() => {
+              setNoteSelectionMode((current) => !current)
+              setSelectedNoteIds([])
+              setShowBulkDeleteDialog(false)
+            }}
+            onCreateDocument={(openAfterCreate) => { void createDocument(openAfterCreate) }}
+            onCollapse={() => {
+              if (window.matchMedia('(max-width: 760px)').matches) {
+                setMobileListView(false)
+                setMobileSearchOpen(false)
+              } else {
+                setNotesCollapsed(true)
+              }
+            }}
+            onToggleVisibleSelection={toggleVisibleNoteSelection}
+            onRequestBulkDelete={() => setShowBulkDeleteDialog(true)}
+            onToggleNoteSelection={toggleNoteSelection}
+            onSelectDocument={(documentId) => { void selectDocument(documentId) }}
+            onTogglePinned={(documentId) => { void togglePinned(documentId) }}
+            onLoadMore={() => setVisibleNoteLimit((current) => current + 30)}
+          />}
 
-          <section className="editor-panel">
-            {activeDocument ? <>
-              <div
-                className={['note-editor', expandedEditorOpen && 'editor-expanded'].filter(Boolean).join(' ')}
-                ref={noteEditorRef}
-                role={expandedEditorOpen ? 'dialog' : undefined}
-                aria-modal={expandedEditorOpen ? true : undefined}
-                aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
-              >
-                <div className={notesCollapsed && !hideEmptyListNavigation ? 'note-title-row has-list-expander' : 'note-title-row'} role="group" aria-label="笔记标题、分类、标签与操作">
-                  {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/></button>}
-                  <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
-                  <div className="note-controls-row">
-                    <div className="note-title-properties" aria-label="分类与标签">
-                      <label className="statusbar-folder note-header-folder" title="笔记分类">
-                        <Folder size={13} aria-hidden="true"/>
-                        <select className="note-header-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
-                          <option value="">未分类</option>
-                          {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
-                        </select>
-                      </label>
-                      <span className="note-property-separator" aria-hidden="true">·</span>
-                      <div className={statusbarTagsExpanded ? 'note-header-tags statusbar-tags expanded' : 'note-header-tags statusbar-tags'} aria-label="笔记标签">
-                        <div className="note-header-tag-list" aria-label="标签列表">
-                          {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
-                        </div>
-                        {statusbarTagDisplay.canExpand && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={statusbarTagsExpanded} aria-label={statusbarTagsExpanded ? '收起其余标签' : '查看其余 ' + statusbarTagDisplay.remainingCount + ' 个标签'} title={statusbarTagsExpanded ? '收起标签' : '还有 ' + statusbarTagDisplay.remainingCount + ' 个标签'}>{statusbarTagsExpanded ? '收起' : '+' + statusbarTagDisplay.remainingCount}</button>}
-                        <input className="note-header-tag-input" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
-                      </div>
-                    </div>
-                    <div className="note-title-tools">
-                      <div className="note-header-actions" aria-label="笔记操作">
-                        <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} type="button" onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={15} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
-                        <button className="note-header-action-button" type="button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}><Archive size={14} aria-hidden="true"/><span>{activeDocument.is_archived ? '恢复' : '归档'}</span></button>
-                        <button className="note-header-action-button danger" type="button" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={14} aria-hidden="true"/><span>删除</span></button>
-                        {localDraftAvailable && !showLocalDraftToast && <button className="note-header-action-button local-draft" type="button" onClick={restoreLocalDraft} aria-label="恢复本机草稿" title="恢复本机草稿"><Clock3 size={14} aria-hidden="true"/><span>草稿</span></button>}
-                        {conflict
-                          ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={15}/></button>
-                          : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
-                      </div>
-                      <div className="note-title-utility-actions" aria-label="编辑器工具">
-                        <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <Suspense fallback={<div className="tiptap-loading" role="status">正在加载编辑器…</div>}>
-                  <KnowledgeEditor
-                    client={client} userId={userId} documentId={activeDocument.id} editorReloadKey={editorReloadKey} content={contentJson}
-                  mediaUploading={mediaUploading}
-                  onInsertImages={(files, selection, editor) => { void insertMediaFiles(files, 'image', selection, editor) }}
-                  onInsertAttachments={(files, selection, editor) => { void insertMediaFiles(files, 'attachment', selection, editor) }}
-                  onChange={(value) => {
-                    if (selectedDocumentIdRef.current === activeDocument.id) setContentJson(value)
-                  }}
-                    onEditorReady={handleEditorReady}/>
-                </Suspense>
-                <AttachmentsPanel
-                  key={activeDocument.id + ':' + editorReloadKey}
-                  client={client}
-                  userId={userId}
-                  documentId={activeDocument.id}
-                  content={contentJson}
-                  refreshKey={attachmentRefreshKey}
-                  isOnline={isOnline}
-                  onNotify={notify}
-                  onRemoveEmbeddedMedia={removeEmbeddedMediaFromAttachments}
-                />
-              </div>
-            </> : activeDocumentLoading || selectedDocumentId ? <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{activeDocumentLoading ? '正在加载笔记正文…' : '暂时无法加载这篇笔记'}</h2><p>{activeDocumentLoading ? '正文会在打开笔记时按需读取。' : '请检查网络连接后重新选择笔记。'}</p></div> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
-          </section>
+          <KnowledgeDocumentEditorPanel
+            client={client}
+            userId={userId}
+            activeDocument={activeDocument}
+            activeDocumentLoading={activeDocumentLoading}
+            filterMode={filterMode}
+            selectedDocumentId={selectedDocumentId}
+            title={title}
+            contentJson={contentJson}
+            tags={tags}
+            folders={folders}
+            tagInput={tagInput}
+            statusbarTagDisplay={statusbarTagDisplay}
+            statusbarTagsExpanded={statusbarTagsExpanded}
+            notesCollapsed={notesCollapsed}
+            hideEmptyListNavigation={hideEmptyListNavigation}
+            expandedEditorOpen={expandedEditorOpen}
+            noteEditorRef={noteEditorRef}
+            expandEditorButtonRef={expandEditorButtonRef}
+            editorReloadKey={editorReloadKey}
+            mediaUploading={mediaUploading}
+            saving={saving}
+            hasChanges={hasChanges}
+            recoveryPending={recoveryPending}
+            conflict={conflict}
+            isOnline={isOnline}
+            localDraftAvailable={localDraftAvailable}
+            showLocalDraftToast={showLocalDraftToast}
+            onToggleNotesCollapsed={() => setNotesCollapsed(false)}
+            onTitleChange={setTitle}
+            onTagsChange={setTags}
+            onTagInputChange={setTagInput}
+            onAddTags={addTags}
+            onToggleAllTags={() => setShowAllStatusTags((value) => !value)}
+            onMoveDocument={(folderId) => { void moveDocument(folderId) }}
+            onToggleFavorite={() => { void toggleFavorite() }}
+            onToggleArchive={() => { void toggleArchive() }}
+            onDeleteDocument={() => { void deleteDocument() }}
+            onRestoreLocalDraft={restoreLocalDraft}
+            onLoadCloudVersion={() => { void loadCloudVersion() }}
+            onPersistDraft={persistDraft}
+            onToggleExpandedEditor={() => setExpandedEditorOpen((open) => !open)}
+            onInsertImages={(files, selection, editor) => { void insertMediaFiles(files, 'image', selection, editor) }}
+            onInsertAttachments={(files, selection, editor) => { void insertMediaFiles(files, 'attachment', selection, editor) }}
+            onContentChange={(value) => {
+              if (selectedDocumentIdRef.current === activeDocument?.id) setContentJson(value)
+            }}
+            onEditorReady={handleEditorReady}
+            attachmentRefreshKey={attachmentRefreshKey}
+            onNotify={notify}
+            onRemoveEmbeddedMedia={removeEmbeddedMediaFromAttachments}
+            onCreateDocumentFromEmpty={() => { void createDocument(window.matchMedia('(max-width: 760px)').matches) }}
+          />
         </div>
         <div className="knowledge-footnote">
           <span className="knowledge-footnote-storage"><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span>
@@ -1867,68 +1243,60 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </>}
     </main>
 
-    {mobileMoreOpen && <div className="mobile-more-layer">
-      <button type="button" className="mobile-more-backdrop" onClick={() => setMobileMoreOpen(false)} aria-label="关闭更多菜单"/>
-      <section className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="更多操作">
-        <div className="mobile-more-heading"><strong>更多</strong><button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="关闭"><X size={17}/></button></div>
-        <div className="mobile-more-account">
-          <span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span>
-          <div><strong>{session.user.email}</strong><small>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</small></div>
-        </div>
-        <button type="button" className="mobile-more-action" onClick={() => { setMobileMoreOpen(false); void (async () => {
+    <KnowledgeWorkspaceDialogs
+      client={client}
+      userId={userId}
+      userEmail={session.user.email}
+      isOnline={isOnline}
+      mobileMoreOpen={mobileMoreOpen}
+      onCloseMobileMore={() => setMobileMoreOpen(false)}
+      onOpenDataManagerFromMore={() => {
+        setMobileMoreOpen(false)
+        void (async () => {
           const saved = activeModule === 'daily'
             ? (dailyPersistRef.current ? await dailyPersistRef.current() : true)
             : await persistDraft()
           if (saved) setShowDataDialog(true)
-        })() }}><ShieldCheck size={18}/><span>数据与备份</span></button>
-        <button type="button" className="mobile-more-action danger" onClick={() => { setMobileMoreOpen(false); void signOut() }}><LogOut size={18}/><span>退出账号</span></button>
-      </section>
-    </div>}
-
-    {showDataDialog && <Suspense fallback={<div className="dialog-backdrop data-manager-backdrop" role="presentation"><section className="data-manager-dialog" role="status">正在加载数据与备份…</section></div>}>
-      <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => {
-      await refresh(true)
-      try {
-        await clearDailyOfflineDrafts(userId)
-      } catch {
-        setNotice('云端数据已处理，但本机日常记录草稿未能清理；请留意本机草稿恢复提示。')
-      }
-      clearAllDocumentDrafts()
-      setEditorReloadKey((current) => current + 1)
-      clearAllDocumentStatuses()
-      setDailyReloadKey((current) => current + 1)
-      setError('')
-    }}/>
-    </Suspense>} 
-
-    {showBulkDeleteDialog && <div className="dialog-backdrop bulk-delete-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkDeleting) setShowBulkDeleteDialog(false) }}>
-      <section className="folder-dialog bulk-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title" aria-describedby="bulk-delete-description">
-        <div className="dialog-heading">
-          <div className="dialog-icon bulk-delete-icon"><Trash2 size={19}/></div>
-          <button type="button" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting} aria-label="关闭"><X size={18}/></button>
-        </div>
-        <h2 id="bulk-delete-title">永久删除 {selectedNotesForDeletion.length} 篇笔记？</h2>
-        <p id="bulk-delete-description">所选笔记、云端附件和本机草稿将一并删除，且无法恢复。</p>
-        {selectedNotesForDeletion.some((document) => document.id === selectedDocumentId) && <p className="bulk-delete-current-warning">包含当前打开的笔记，其未保存修改也会一并删除。</p>}
-        <div className="dialog-actions">
-          <button type="button" className="dialog-cancel" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting}>再检查一下</button>
-          <button type="button" className="bulk-delete-confirm" onClick={() => void confirmDeleteSelectedNotes()} disabled={bulkDeleting || selectedNotesForDeletion.length === 0}>
-            {bulkDeleting ? '正在删除…' : '永久删除 ' + selectedNotesForDeletion.length + ' 篇'}
-          </button>
-        </div>
-      </section>
-    </div>}
-
-    {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
-      <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
-        <div className="dialog-heading"><div className="dialog-icon"><FolderPlus size={19}/></div><button onClick={() => setShowFolderDialog(false)} aria-label="关闭"><X size={18}/></button></div>
-        <h2 id="folder-dialog-title">{editingFolderId ? '重命名文件夹' : '创建文件夹'}</h2><p>{editingFolderId ? '修改文件夹名称，不会影响其中的笔记。' : '用文件夹整理不同主题的笔记。'}</p>
-        <form onSubmit={createFolder}>
-          <label htmlFor="folder-name">文件夹名称</label>
-          <input id="folder-name" autoFocus maxLength={60} value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="例如：工作、阅读、灵感" required/>
-          <div className="dialog-actions"><button type="button" className="dialog-cancel" onClick={() => { setShowFolderDialog(false); setEditingFolderId(null); setFolderName('') }}>取消</button><button type="submit" className="dialog-confirm" disabled={folderBusy || !folderName.trim()}>{folderBusy ? '正在保存…' : editingFolderId ? '保存名称' : '创建文件夹'}</button></div>
-        </form>
-      </section>
-    </div>}
+        })()
+      }}
+      onSignOut={() => {
+        setMobileMoreOpen(false)
+        void signOut()
+      }}
+      showDataDialog={showDataDialog}
+      onCloseDataDialog={() => setShowDataDialog(false)}
+      onNotify={notify}
+      onDataRestored={async () => {
+        await refresh(true)
+        try {
+          await clearDailyOfflineDrafts(userId)
+        } catch {
+          setNotice('云端数据已处理，但本机日常记录草稿未能清理；请留意本机草稿恢复提示。')
+        }
+        clearAllDocumentDrafts()
+        setEditorReloadKey((current) => current + 1)
+        clearAllDocumentStatuses()
+        setDailyReloadKey((current) => current + 1)
+        setError('')
+      }}
+      showBulkDeleteDialog={showBulkDeleteDialog}
+      selectedNotesForDeletion={selectedNotesForDeletion}
+      selectedDocumentId={selectedDocumentId}
+      bulkDeleting={bulkDeleting}
+      onCloseBulkDeleteDialog={() => setShowBulkDeleteDialog(false)}
+      onConfirmBulkDelete={() => { void confirmDeleteSelectedNotes() }}
+      showFolderDialog={showFolderDialog}
+      editingFolderId={editingFolderId}
+      folderName={folderName}
+      folderBusy={folderBusy}
+      onCloseFolderDialog={() => setShowFolderDialog(false)}
+      onFolderNameChange={setFolderName}
+      onSubmitFolder={createFolder}
+      onCancelFolderDialog={() => {
+        setShowFolderDialog(false)
+        setEditingFolderId(null)
+        setFolderName('')
+      }}
+    />
   </div>
 }
