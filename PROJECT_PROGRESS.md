@@ -969,7 +969,7 @@ v0.1.0 内置更新器存在缺陷，旧版用户的首次迁移需手动从 [v0
 - [x] 最新 main artifact 为 `17414984585`，run `50747825983`，大小 3,164,397 bytes，保留至 2027-01-04 15:07:28（Asia/Singapore）。下载外层 Actions ZIP 后，需取出内部版本化便携 ZIP 与 SHA-256 sidecar，并解压内层 ZIP 使用。
 - [x] PR #46 的 README / HANDOFF / PROJECT_PROGRESS / WINDOWS_PORTABLE 和包内 README 已更新；Windows workflow 对 `docs/windows-portable/**` 与 main push 的 `tests/**` 路径触发遗漏已修复。
 - [ ] 真实 Windows 10 22H2 / Windows 11 设备端到端验收仍未完成：真实登录、私有 Realtime topic、Web ↔ EXE 双向编辑、附件标准/TUS 上传续传、原生 ZIP Open/Save、app-data 升级保留与重置回滚、中文/空格/外接磁盘路径及长时间运行。
-- [ ] 正式 GitHub Release、代码签名、安装器、自动更新与内置 WebView2 Runtime 仍未实现；当前版本仍是 `0.1.0` development artifact。
+- [历史快照，已由 Stage 71 更新] 截至 Stage 70（2026-12-21），当时尚无正式 GitHub Release，版本仍为 `0.1.0` development artifact；v0.1.1 已于 2026-12-22 正式发布。
 - [x] 未修改 Supabase production project、Auth settings、schema/migrations、RLS、Storage/Realtime policy 或用户数据。
 
 此阶段完成了合并后 CI 和产物核验；CI 的成功不能替代真实 Windows 设备验收。Windows 实机测试应使用专用测试笔记与已验证备份，避免对生产知识内容进行破坏性测试。
