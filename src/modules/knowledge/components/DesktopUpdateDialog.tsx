@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle2, Download, RefreshCw, ShieldCheck, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Download, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { DesktopInvoke } from '../services/desktopBackupFiles'
 
 type UpdateCheckResult = {
