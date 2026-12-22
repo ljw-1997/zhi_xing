@@ -104,6 +104,27 @@ jobs:
       - name: Run Windows temporary-file replacement tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
 
+      - name: Validate embedded updater PowerShell syntax
+        shell: pwsh
+        run: |
+          $source = Get-Content -LiteralPath "src-tauri/src/main.rs" -Raw
+          $pattern = 'const PORTABLE_UPDATE_POWERSHELL: &str = r#"\r?\n(?<script>[\s\S]*?)\r?\n"#;'
+          $match = [regex]::Match($source, $pattern)
+          if (-not $match.Success) {
+            throw "Unable to locate the embedded portable updater PowerShell script."
+          }
+          $scriptPath = Join-Path $env:RUNNER_TEMP "portable-updater-validation.ps1"
+          [System.IO.File]::WriteAllText($scriptPath, $match.Groups["script"].Value, [System.Text.UTF8Encoding]::new($false))
+          $tokens = $null
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) {
+            $messages = $parseErrors | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }
+            throw "Embedded updater PowerShell syntax error(s): $($messages -join '; ')"
+          }
+          "Embedded updater PowerShell syntax check passed." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+
       - name: Assemble portable ZIP, standalone updater executable and checksums
         shell: pwsh
         env:

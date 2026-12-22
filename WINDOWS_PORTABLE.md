@@ -1,6 +1,6 @@
 # 知行 Windows 便携版
 
-状态：Phase 1 的签名 Release 流水线已合并到 main。当前分支实现 Phase 2 的桌面内手动更新检查、签名验证、EXE 下载、独立辅助进程替换及失败回滚；仍需配置更新公钥变量、通过本分支 CI，并完成 Windows 10/11 实机验收。尚未创建正式 Release。
+状态（2026-12-22）：v0.1.0 已作为首个 Minisign Ed25519 签名 stable Release 发布。现正修复应用内更新检查脚本，并准备 v0.1.1；在该修复通过 Windows PowerShell 语法检查、CI 和实机验证前，不应依赖 v0.1.0 的应用内检查更新功能。
 
 ## 当前开发快照（2026-12-22）
 
@@ -138,7 +138,7 @@ $secretBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\zhi-xing-up
 
 Minisign Ed25519 用于让知行客户端验证“更新文件来自受信任的发布密钥且未被篡改”。它不是 Windows Authenticode 代码签名。因此 release-manifest.json 中的 digitally_signed 仍为 false，Windows SmartScreen 仍可能提示未知发布者；本阶段不购买代码签名证书。
 
-本阶段不生成版本标签、不发布当前 0.1.0，也不启用应用内自动更新。待客户端检查/验证流程、独立更新辅助程序、回滚逻辑和真实 Windows 设备验收完成后，再发布首个供更新器使用的稳定版本。
+v0.1.0 已发布并包含签名发布资产；其内置 PowerShell 更新检查脚本存在运行时缺陷，后续修复通过单独的 v0.1.1 版本交付。创建 v0.1.1 标签前，必须确认 PowerShell 语法 CI、正式签名流水线和 Windows 实机检查均通过。
 
 **数据目录保护：** Release 构建只将新 EXE 作为独立资产；自动更新实施阶段必须只替换 EXE，严禁删除、覆盖、重命名或重新创建现有 app-data。更新失败时保留旧 EXE 供回滚。
 

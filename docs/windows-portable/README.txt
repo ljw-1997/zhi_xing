@@ -6,14 +6,14 @@
 - 打开 GitHub 仓库 Actions → “Build Windows portable application”，选择最新一次针对 main 分支且成功的运行。
 - 在运行页面底部 Artifacts 区域下载 zhi-xing-windows-x64-portable。GitHub Actions artifact 默认保留 14 天。
 - Actions 下载的文件是外层归档 ZIP。先解压外层归档，取出其中版本化的 zhi-xing-windows-x64-portable-v*.zip 和同名 .sha256，再解压内部便携 ZIP。
-- PR 构建仅用于临时测试；main 分支构建是短期开发 Artifact，默认保留 14 天。正式版本通过 GitHub Releases 发布，下载资产包括版本化 EXE、完整 ZIP、latest.json 和 Minisign 签名文件。当前仓库可能仍处于发布流水线准备阶段，是否已有正式版本请以 GitHub Releases 页面为准。
+- PR 构建仅用于临时测试；main 分支构建是短期开发 Artifact，默认保留 14 天。正式版本通过 GitHub Releases 发布，下载资产包括版本化 EXE、完整 ZIP、latest.json 和 Minisign 签名文件。正式版本通过 GitHub Releases 发布；请以 Releases 页面上的最新 stable 版本为准。
 
 版本与文件完整性
-- ZIP 名称包含应用版本，例如 zhi-xing-windows-x64-portable-v0.1.0.zip。
+- ZIP 名称包含应用版本，例如 zhi-xing-windows-x64-portable-v0.1.1.zip。
 - ZIP 内使用 ASCII 文件名 `README.txt`、`release-manifest.json` 和 `app-data/`，以避免不同 Windows 解压器/代码页对中文 ZIP 条目名的误解码；`README.txt` 正文保留中文。release-manifest.json 记录应用版本、Windows x64 目标、源分支 commit、实际构建 commit、Actions 运行编号、构建时间、WebView2 前置条件及签名方案。
-- 正式 Release 的 EXE、ZIP 和 latest.json 会各自附带 .minisig。应用内更新器（尚在后续开发阶段）必须使用嵌入应用的 Minisign 公钥验证签名，不能只相信下载 URL 或 SHA-256。Minisign 验证是更新来源校验，不是 Windows Authenticode 发布者签名。
+- 正式 Release 的 EXE、ZIP 和 latest.json 会各自附带 .minisig。应用内更新器必须使用嵌入应用的 Minisign 公钥验证签名，不能只相信下载 URL 或 SHA-256。Minisign 验证是更新来源校验，不是 Windows Authenticode 发布者签名。
 - ZIP 同目录提供同名 .sha256 文件。发布/转移前可在 PowerShell 中运行：
-  Get-FileHash .\zhi-xing-windows-x64-portable-v0.1.0.zip -Algorithm SHA256
+  Get-FileHash .\zhi-xing-windows-x64-portable-v0.1.1.zip -Algorithm SHA256
   将输出的 Hash 与 .sha256 文件中的值逐字符比对；不一致时不要运行该 ZIP。
 - release-manifest.json 的 release_channel 为 development-artifact 表示临时 CI 构建；stable 表示正式 tag 构建。无论哪种都不代表程序已通过 Windows 10 / 11 实机验收。
 
@@ -37,4 +37,4 @@
 运行环境
 本版本依赖 Windows 上的 Microsoft Edge WebView2 Evergreen Runtime，且不会把 WebView2 Runtime 打包进 ZIP。若启动失败并提示缺少 WebView2，请从微软官方渠道安装 WebView2 Runtime。
 
-当前 EXE 没有 Windows Authenticode 发布者签名，Windows SmartScreen 仍可能提示未知发布者。SHA-256 用于核对文件完整性；Minisign 用于验证官方 Release 资产及其来源，二者用途不同。开发分支已加入桌面内手动检查、Minisign 清单/EXE 验证、下载及独立辅助进程替换/回滚。正式更新需要在构建前配置 PORTABLE_UPDATE_PUBLIC_KEY，并在 GitHub Actions 配置 PORTABLE_UPDATE_SIGNING_KEY_B64；当前没有正式 Release，Windows 10/11 实机验收也未完成。更新只替换 EXE，不应触碰 app-data。
+当前 EXE 没有 Windows Authenticode 发布者签名，Windows SmartScreen 仍可能提示未知发布者。SHA-256 用于核对文件完整性；Minisign 用于验证官方 Release 资产及其来源，二者用途不同。开发分支已加入桌面内手动检查、Minisign 清单/EXE 验证、下载及独立辅助进程替换/回滚。正式更新需要在构建前配置 PORTABLE_UPDATE_PUBLIC_KEY，并在 GitHub Actions 配置 PORTABLE_UPDATE_SIGNING_KEY_B64；正式 Release 使用 Minisign Ed25519 验证官方更新来源；这不等同于 Windows Authenticode 发布者签名。更新只替换 EXE，不应触碰 app-data。
