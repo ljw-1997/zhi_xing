@@ -72,7 +72,7 @@
 
 知行已提供 Windows x64 便携桌面开发构建，采用 Tauri 2 + WebView2，复用本仓库 React/Vite 前端与现有 Supabase 云端数据。桌面版不会替换网页版；两个入口分别保存登录会话和本机草稿，成功同步到云端的数据共享。
 
-当前已实现桌面外壳、专用 `app-data`、Windows 原生 ZIP 备份保存/恢复、Supabase 桌面 Origin 连通性检查、版本化 ZIP/manifest/SHA-256，以及跨设备笔记 Realtime 草稿协调。本分支新增了按 `vX.Y.Z` 标签触发的 GitHub Release 发布流程：构建独立 EXE 与完整 ZIP，生成 `latest.json`，并使用免费 Minisign Ed25519 对发布资产签名；合并后仍需配置 Actions 签名 Secret/Variable 才能正式发布。**当前尚无公开 GitHub Release，应用内自动检查、下载、EXE 替换及失败回滚尚未实现。** 尚未完成 Windows 10 22H2 / Windows 11 实机验收，也尚未完成真实双端编辑回归。运行要求系统提供 WebView2 Evergreen Runtime；Minisign 签名不等于 Windows Authenticode，SmartScreen 仍可能提示未知发布者。
+当前已实现桌面外壳、专用 `app-data`、Windows 原生 ZIP 备份保存/恢复、Supabase 桌面 Origin 连通性检查、版本化 ZIP/manifest/SHA-256，以及跨设备笔记 Realtime 草稿协调。本分支新增了按 `vX.Y.Z` 标签触发的 GitHub Release 发布流程：构建独立 EXE 与完整 ZIP，生成 `latest.json`，并使用免费 Minisign Ed25519 对发布资产签名；合并后仍需配置 Actions 签名 Secret/Variable 才能正式发布。**当前尚无公开 GitHub Release。当前开发分支已实现桌面内手动检查、Minisign 清单/EXE 签名验证、下载和独立辅助进程原子替换/回滚；仍需配置 PORTABLE_UPDATE_PUBLIC_KEY 与签名 Secret，并完成 Windows 10/11 实机验收。** 尚未完成 Windows 10 22H2 / Windows 11 实机验收，也尚未完成真实双端编辑回归。运行要求系统提供 WebView2 Evergreen Runtime；Minisign 签名不等于 Windows Authenticode，SmartScreen 仍可能提示未知发布者。
 
 下载最近一次成功构建：打开 [Windows 便携版 Actions](https://github.com/ljw-1997/zhi_xing/actions/workflows/windows-portable.yml)，进入最新成功的 `main` 构建，在页面底部 **Artifacts** 中下载 `zhi-xing-windows-x64-portable`。Actions artifact 保留 14 天；下载后先解压 Actions 外层包，再解压其中版本化的便携 ZIP，并用同目录 `.sha256` 校验。构建与实机验收状态见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
 
