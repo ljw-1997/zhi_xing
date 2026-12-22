@@ -276,7 +276,7 @@ jobs:
             $tamperedPath = Join-Path $workDir "probe-tampered.exe"
             Copy-Item $sourceExe.FullName $probePath
 
-            & $minisign.FullName -S -E -W -s $secretKeyPath -m $probePath -t "zhi-xing temporary CI signing smoke test"
+            & $minisign.FullName -S -E -s $secretKeyPath -m $probePath -t "zhi-xing temporary CI signing smoke test"
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$probePath.minisig")) {
               throw "Minisign failed to sign the portable executable."
             }
@@ -383,7 +383,7 @@ jobs:
               if (-not (Test-Path $asset)) {
                 throw "Required release asset is missing: $asset"
               }
-              & $env:MINISIGN_EXE -S -E -W -s $keyPath -m $asset -t "zhi-xing release $tag"
+              & $env:MINISIGN_EXE -S -E -s $keyPath -m $asset -t "zhi-xing release $tag"
               if ($LASTEXITCODE -ne 0) {
                 throw "Minisign failed to sign $asset."
               }
