@@ -34,6 +34,7 @@ export interface KnowledgeDocumentEditorPanelProps {
   userId: string
   activeDocument: KnowledgeDocument | null
   activeDocumentLoading: boolean
+  filterMode: WorkspaceFilterMode
   selectedDocumentId: string | null
   title: string
   contentJson: TiptapDocument
@@ -89,6 +90,7 @@ export interface KnowledgeDocumentEditorPanelProps {
   attachmentRefreshKey: number
   onNotify: (message: string, type: 'success' | 'error') => void
   onRemoveEmbeddedMedia: (path: string) => void
+  onCreateDocumentFromEmpty: () => void
 }
 
 export function KnowledgeDocumentEditorPanel({
@@ -96,6 +98,7 @@ export function KnowledgeDocumentEditorPanel({
   userId,
   activeDocument,
   activeDocumentLoading,
+  filterMode,
   selectedDocumentId,
   title,
   contentJson,
@@ -143,6 +146,7 @@ export function KnowledgeDocumentEditorPanel({
   attachmentRefreshKey,
   onNotify,
   onRemoveEmbeddedMedia,
+  onCreateDocumentFromEmpty,
 }: KnowledgeDocumentEditorPanelProps) {
   return <section className="editor-panel">
     {activeDocument ? <>
