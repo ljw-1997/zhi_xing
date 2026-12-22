@@ -6,7 +6,7 @@
 ### 仓库、提交与网页发布
 
 - 仓库：`ljw-1997/zhi_xing`（公开仓库），默认分支 `main`。
-- 当前 main：`0aa9baf0325c0438e5da27c0008f589d09903807`（PR #51 squash merge）；当前没有开放 PR。
+- 当前 main：`0aa9baf0325c0438e5da27c0008f589d09903807`（PR #51 squash merge）；PR #52 是当前文档校准 PR，开放等待 CI/合并。
 - 网页唯一生产托管：Cloudflare Pages 项目 `zhi-xing`，网址 <https://zhi-xing.pages.dev/>；生产分支 `main`、根路径 `/`、构建命令 `npm run build`、输出目录 `dist`，PR Preview 关闭。
 - 最新 Cloudflare production deployment：`58d6a838-c627-4add-9014-263011538c7c`，source commit 与当前 main 一致，build/deploy 均成功。
 - GitHub Actions 仅负责 Web CI 与 Windows 便携包构建；GitHub Pages publish workflow 已移除。项目所有者确认已在仓库设置执行旧站点 Unpublish；本轮未通过管理 API 独立复核。
