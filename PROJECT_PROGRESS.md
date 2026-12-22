@@ -1,13 +1,85 @@
 # 项目实施进度
 
-最后更新：2026-12-20（Asia/Taipei）
+最后更新：2026-12-22（Asia/Singapore）
+
+## 当前权威状态（2026-12-22，优先于下方历史阶段快照）
+
+### 总体结论
+
+知行已从最初的单用户知识库原型发展为包含知识库、日常记录、云端同步/冲突保护、离线草稿、附件与备份恢复、响应式手机网页，以及 Windows 便携桌面入口的个人信息管理应用。当前正式 Windows 版本为 **v0.1.1**；网页生产环境已部署到与该版本相同的 main 提交。
+
+- 仓库：[`ljw-1997/zhi_xing`](https://github.com/ljw-1997/zhi_xing)，生产分支 `main`。
+- 当前 main / v0.1.1 tag target：`9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`。
+- 正式 Windows Release：[`v0.1.1`](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)，已公开发布，不是开发 Artifact。
+- 网页生产站点：<https://zhi-xing.pages.dev/>，由 Cloudflare Pages 托管。
+- 手机入口：同一生产网址的响应式网页，与桌面浏览器共用前端代码；没有独立 Android APK / iOS IPA 或应用商店发布流水线。
+- 后端：继续使用现有 Supabase 项目，承担 Auth、PostgreSQL、Storage 和 Realtime；未因 v0.1.1 更新器修复而变更生产数据库或用户数据。
+
+### 从工程启动至今的主要里程碑
+
+1. **基础工程与身份接入（2026-12-17 起）**：建立 React + TypeScript + Vite 工程、Supabase Auth、个人账号模式、初始 profiles / RLS / 私有附件桶和 GitHub Actions 自动构建。早期网页曾使用 GitHub Pages，随后迁移为 Cloudflare Pages；当前唯一生产网页托管是 Cloudflare Pages。
+2. **知识库核心**：建立文件夹与笔记数据模型及 owner-scoped RLS；完成 CRUD、搜索、收藏、标签、归档/恢复、文件夹重命名、Tiptap 富文本、自动保存、版本号乐观锁和冲突提示。
+3. **离线、附件与数据安全**：加入按用户/笔记隔离的 IndexedDB 本机草稿；私有附件和正文内嵌图片/文件；50 MiB 单文件限制；大于 6 MiB 使用 TUS 分块续传；ZIP 备份、SHA-256 校验、恢复预览、覆盖恢复、数据重置与容量统计。
+4. **工作台与移动体验**：经过多个 Stage 的编辑器生命周期、单实例 toolbar/contenteditable、滚动/吸顶、状态栏、弹窗式大屏编辑和窄屏布局迭代；手机端采用单视图、文件抽屉、列表/搜索/更多入口，桌面端保留双栏工作台。
+5. **日常记录和生产权限加固（2026-12-20）**：新增每日一条的日常记录模块，支持月历、自动保存、版本冲突保护、IndexedDB 草稿及 ZIP v2 备份兼容；生产数据库收紧 API 表权限，并使用按用户授权的私有 Realtime Broadcast，事件只携带元数据。
+6. **Windows 便携桌面版（2026-12-21 起）**：新增 Tauri 2 + WebView2 外壳，共用 React/Vite 前端和 Supabase 云端数据；桌面会话、缓存和草稿与浏览器隔离；增加专用 `app-data`、受限 Rust IPC、原生 ZIP 保存/恢复、版本化便携包、manifest、SHA-256 和独立 Windows CI。
+7. **正式发布和更新器修复（2026-12-22）**：先发布 v0.1.0，随后发现内嵌 PowerShell 更新脚本运行时损坏，以及 Tauri 更新命令未注册。PR #57 修复脚本/错误呈现，PR #58 将 `check_portable_update` 与 `apply_portable_update` 注册到 Tauri invoke handler 并增加回归测试。最终发布 v0.1.1，修复后的“检查更新”已由用户在 Windows 测试构建上确认可正常运行。
+
+### 当前发布与部署核验
+
+| 项目 | 已核实结果 |
+|---|---|
+| v0.1.1 tag | 指向 main 提交 `9c90a3ec897b6b85f99bbcacc749b45fda29bc7f` |
+| PR #57 | 已合并；修复嵌入 PowerShell 脚本、校验正则及前端错误信息 |
+| PR #58 | 已合并；注册两个便携更新命令并增加 handler 回归断言 |
+| main Windows CI | [run 51006977148](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977148)，成功 |
+| main Web CI | [run 51006977262](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977262)，成功 |
+| v0.1.1 Windows Release workflow | [run 51010015481](https://github.com/ljw-1997/zhi_xing/actions/runs/51010015481)，成功 |
+| 正式签名/发布 job | `Sign and verify release assets` 与 `Publish verified GitHub Release` 均成功 |
+| Release 资产 | 9 项：latest.json、EXE、ZIP，以及三者各自的 Minisign 签名和 SHA-256 sidecar |
+| Cloudflare Pages | production deployment `213cc628-0187-41a4-bf72-77768367843b`，状态 success，source commit 与 main / v0.1.1 一致 |
+
+v0.1.1 正式 Release 使用 Minisign Ed25519 对 `latest.json`、EXE 和 ZIP 签名，并在发布 job 中逐项验签。该签名不是 Windows Authenticode；EXE 仍可能触发 SmartScreen 未知发布者提示。
+
+### 已实现的产品能力
+
+- 个人账号登录；公开注册关闭；云端笔记/文件夹及日常记录。
+- Tiptap 富文本、颜色/高亮/链接/对齐/列表/引用/代码/分隔线、正文图片与附件。
+- 自动保存、手动保存、快捷键、乐观锁、冲突保护、私有 Realtime 通知。
+- IndexedDB 本机离线草稿和人工确认恢复；本机草稿不跨设备同步，也未由应用加密。
+- 私有附件、签名 URL、ZIP/TXT/Office 等格式支持、TUS 大文件续传。
+- 完整 ZIP 备份、manifest/SHA-256 校验、恢复预览、覆盖恢复、双重确认重置和空间用量提示。
+- PC / 手机响应式工作台；另有 Windows x64 Tauri 便携桌面版与应用内手动更新检查。
+- Windows 便携目录包含独立 `app-data`；升级时应保留该目录。桌面版依赖系统 WebView2 Evergreen Runtime，不随包内置。
+
+### 已确认的用户验收与边界
+
+- 用户报告 Windows 便携测试构建可以启动、登录并检查既有云端数据。
+- 用户随后报告 v0.1.1 测试构建打开“检查更新”已正常；该反馈证明检查/清单读取链路可用，但**不等同于已完成正式 EXE 下载、替换、重启、失败回滚及 app-data 保留的全流程实机验收**。
+- 网页生产部署已由 Cloudflare Pages API 核验到当前 main 提交。手机端是同一网页的响应式布局；部署成功不等于 iOS Safari / Android Chrome 的触控、软键盘和视觉回归已全部完成。
+
+### 尚未完成的验收与限制
+
+- [ ] Windows 10 22H2 / Windows 11 实机完整验收：v0.1.1 正式签名资产下载、签名拒绝/篡改测试、EXE 原位替换、重启、20 秒启动观察、回滚及 `app-data` / 会话保留。
+- [ ] Windows WebView 与浏览器双端实时编辑验收：两个活动客户端互相修改笔记/日常记录、删除广播、并发编辑和本地草稿冲突处理。
+- [ ] Windows 原生 ZIP Open/Save 在中文/空格路径、非系统盘/可移动磁盘、同名覆盖、磁盘空间不足及 300 MiB 边界下的实机测试。
+- [ ] 在真实浏览器/设备完成附件标准上传、TUS 中断续传、图片预览与缩放、删除后 Storage 清理；完成 ZIP 备份/恢复故障演练。
+- [ ] iOS Safari 与 Android Chrome 的 320/360/390/430px 布局、软键盘、抽屉、弹窗、安全区、横竖屏和长文编辑验收。
+- [ ] 真实浏览器登录会话恢复、离线草稿恢复、弱网/冲突、日常记录、RLS 与私有 Realtime 的端到端验收。现有 CI / SQL 断言不能完全替代设备与真实会话验收。
+- [ ] 重新核查工程审计记录中提到的外部 `public.keepalive` 表和 `public.cleanup_keepalive()` 函数风险，确认其用途与后续处置；此前记录为项目外对象，未在审计时擅自修改。
+- [ ] 若未来需要原生手机 App，需单独规划 Android / iOS 构建、签名、分发与设备验收；当前没有 APK / IPA 发布链路。
+
+v0.1.0 内置更新器存在缺陷，旧版用户的首次迁移需手动从 [v0.1.1 Release](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1) 下载新版；更新便携程序时先完全退出应用，只替换程序文件并保留既有 `app-data`。之后版本再使用修复后的应用内检查/更新机制。应用内更新由用户主动触发，不是后台静默更新。
+
+---
+
 
 ## 已确认决策
 
 - [x] 纯个人单用户模式。
 - [x] 公开仓库 ljw-1997/zhi_xing。
 - [x] Supabase 项目 zhi_xing（nmaljzkxfaqnmwkdhscg）。
-- [x] GitHub Pages；不使用 Cloudflare。
+- [x] Cloudflare Pages 是唯一网页生产托管；GitHub Pages 仅为历史阶段使用，不再作为生产站点。
 - [x] React + TypeScript + Vite。
 - [x] Supabase Auth + RLS；前端只使用 Publishable Key。
 - [x] Supabase Auth 的 Leaked Password Protection 告警按项目所有者决策接受（当前使用 Free 方案，暂不启用）；不作为项目待办或发布阻塞项。
@@ -901,3 +973,33 @@
 - [x] 未修改 Supabase production project、Auth settings、schema/migrations、RLS、Storage/Realtime policy 或用户数据。
 
 此阶段完成了合并后 CI 和产物核验；CI 的成功不能替代真实 Windows 设备验收。Windows 实机测试应使用专用测试笔记与已验证备份，避免对生产知识内容进行破坏性测试。
+
+
+## Stage 71 — v0.1.1 正式发布、更新器修复与网页生产同步（2026-12-22）
+
+### 更新器缺陷修复
+
+- [x] PR #57 合并（merge commit `68be5951b10ff0ed66ea5cdddbdab1d7df2e56e8`）：清理嵌入 `PORTABLE_UPDATE_POWERSHELL` 字符串中误混入的 Rust 代码，修复校验正则，并让更新弹窗显示 Tauri string / object.message 错误。
+- [x] PR #58 合并（merge commit `9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`）：将 `check_portable_update` 与 `apply_portable_update` 纳入 `tauri::generate_handler!`，并新增测试断言验证实际注册表包含这两个命令。
+- [x] Windows CI 增加 PowerShell AST parser 检查；PR 和 main Windows 构建均通过。
+- [x] 用户在 Windows v0.1.1 测试构建上确认“检查更新”正常。正式替换/回滚流程仍列入待验收，不将检查成功等同于更新安装成功。
+
+### v0.1.1 正式发布
+
+- [x] 更新版本元数据至 0.1.1（package.json / lockfile、Tauri、Cargo）。
+- [x] 将 tag `v0.1.1` 推送至远端，目标提交为 `9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`。
+- [x] Windows release workflow run `51010015481` 完成成功；Windows 构建与 `Sign and publish Windows portable release` job 均通过。
+- [x] 对 `latest.json`、EXE、ZIP 执行 Minisign Ed25519 签名和公钥验证；GitHub Release 已从草稿发布为正式版本，包含 9 个资产。
+- [x] [v0.1.1 Release 页面](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1) 已公开可访问。
+
+### 网页与手机浏览器发布
+
+- [x] main Web CI run `51006977262` 成功。
+- [x] Cloudflare Pages production deployment `213cc628-0187-41a4-bf72-77768367843b` 成功，部署 commit 与 v0.1.1 相同。
+- [x] 手机浏览器继续访问同一 Cloudflare Pages URL，使用同一响应式前端，无独立手机网页发布链路。
+- [ ] iOS Safari / Android Chrome 的物理设备触控、软键盘、安全区和窄屏端到端验收仍需完成。
+
+### 本阶段影响边界
+
+- [x] 本阶段更新器修复及发布没有新增 Supabase migration，没有更改 Auth、RLS、Storage policy、Realtime policy 或个人数据。
+- [x] 继续保留桌面端专用 `app-data` 和最小 Tauri IPC 边界；禁止更新时删除或覆盖 `app-data`。
