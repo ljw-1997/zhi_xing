@@ -255,14 +255,15 @@ jobs:
             }
 
             Expand-Archive -Path $archivePath -DestinationPath $extractPath -Force
-            $minisign = Get-ChildItem -Path $extractPath -Filter "minisign.exe" -File -Recurse | Select-Object -First 1
-            if ($null -eq $minisign) {
-              throw "Pinned Minisign archive does not contain minisign.exe."
+            # This archive also contains ARM64; the GitHub runner and build target are x86_64.
+            $minisignPath = Join-Path $extractPath "minisign-win64/x86_64/minisign.exe"
+            if (-not (Test-Path $minisignPath)) {
+              throw "Pinned Minisign archive is missing its Windows x86_64 binary: $minisignPath"
             }
 
             $secretKeyPath = Join-Path $workDir "smoke.key"
             $publicKeyPath = Join-Path $workDir "smoke.pub"
-            & $minisign.FullName -G -E -W -s $secretKeyPath -p $publicKeyPath
+            & $minisignPath -G -E -W -s $secretKeyPath -p $publicKeyPath
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path $secretKeyPath) -or -not (Test-Path $publicKeyPath)) {
               throw "Unable to generate a temporary Ed25519 key pair."
             }
@@ -276,11 +277,11 @@ jobs:
             $tamperedPath = Join-Path $workDir "probe-tampered.exe"
             Copy-Item $sourceExe.FullName $probePath
 
-            & $minisign.FullName -S -E -s $secretKeyPath -m $probePath -t "zhi-xing temporary CI signing smoke test"
+            & $minisignPath -S -E -s $secretKeyPath -m $probePath -t "zhi-xing temporary CI signing smoke test"
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$probePath.minisig")) {
               throw "Minisign failed to sign the portable executable."
             }
-            & $minisign.FullName -V -E -m $probePath -x "$probePath.minisig" -p $publicKeyPath -q
+            & $minisignPath -V -E -m $probePath -x "$probePath.minisig" -p $publicKeyPath -q
             if ($LASTEXITCODE -ne 0) {
               throw "Minisign could not verify its own Ed25519 signature."
             }
@@ -288,7 +289,7 @@ jobs:
             [byte[]]$tamperedBytes = [System.IO.File]::ReadAllBytes($probePath)
             $tamperedBytes[0] = $tamperedBytes[0] -bxor 1
             [System.IO.File]::WriteAllBytes($tamperedPath, $tamperedBytes)
-            & $minisign.FullName -V -E -m $tamperedPath -x "$probePath.minisig" -p $publicKeyPath -q
+            & $minisignPath -V -E -m $tamperedPath -x "$probePath.minisig" -p $publicKeyPath -q
             if ($LASTEXITCODE -eq 0) {
               throw "Minisign unexpectedly accepted a tampered executable."
             }
@@ -344,11 +345,12 @@ jobs:
           }
 
           Expand-Archive -Path $archivePath -DestinationPath $extractPath -Force
-          $minisign = Get-ChildItem -Path $extractPath -Filter "minisign.exe" -File -Recurse | Select-Object -First 1
-          if ($null -eq $minisign) {
-            throw "Pinned Minisign archive does not contain minisign.exe."
+          # This archive also contains ARM64; the GitHub runner and build target are x86_64.
+          $minisignPath = Join-Path $extractPath "minisign-win64/x86_64/minisign.exe"
+          if (-not (Test-Path $minisignPath)) {
+            throw "Pinned Minisign archive is missing its Windows x86_64 binary: $minisignPath"
           }
-          "MINISIGN_EXE=$($minisign.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MINISIGN_EXE=$minisignPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Sign and verify release assets
         shell: pwsh
