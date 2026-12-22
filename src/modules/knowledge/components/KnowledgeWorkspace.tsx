@@ -23,6 +23,8 @@ import { KnowledgeDocumentEditorPanel } from './KnowledgeDocumentEditorPanel'
 import { KnowledgeWorkspaceDialogs } from './KnowledgeWorkspaceDialogs'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
+import { isTauriDesktop } from '../services/desktopBackupFiles'
+import { DesktopUpdateDialog } from './DesktopUpdateDialog'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
@@ -160,6 +162,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
   const [showFolderDialog, setShowFolderDialog] = useState(false)
   const [showDataDialog, setShowDataDialog] = useState(false)
+  const [showUpdateDialog, setShowUpdateDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
   const [localDraftAvailable, setLocalDraftAvailable] = useState<OfflineDraft | null>(null)
@@ -956,6 +959,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       onOpenFolderDialog={openFolderDialog}
       onDeleteFolder={(folder) => { void deleteFolder(folder) }}
       onSignOut={() => { void signOut() }}
+      onCheckForUpdates={isTauriDesktop() ? () => setShowUpdateDialog(true) : undefined}
       mobileFileDrawerOpen={mobileFileDrawerOpen}
       onCloseMobileFileDrawer={() => setMobileFileDrawerOpen(false)}
     />
@@ -1146,6 +1150,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setMobileMoreOpen(false)
         void signOut()
       }}
+      onCheckForUpdates={isTauriDesktop() ? () => setShowUpdateDialog(true) : undefined}
       showDataDialog={showDataDialog}
       onCloseDataDialog={() => setShowDataDialog(false)}
       onNotify={notify}
@@ -1181,5 +1186,22 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setFolderName('')
       }}
     />
+    {showUpdateDialog && isTauriDesktop() && <DesktopUpdateDialog
+      onClose={() => setShowUpdateDialog(false)}
+      onPrepareUpdate={async () => {
+        if (mediaUploading) {
+          setError('媒体上传完成后再安装更新。')
+          return false
+        }
+        const saved = activeModule === 'daily'
+          ? (dailyPersistRef.current ? await dailyPersistRef.current() : true)
+          : await persistDraft()
+        if (!saved) {
+          setError('当前内容尚未成功保存，请先处理保存状态后再更新。')
+          return false
+        }
+        return true
+      }}
+    />}
   </div>
 }
