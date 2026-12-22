@@ -36,7 +36,7 @@ Cloudflare Pages 只托管静态文件，不运行 Node 服务或保存个人数
 | 认证 | Supabase Auth | 仅登录、不公开注册 |
 | 数据库 | PostgreSQL | 每条业务数据绑定 auth.uid() |
 | 附件 | Supabase Storage | 私有桶，路径以用户 UUID 开头 |
-| 同步 | Supabase Realtime | 防抖自动保存、按用户过滤 Postgres Changes，版本号冲突保护 |
+| 同步 | Supabase Realtime private Broadcast | 用户主题授权、仅广播元数据；本机草稿保留与版本号冲突保护 |
 | 富文本 | Tiptap 3.x OSS | StarterKit 基础工具栏，持久化 ProseMirror JSONB |
 | 动效 | CSS | 页面/面板/列表/弹窗轻量过渡，并尊重 prefers-reduced-motion |
 | 托管 | Cloudflare Pages + GitHub Actions CI | main 推送后由 Cloudflare 自动构建发布，GitHub Actions 独立执行质量门禁 |
