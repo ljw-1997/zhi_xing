@@ -20,3 +20,18 @@ test('embedded media deletion removes body references before the normal save lif
   assert.match(workspace, /transaction\.delete\(match\.from, match\.to\)/)
   assert.match(workspace, /onRemoveEmbeddedMedia=\{removeEmbeddedMediaFromAttachments\}/)
 })
+
+test('toolbar attachment uploads are standalone and refresh the bottom panel without editing note content', async () => {
+  const workspace = await readFile(new URL('../src/modules/knowledge/components/KnowledgeWorkspace.tsx', import.meta.url), 'utf8')
+  const panel = await readFile(new URL('../src/modules/knowledge/components/AttachmentsPanel.tsx', import.meta.url), 'utf8')
+  const attachmentBranchStart = workspace.indexOf("if (kind === 'attachment') {")
+  const attachmentBranchEnd = workspace.indexOf('async function removeUninsertedMedia', attachmentBranchStart)
+  assert.ok(attachmentBranchStart >= 0 && attachmentBranchEnd > attachmentBranchStart)
+  const attachmentBranch = workspace.slice(attachmentBranchStart, attachmentBranchEnd)
+
+  assert.match(attachmentBranch, /await uploadKnowledgeAttachment\(/)
+  assert.doesNotMatch(attachmentBranch, /insertContent\(/)
+  assert.match(attachmentBranch, /setAttachmentRefreshKey\(\(current\) => current \+ 1\)/)
+  assert.match(panel, /lastRefreshKeyRef\.current !== refreshKey/)
+  assert.match(panel, /setExpanded\(true\)/)
+})

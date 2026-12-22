@@ -90,6 +90,30 @@ function validateEmbeddedMediaPath(userId: string, documentId: string, path: str
   }
 }
 
+export async function uploadKnowledgeAttachment(
+  client: SupabaseClient,
+  userId: string,
+  documentId: string,
+  file: File,
+  onProgress?: (progress: StorageUploadProgress) => void,
+): Promise<EmbeddedMediaUpload> {
+  const prefix = getDocumentPrefix(userId, documentId)
+  if (file.size <= 0) throw new Error('不能上传空文件。')
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
+  const contentType = resolveContentType(file)
+  const safeName = normalizeAttachmentFileName(file.name)
+  const path = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
+  const storedPath = await uploadStorageObject(client, BUCKET, path, file, {
+    cacheControl: '3600',
+    contentType,
+    scopePrefix: prefix,
+    fileName: safeName,
+    cleanupOnFailure: true,
+    onProgress,
+  })
+  return { path: storedPath, name: safeName, size: file.size, contentType }
+}
+
 export async function uploadEmbeddedMedia(
   client: SupabaseClient,
   userId: string,

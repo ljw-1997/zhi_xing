@@ -13,6 +13,7 @@ import {
   removeEmbeddedMediaObjects,
   removeKnowledgeAttachment,
   uploadEmbeddedMedia,
+  uploadKnowledgeAttachment,
 } from '../src/modules/knowledge/services/attachments.ts'
 import { uploadStorageObject } from '../src/modules/knowledge/services/storageUpload.ts'
 
@@ -113,6 +114,48 @@ test('embedded image upload uses the user and note scoped path and reports compl
   assert.equal(uploaded.path, calls.uploads[0].path)
   assert.equal(uploaded.name, '猫咪.png')
   assert.deepEqual(progress, [0, 100])
+})
+
+test('toolbar attachment upload stores the file directly in the note attachment folder', async () => {
+  const { client, calls } = createStorageClient()
+  const progress: number[] = []
+  const uploaded = await uploadKnowledgeAttachment(
+    client,
+    userId,
+    documentId,
+    namedBlob('项目资料.pdf', 'application/pdf'),
+    (state) => progress.push(state.percent),
+  )
+
+  assert.equal(calls.uploads.length, 1)
+  assert.equal(calls.buckets[0], 'knowledge-attachments')
+  assert.ok(uploaded.path.startsWith(documentPrefix + '/'))
+  assert.equal(uploaded.path.slice(documentPrefix.length + 1).includes('/'), false)
+  assert.equal(uploaded.path.includes('/embedded-media/'), false)
+  assert.equal(calls.uploads[0].path, uploaded.path)
+  assert.equal(calls.uploads[0].options.contentType, 'application/pdf')
+  assert.equal(uploaded.name, '项目资料.pdf')
+  assert.deepEqual(progress, [0, 100])
+})
+
+test('toolbar attachment upload rejects empty and oversized files before Storage writes', async () => {
+  const { client, calls } = createStorageClient()
+  const empty = { name: 'empty.pdf', type: 'application/pdf', size: 0 } as unknown as File
+  const oversized = {
+    name: 'large.pdf',
+    type: 'application/pdf',
+    size: MAX_ATTACHMENT_BYTES + 1,
+  } as unknown as File
+
+  await assert.rejects(
+    () => uploadKnowledgeAttachment(client, userId, documentId, empty),
+    /不能上传空文件/,
+  )
+  await assert.rejects(
+    () => uploadKnowledgeAttachment(client, userId, documentId, oversized),
+    /50 MB/,
+  )
+  assert.equal(calls.uploads.length, 0)
 })
 
 test('editor attachment upload validation rejects empty, oversized and invalid image content before Storage writes', async () => {

@@ -667,13 +667,13 @@ export function KnowledgeToolbar({
 
     <span className="tool-divider" aria-hidden="true"/>
     <ToolButton title="插入图片" disabled={mediaUploading} onClick={() => imageInputRef.current?.click()}><ImagePlus size={16}/></ToolButton>
-    <ToolButton title="插入附件" disabled={mediaUploading} onClick={() => attachmentInputRef.current?.click()}><FilePlus2 size={16}/></ToolButton>
+    <ToolButton title="上传附件到附件区" disabled={mediaUploading} onClick={() => attachmentInputRef.current?.click()}><FilePlus2 size={16}/></ToolButton>
     <input ref={imageInputRef} className="editor-file-input" type="file" multiple
       accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={mediaUploading}
       onChange={(event) => handleFiles(event, onInsertImages)} aria-label="选择要插入的图片"/>
     <input ref={attachmentInputRef} className="editor-file-input" type="file" multiple
       accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx,.zip,application/zip" disabled={mediaUploading}
-      onChange={(event) => handleFiles(event, onInsertAttachments)} aria-label="选择要插入的附件"/>
+      onChange={(event) => handleFiles(event, onInsertAttachments)} aria-label="选择要上传到附件区的文件"/>
     <span className="tool-spacer"/>
     <ToolButton title="撤销" disabled={!state.canUndo} onClick={() => runToolbarCommand((chain) => { chain.undo() })}><Undo2 size={16}/></ToolButton>
     <ToolButton title="重做" disabled={!state.canRedo} onClick={() => runToolbarCommand((chain) => { chain.redo() })}><Redo2 size={16}/></ToolButton>
