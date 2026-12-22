@@ -20,8 +20,8 @@ import { useWorkspaceNoteListData } from '../hooks/useWorkspaceNoteListData'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import { forgetDocumentMediaTracking } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
-import { AttachmentsPanel } from './AttachmentsPanel'
 import { KnowledgeNoteListPanel } from './KnowledgeNoteListPanel'
+import { KnowledgeDocumentEditorPanel } from './KnowledgeDocumentEditorPanel'
 import { KnowledgeWorkspaceDialogs } from './KnowledgeWorkspaceDialogs'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
@@ -36,10 +36,6 @@ import {
   getErrorMessage, normalizeTags, sortKnowledgeDocuments,
 } from '../services/workspacePresentation'
 
-const KnowledgeEditor = lazy(async () => {
-  const module = await import('./KnowledgeEditor')
-  return { default: module.KnowledgeEditor }
-})
 const DailyRecordsWorkspace = lazy(async () => {
   const module = await import('./DailyRecordsWorkspace')
   return { default: module.DailyRecordsWorkspace }
@@ -1261,77 +1257,59 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             onLoadMore={() => setVisibleNoteLimit((current) => current + 30)}
           />}
 
-          <section className="editor-panel">
-            {activeDocument ? <>
-              <div
-                className={['note-editor', expandedEditorOpen && 'editor-expanded'].filter(Boolean).join(' ')}
-                ref={noteEditorRef}
-                role={expandedEditorOpen ? 'dialog' : undefined}
-                aria-modal={expandedEditorOpen ? true : undefined}
-                aria-label={expandedEditorOpen ? '大屏笔记编辑' : undefined}
-              >
-                <div className={notesCollapsed && !hideEmptyListNavigation ? 'note-title-row has-list-expander' : 'note-title-row'} role="group" aria-label="笔记标题、分类、标签与操作">
-                  {!hideEmptyListNavigation && notesCollapsed && <button type="button" className="note-title-list-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/></button>}
-                  <input className="note-title-input note-heading-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="无标题笔记" aria-label="笔记标题" title={title || '无标题笔记'} maxLength={180}/>
-                  <div className="note-controls-row">
-                    <div className="note-title-properties" aria-label="分类与标签">
-                      <label className="statusbar-folder note-header-folder" title="笔记分类">
-                        <Folder size={13} aria-hidden="true"/>
-                        <select className="note-header-folder-select" value={activeDocument.folder_id ?? ''} onChange={(event) => void moveDocument(event.target.value)} aria-label="选择文件夹">
-                          <option value="">未分类</option>
-                          {folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}
-                        </select>
-                      </label>
-                      <span className="note-property-separator" aria-hidden="true">·</span>
-                      <div className={statusbarTagsExpanded ? 'note-header-tags statusbar-tags expanded' : 'note-header-tags statusbar-tags'} aria-label="笔记标签">
-                        <div className="note-header-tag-list" aria-label="标签列表">
-                          {tags.slice(0, statusbarTagDisplay.visibleCount).map((tag) => <span className="tag-chip" key={tag}># {tag}<button type="button" onClick={() => setTags((current) => current.filter((item) => item !== tag))} aria-label={'移除标签 ' + tag} title="移除标签"><X size={10}/></button></span>)}
-                        </div>
-                        {statusbarTagDisplay.canExpand && <button className="statusbar-tags-more" type="button" onClick={() => setShowAllStatusTags((value) => !value)} aria-expanded={statusbarTagsExpanded} aria-label={statusbarTagsExpanded ? '收起其余标签' : '查看其余 ' + statusbarTagDisplay.remainingCount + ' 个标签'} title={statusbarTagsExpanded ? '收起标签' : '还有 ' + statusbarTagDisplay.remainingCount + ' 个标签'}>{statusbarTagsExpanded ? '收起' : '+' + statusbarTagDisplay.remainingCount}</button>}
-                        <input className="note-header-tag-input" value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addTags(tagInput) } }} onBlur={() => { if (tagInput.trim()) addTags(tagInput) }} placeholder="+ 标签" aria-label="添加标签" maxLength={120}/>
-                      </div>
-                    </div>
-                    <div className="note-title-tools">
-                      <div className="note-header-actions" aria-label="笔记操作">
-                        <button className={activeDocument.is_favorite ? 'editor-icon-button favorite-active statusbar-icon-button' : 'editor-icon-button statusbar-icon-button'} type="button" onClick={() => void toggleFavorite()} aria-label={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'} title={activeDocument.is_favorite ? '取消收藏' : '收藏笔记'}><Star size={15} fill={activeDocument.is_favorite ? 'currentColor' : 'none'}/></button>
-                        <button className="note-header-action-button" type="button" onClick={() => void toggleArchive()} aria-label={activeDocument.is_archived ? '恢复笔记' : '归档笔记'} title={activeDocument.is_archived ? '恢复笔记' : '归档笔记'}><Archive size={14} aria-hidden="true"/><span>{activeDocument.is_archived ? '恢复' : '归档'}</span></button>
-                        <button className="note-header-action-button danger" type="button" onClick={() => void deleteDocument()} aria-label="删除笔记" title="删除笔记"><Trash2 size={14} aria-hidden="true"/><span>删除</span></button>
-                        {localDraftAvailable && !showLocalDraftToast && <button className="note-header-action-button local-draft" type="button" onClick={restoreLocalDraft} aria-label="恢复本机草稿" title="恢复本机草稿"><Clock3 size={14} aria-hidden="true"/><span>草稿</span></button>}
-                        {conflict
-                          ? <button className="statusbar-save-button conflict" type="button" onClick={() => void loadCloudVersion()} aria-label="载入云端版本" title="载入云端版本"><Cloud size={15}/></button>
-                          : <button className="statusbar-save-button" type="button" onClick={() => void persistDraft(true, true)} disabled={!hasChanges || saving || mediaUploading} aria-label={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'} title={mediaUploading ? '媒体上传中' : saving ? '正在保存' : recoveryPending ? '确认保存恢复草稿' : !isOnline ? '保存到本机' : '立即保存'}><Check size={15}/></button>}
-                      </div>
-                      <div className="note-title-utility-actions" aria-label="编辑器工具">
-                        <button ref={expandEditorButtonRef} type="button" className="editor-expand-button" onClick={() => setExpandedEditorOpen((open) => !open)} aria-label={expandedEditorOpen ? '退出大屏编辑' : '大屏编辑'} title={expandedEditorOpen ? '退出大屏编辑（Esc）' : '大屏编辑'}>{expandedEditorOpen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <Suspense fallback={<div className="tiptap-loading" role="status">正在加载编辑器…</div>}>
-                  <KnowledgeEditor
-                    client={client} userId={userId} documentId={activeDocument.id} editorReloadKey={editorReloadKey} content={contentJson}
-                  mediaUploading={mediaUploading}
-                  onInsertImages={(files, selection, editor) => { void insertMediaFiles(files, 'image', selection, editor) }}
-                  onInsertAttachments={(files, selection, editor) => { void insertMediaFiles(files, 'attachment', selection, editor) }}
-                  onChange={(value) => {
-                    if (selectedDocumentIdRef.current === activeDocument.id) setContentJson(value)
-                  }}
-                    onEditorReady={handleEditorReady}/>
-                </Suspense>
-                <AttachmentsPanel
-                  key={activeDocument.id + ':' + editorReloadKey}
-                  client={client}
-                  userId={userId}
-                  documentId={activeDocument.id}
-                  content={contentJson}
-                  refreshKey={attachmentRefreshKey}
-                  isOnline={isOnline}
-                  onNotify={notify}
-                  onRemoveEmbeddedMedia={removeEmbeddedMediaFromAttachments}
-                />
-              </div>
-            </> : activeDocumentLoading || selectedDocumentId ? <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{activeDocumentLoading ? '正在加载笔记正文…' : '暂时无法加载这篇笔记'}</h2><p>{activeDocumentLoading ? '正文会在打开笔记时按需读取。' : '请检查网络连接后重新选择笔记。'}</p></div> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
-          </section>
+          <KnowledgeDocumentEditorPanel
+            client={client}
+            userId={userId}
+            activeDocument={activeDocument}
+            activeDocumentLoading={activeDocumentLoading}
+            filterMode={filterMode}
+            selectedDocumentId={selectedDocumentId}
+            title={title}
+            contentJson={contentJson}
+            tags={tags}
+            folders={folders}
+            tagInput={tagInput}
+            statusbarTagDisplay={statusbarTagDisplay}
+            statusbarTagsExpanded={statusbarTagsExpanded}
+            notesCollapsed={notesCollapsed}
+            hideEmptyListNavigation={hideEmptyListNavigation}
+            expandedEditorOpen={expandedEditorOpen}
+            noteEditorRef={noteEditorRef}
+            expandEditorButtonRef={expandEditorButtonRef}
+            editorReloadKey={editorReloadKey}
+            mediaUploading={mediaUploading}
+            saving={saving}
+            hasChanges={hasChanges}
+            recoveryPending={recoveryPending}
+            conflict={conflict}
+            isOnline={isOnline}
+            localDraftAvailable={localDraftAvailable}
+            showLocalDraftToast={showLocalDraftToast}
+            onToggleNotesCollapsed={() => setNotesCollapsed(false)}
+            onTitleChange={setTitle}
+            onTagsChange={setTags}
+            onTagInputChange={setTagInput}
+            onAddTags={addTags}
+            onToggleAllTags={() => setShowAllStatusTags((value) => !value)}
+            onMoveDocument={(folderId) => { void moveDocument(folderId) }}
+            onToggleFavorite={() => { void toggleFavorite() }}
+            onToggleArchive={() => { void toggleArchive() }}
+            onDeleteDocument={() => { void deleteDocument() }}
+            onRestoreLocalDraft={restoreLocalDraft}
+            onLoadCloudVersion={() => { void loadCloudVersion() }}
+            onPersistDraft={persistDraft}
+            onToggleExpandedEditor={() => setExpandedEditorOpen((open) => !open)}
+            onInsertImages={(files, selection, editor) => { void insertMediaFiles(files, 'image', selection, editor) }}
+            onInsertAttachments={(files, selection, editor) => { void insertMediaFiles(files, 'attachment', selection, editor) }}
+            onContentChange={(value) => {
+              if (selectedDocumentIdRef.current === activeDocument?.id) setContentJson(value)
+            }}
+            onEditorReady={handleEditorReady}
+            attachmentRefreshKey={attachmentRefreshKey}
+            onNotify={notify}
+            onRemoveEmbeddedMedia={removeEmbeddedMediaFromAttachments}
+            onCreateDocumentFromEmpty={() => { void createDocument(window.matchMedia('(max-width: 760px)').matches) }}
+          />
         </div>
         <div className="knowledge-footnote">
           <span className="knowledge-footnote-storage"><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span>
