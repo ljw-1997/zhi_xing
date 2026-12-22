@@ -249,7 +249,7 @@ test('portable desktop updater verifies signed release assets and replaces only 
 
   assert.match(rust, /fn check_portable_update\(\)/)
   assert.match(rust, /fn apply_portable_update\(/)
-  assert.match(rust, /无法保留安全更新辅助脚本：\{\}, error\.error/)
+  assert.ok(rust.includes('format!("无法保留安全更新辅助脚本：{}", error.error)'))
   assert.doesNotMatch(rust, /\{error\.error\}/)
   assert.match(rust, /option_env!\("PORTABLE_UPDATE_PUBLIC_KEY"\)/)
   assert.match(rust, /latest\.json\.minisig/)
