@@ -5,18 +5,17 @@ import {
   AlertCircle, Check, ChevronRight, Clock3, Cloud, Folder, List, MoreHorizontal, Search, ShieldCheck, WifiOff, X,
 } from 'lucide-react'
 import {
-  createKnowledgeDocument, getKnowledgeDocument,
+  getKnowledgeDocument,
   listKnowledgeDocuments, listKnowledgeFolders,
-  removeKnowledgeDocument, updateKnowledgeDocument,
 } from '../services/knowledge'
 import { isOfflineDraftSameAsCloud } from '../services/documentDraftState'
-import { removeKnowledgeAttachments } from '../services/attachments'
 import { useWorkspaceRealtimeSync, type EditableDocumentDraft } from '../hooks/useWorkspaceRealtimeSync'
 import { useWorkspaceMedia } from '../hooks/useWorkspaceMedia'
 import { useWorkspaceDocumentPersistence } from '../hooks/useWorkspaceDocumentPersistence'
 import { useWorkspaceNoteListData } from '../hooks/useWorkspaceNoteListData'
 import { useWorkspaceFolderActions } from '../hooks/useWorkspaceFolderActions'
 import { useWorkspaceBulkDelete } from '../hooks/useWorkspaceBulkDelete'
+import { useWorkspaceDocumentActions } from '../hooks/useWorkspaceDocumentActions'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { KnowledgeNoteListPanel } from './KnowledgeNoteListPanel'
@@ -706,6 +705,42 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setNotice,
   })
 
+  const {
+    createDocument,
+    deleteDocument,
+    toggleArchive,
+    toggleFavorite,
+    togglePinned,
+    moveDocument,
+  } = useWorkspaceDocumentActions({
+    client,
+    userId,
+    activeDocument,
+    mediaUploading,
+    filterMode,
+    activeFolderId,
+    folders,
+    documentsRef,
+    selectedDocumentIdRef,
+    pinningDocumentIdsRef,
+    persistDraft,
+    applyDocumentRecord,
+    removeDocumentRecords,
+    selectDocumentState,
+    setDocumentConflict,
+    setError,
+    setNotice,
+    setFilterMode,
+    setActiveFolderId,
+    setActiveTag,
+    setSearchQuery,
+    setMobileFileDrawerOpen,
+    setMobileMoreOpen,
+    setMobileSearchOpen,
+    setMobileListView,
+    setPinningDocumentIds,
+  })
+
   useEffect(() => {
     if (loading) return
     if (!visibleDocuments.some((document) => document.id === selectedDocumentId)) {
@@ -781,90 +816,11 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
 
 
-  async function createDocument(openAfterCreate = false) {
-    const saved = await persistDraft()
-    if (!saved) return
-    setError('')
-    setNotice('')
-    try {
-      const targetFolderId = filterMode === 'folder' ? activeFolderId : null
-      const created = await createKnowledgeDocument(client, userId, targetFolderId)
-      applyDocumentRecord(created)
-      const targetFolder = folders.find((folder) => folder.id === targetFolderId)
-      setNotice(targetFolder ? '已在「' + targetFolder.name + '」中新建笔记' : '笔记已创建')
-      if (openAfterCreate) {
-        setMobileFileDrawerOpen(false)
-        setMobileMoreOpen(false)
-        setMobileSearchOpen(false)
-        setSearchQuery('')
-        if (filterMode !== 'folder') {
-          setFilterMode('all')
-          setActiveFolderId(null)
-          setActiveTag(null)
-        }
-        setMobileListView(false)
-        selectDocumentState(created.id)
-      }
-      // Preserve the existing note selection unless the caller explicitly requests navigation.
-    } catch (createError) {
-      setError('新建笔记失败：' + getErrorMessage(createError))
-    }
-  }
-
-
-
-  async function deleteDocument() {
-    if (!activeDocument) return
-    if (mediaUploading) { setError('媒体上传完成后再删除笔记。'); return }
-    if (!window.confirm('永久删除笔记「' + activeDocument.title + '」、其附件及未保存修改？此操作无法撤销。')) return
-    setError('')
-    try {
-      await removeKnowledgeDocument(client, userId, activeDocument.id)
-      removeDocumentRecords([activeDocument.id])
-      const remaining = documentsRef.current
-      selectDocumentState(remaining[0]?.id ?? null)
-      void deleteOfflineDraft(userId, activeDocument.id).catch(() => undefined)
-      try {
-        await removeKnowledgeAttachments(client, userId, activeDocument.id)
-        setNotice('笔记及其附件已删除')
-      } catch (cleanupError) {
-        setError('笔记已删除，但附件清理失败；附件仍留在私有存储中。请稍后通过数据备份/空间清理复核。' + getErrorMessage(cleanupError))
-      }
-    } catch (deleteError) {
-      setError('删除笔记失败：' + getErrorMessage(deleteError))
-    }
-  }
-
-
-
   function addTags(rawValue: string) {
     const additions = normalizeTags(rawValue)
     if (!additions.length) return
     setTags((current) => [...new Set([...current, ...additions])].slice(0, 12))
     setTagInput('')
-  }
-
-  async function toggleArchive() {
-    if (!activeDocument) return
-    const saved = await persistDraft()
-    if (!saved) return
-    setError('')
-    try {
-      const latest = documentsRef.current.find((item) => item.id === activeDocument.id) ?? activeDocument
-      const updated = await updateKnowledgeDocument(client, userId, latest, { is_archived: !latest.is_archived })
-      if (!updated) {
-        setDocumentConflict(activeDocument.id, true)
-        setError('笔记刚刚在其他窗口更新，已暂停操作。请载入云端版本后继续。')
-        return
-      }
-      applyDocumentRecord(updated)
-      setNotice(updated.is_archived ? '笔记已归档' : '笔记已恢复')
-      if (!updated.is_archived && filterMode === 'archived') {
-        setFilterMode('all')
-      }
-    } catch (archiveError) {
-      setError('更新归档状态失败：' + getErrorMessage(archiveError))
-    }
   }
 
   function restoreLocalDraft() {
@@ -896,79 +852,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       setNotice('本机草稿已丢弃')
     } catch (draftError) {
       setLocalDraftError('无法删除本机草稿：' + getErrorMessage(draftError))
-    }
-  }
-
-  async function toggleFavorite() {
-    if (!activeDocument) return
-    const saved = await persistDraft()
-    if (!saved) return
-    setError('')
-    try {
-      const latest = documentsRef.current.find((item) => item.id === activeDocument.id) ?? activeDocument
-      const updated = await updateKnowledgeDocument(client, userId, latest, {
-        is_favorite: !latest.is_favorite,
-      })
-      if (!updated) {
-        setDocumentConflict(activeDocument.id, true)
-        setError('笔记刚刚在其他窗口更新，已暂停保存。请载入云端版本后继续。')
-        return
-      }
-      applyDocumentRecord(updated)
-    } catch (favoriteError) {
-      setError('更新收藏状态失败：' + getErrorMessage(favoriteError))
-    }
-  }
-
-  async function togglePinned(documentId: string) {
-    if (pinningDocumentIdsRef.current.has(documentId)) return
-    const source = documentsRef.current.find((item) => item.id === documentId)
-    if (!source) return
-
-    pinningDocumentIdsRef.current.add(documentId)
-    setPinningDocumentIds((current) => [...current, documentId])
-    setError('')
-    try {
-      if (selectedDocumentIdRef.current === documentId) {
-        const saved = await persistDraft()
-        if (!saved) return
-      }
-      const latest = documentsRef.current.find((item) => item.id === documentId) ?? source
-      const updated = await updateKnowledgeDocument(client, userId, latest, {
-        is_pinned: !latest.is_pinned,
-      })
-      if (!updated) {
-        setDocumentConflict(documentId, true)
-        setError('笔记刚刚在其他窗口更新，已暂停置顶操作。请载入云端版本后继续。')
-        return
-      }
-      applyDocumentRecord(updated)
-      setNotice(updated.is_pinned ? '笔记已置顶' : '已取消置顶')
-    } catch (pinError) {
-      setError('更新置顶状态失败：' + getErrorMessage(pinError))
-    } finally {
-      pinningDocumentIdsRef.current.delete(documentId)
-      setPinningDocumentIds((current) => current.filter((id) => id !== documentId))
-    }
-  }
-
-  async function moveDocument(folderId: string) {
-    if (!activeDocument) return
-    const saved = await persistDraft()
-    if (!saved) return
-    setError('')
-    try {
-      const latest = documentsRef.current.find((item) => item.id === activeDocument.id) ?? activeDocument
-      const updated = await updateKnowledgeDocument(client, userId, latest, { folder_id: folderId || null })
-      if (!updated) {
-        setDocumentConflict(activeDocument.id, true)
-        setError('笔记刚刚在其他窗口更新，已暂停保存。请载入云端版本后继续。')
-        return
-      }
-      applyDocumentRecord(updated)
-      setNotice('文件夹已更新')
-    } catch (moveError) {
-      setError('移动笔记失败：' + getErrorMessage(moveError))
     }
   }
 
