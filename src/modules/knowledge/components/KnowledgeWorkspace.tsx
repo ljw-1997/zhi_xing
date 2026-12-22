@@ -11,22 +11,19 @@ import {
   removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
-import {
-  beginDocumentRefreshRequest, isCurrentDocumentRefreshRequest,
-} from '../services/documentRefreshRequests'
 import { runDocumentSaveOnce } from '../services/documentSaveRegistry'
 import {
-  canAdoptRemoteDocumentDraft, hasUnsavedDocumentChanges,
+  hasUnsavedDocumentChanges,
   isOfflineDraftSameAsCloud,
 } from '../services/documentDraftState'
-import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia, uploadKnowledgeAttachment } from '../services/attachments'
-import type { StorageUploadProgress } from '../services/storageUpload'
+import { removeEmbeddedMediaObjects, removeKnowledgeAttachments } from '../services/attachments'
+import { useWorkspaceRealtimeSync, type EditableDocumentDraft } from '../hooks/useWorkspaceRealtimeSync'
+import { useWorkspaceMedia } from '../hooks/useWorkspaceMedia'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import {
   collectEmbeddedMediaPaths, completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
 } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
-import { getPrivateRealtimeTopic, parseRealtimeTableChangeEvent } from '../services/realtimeEvents'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
@@ -55,13 +52,6 @@ const DataManagementDialog = lazy(async () => {
 })
 
 type FilterMode = WorkspaceFilterMode
-
-type EditableDocumentDraft = {
-  documentId: string
-  title: string
-  contentJson: TiptapDocument
-  tags: string[]
-}
 
 export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
   const userId = session.user.id
@@ -161,8 +151,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [loading, setLoading] = useState(true)
   const [savingDocumentIds, setSavingDocumentIds] = useState<string[]>([])
   const [pinningDocumentIds, setPinningDocumentIds] = useState<string[]>([])
-  const [mediaUploading, setMediaUploading] = useState(false)
-  const [mediaUploadProgress, setMediaUploadProgress] = useState<{ fileName: string; progress: StorageUploadProgress } | null>(null)
   const [attachmentRefreshKey, setAttachmentRefreshKey] = useState(0)
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
@@ -183,8 +171,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const savingDocumentIdsRef = useRef(new Set<string>())
   const savingPromisesRef = useRef(new Map<string, Promise<boolean>>())
   const draftRef = useRef({ documentId: null as string | null, hasChanges: false, version: 0 })
-  const uncommittedMediaPathsRef = useRef(new Set<string>())
-  const pendingMediaRemovalPathsRef = useRef(new Set<string>())
 
   // All transient workspace feedback is surfaced as a top-right toast.
   useEffect(() => {
@@ -443,6 +429,31 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const activeEditor = activeDocument && editorBinding?.documentId === activeDocument.id && !editorBinding.editor.isDestroyed
     ? editorBinding.editor
     : null
+
+  const refreshAttachmentPanel = useCallback(() => {
+    setAttachmentRefreshKey((current) => current + 1)
+  }, [])
+  const {
+    mediaUploading,
+    mediaUploadProgress,
+    uncommittedMediaPathsRef,
+    pendingMediaRemovalPathsRef,
+    insertMediaFiles,
+    removeEmbeddedMediaFromAttachments,
+  } = useWorkspaceMedia({
+    client,
+    userId,
+    activeDocument,
+    activeEditor,
+    selectedDocumentIdRef,
+    draftRef,
+    conflict,
+    recoveryPending,
+    isOnline,
+    onError: setError,
+    onNotice: setNotice,
+    onAttachmentUploaded: refreshAttachmentPanel,
+  })
 
   const isSearchActive = Boolean(searchQuery.trim())
 
@@ -818,122 +829,30 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }, [persistDraft])
 
-  useEffect(() => {
-    // Broadcast topics are private and scoped to the authenticated user.
-    // Database triggers send metadata only (never note or journal content).
-    client.realtime.setAuth(session.access_token)
-    const channel = client
-      .channel(getPrivateRealtimeTopic(userId), { config: { private: true } })
-      .on('broadcast', { event: 'table_change' }, (message) => {
-        const event = parseRealtimeTableChangeEvent(message)
-        if (!event) return
-
-        if (event.table === 'daily_records') {
-          setDailyRealtimeReloadToken((current) => current + 1)
-          return
-        }
-
-        if (event.table === 'knowledge_folders') {
-          void refresh(true)
-          return
-        }
-
-        if (event.table !== 'knowledge_documents' || !event.id) return
-        const changedDocumentId = event.id
-        const request = beginDocumentRefreshRequest(documentRefreshRequestsRef.current, changedDocumentId)
-        const isDelete = event.operation === 'DELETE'
-        const isActiveDocument = changedDocumentId === draftRef.current.documentId
-        const eventVersion = Number(event.version)
-
-        // Ignore our own in-flight writes and stale echoes already represented
-        // by the active local baseline. A new token also invalidates older reads.
-        if (isActiveDocument && savingDocumentIdsRef.current.has(changedDocumentId) && !isDelete) return
-        if (
-          isActiveDocument &&
-          !isDelete &&
-          Number.isFinite(eventVersion) &&
-          eventVersion <= draftRef.current.version
-        ) return
-
-        if (isActiveDocument && draftRef.current.hasChanges) {
-          setDocumentConflict(changedDocumentId, true)
-          setError('另一设备修改或删除了当前笔记。本地草稿仍保留，请先处理版本冲突。')
-          return
-        }
-
-        // Deletions need a full list reconciliation. INSERT/UPDATE events,
-        // including the currently selected document, must use the per-row path
-        // below so its editable draft is reconciled with the new cloud baseline.
-        if (isDelete) {
-          void refresh(true).then(() => {
-            if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
-            clearDocumentDraft(changedDocumentId)
-            if (isActiveDocument) setEditorReloadKey((current) => current + 1)
-          })
-          return
-        }
-
-        void getKnowledgeDocument(client, userId, changedDocumentId).then((remoteDocument) => {
-          if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
-          if (!remoteDocument) {
-            // The row may have been deleted while this read was in flight.
-            void refresh(true)
-            return
-          }
-
-          const sourceDocument = documentsRef.current.find((item) => item.id === changedDocumentId)
-          const sourceContent = documentContentsRef.current[changedDocumentId]
-          const localDraft = documentDraftsRef.current[changedDocumentId]
-          const isActiveNow = selectedDocumentIdRef.current === changedDocumentId
-          const activeDraftHasChanges = isActiveNow &&
-            draftRef.current.documentId === changedDocumentId &&
-            draftRef.current.hasChanges
-          // Re-check after the network read: the user may have typed while the
-          // remote row was loading. Never replace a draft that moved beyond its
-          // previous cloud baseline during that interval.
-          const canAdoptRemoteDraft = canAdoptRemoteDocumentDraft(
-            localDraft,
-            sourceDocument ? {
-              title: sourceDocument.title,
-              version: sourceDocument.version,
-              tags: sourceDocument.tags ?? [],
-            } : null,
-            sourceContent,
-            activeDraftHasChanges,
-          )
-
-          applyDocumentRecord(remoteDocument)
-
-          if (localDraft && canAdoptRemoteDraft) {
-            setDocumentDrafts((current) => current[changedDocumentId] ? ({
-              ...current,
-              [changedDocumentId]: {
-                documentId: changedDocumentId,
-                title: remoteDocument.title,
-                contentJson: remoteDocument.content_json,
-                tags: [...(remoteDocument.tags ?? [])],
-              },
-            }) : current)
-            setDocumentConflict(changedDocumentId, false)
-          } else if (!canAdoptRemoteDraft) {
-            setDocumentConflict(changedDocumentId, true)
-            if (isActiveNow) {
-              setError('另一设备修改了当前笔记。本地草稿仍保留，请先处理版本冲突。')
-            }
-          }
-
-          if (isActiveNow && canAdoptRemoteDraft) {
-            setEditorReloadKey((current) => current + 1)
-          }
-        }).catch((syncError: unknown) => {
-          if (!isCurrentDocumentRefreshRequest(documentRefreshRequestsRef.current, request)) return
-          setError('同步另一笔记的远端变更失败：' + getErrorMessage(syncError))
-        })
-      })
-      .subscribe()
-
-    return () => { void client.removeChannel(channel) }
-  }, [client, session.access_token, userId, refresh, applyDocumentRecord, clearDocumentDraft, setDocumentConflict])
+  useWorkspaceRealtimeSync({
+    client,
+    accessToken: session.access_token,
+    userId,
+    refs: {
+      documentRefreshRequests: documentRefreshRequestsRef,
+      documents: documentsRef,
+      documentContents: documentContentsRef,
+      documentDrafts: documentDraftsRef,
+      selectedDocumentId: selectedDocumentIdRef,
+      draft: draftRef,
+      savingDocumentIds: savingDocumentIdsRef,
+    },
+    actions: {
+      refresh,
+      applyDocumentRecord,
+      clearDocumentDraft,
+      setDocumentConflict,
+      setDocumentDrafts,
+      setDocumentReloadKey: setEditorReloadKey,
+      setDailyRealtimeReloadToken,
+      setError,
+    },
+  })
 
   useEffect(() => {
     if (loading) return
@@ -1008,178 +927,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     scrollSelectedNoteToTop()
   }
 
-  const removeEmbeddedMediaFromAttachments = useCallback((path: string) => {
-    if (!activeDocument || !activeEditor || activeEditor.isDestroyed ||
-      activeEditor.isEditable === false || conflict || recoveryPending || mediaUploading) {
-      throw new Error('当前笔记暂不可删除正文媒体，请先完成同步或恢复操作。')
-    }
 
-    const matches: Array<{ from: number; to: number }> = []
-    activeEditor.state.doc.descendants((node, position) => {
-      if ((node.type.name === 'embeddedImage' || node.type.name === 'embeddedAttachment') &&
-        node.attrs.path === path) {
-        matches.push({ from: position, to: position + node.nodeSize })
-      }
-    })
-    if (matches.length === 0) {
-      throw new Error('此媒体已不在当前正文中，请刷新附件列表后重试。')
-    }
-
-    let transaction = activeEditor.state.tr
-    for (const match of matches.sort((left, right) => right.from - left.from)) {
-      transaction = transaction.delete(match.from, match.to)
-    }
-    activeEditor.view.dispatch(transaction)
-    activeEditor.view.focus()
-  }, [activeDocument, activeEditor, conflict, recoveryPending, mediaUploading])
-
-  async function insertMediaFiles(
-    files: File[],
-    kind: 'image' | 'attachment',
-    selection: { from: number; to: number } | null,
-    sourceEditor: Editor,
-  ) {
-    if (!files.length) return
-    if (!activeDocument || sourceEditor.isDestroyed ||
-      selectedDocumentIdRef.current !== activeDocument.id) {
-      setError('笔记已切换，请在当前笔记中重新插入媒体。')
-      return
-    }
-    if (!isOnline) {
-      setError('当前离线，不能上传图片或附件。')
-      return
-    }
-
-    const targetDocumentId = activeDocument.id
-    const targetEditor = sourceEditor
-    setMediaUploading(true)
-    setMediaUploadProgress(null)
-
-    // Toolbar attachments are standalone Storage files. They never become
-    // Tiptap nodes and therefore do not dirty or save the note body.
-    if (kind === 'attachment') {
-      try {
-        const failures: string[] = []
-        let uploadedCount = 0
-
-        for (const file of files) {
-          try {
-            await uploadKnowledgeAttachment(
-              client,
-              userId,
-              targetDocumentId,
-              file,
-              (progress) => setMediaUploadProgress({ fileName: file.name, progress }),
-            )
-            uploadedCount += 1
-          } catch (uploadError) {
-            failures.push(file.name + '：' + getErrorMessage(uploadError))
-          }
-        }
-
-        if (uploadedCount > 0) {
-          if (selectedDocumentIdRef.current === targetDocumentId && !targetEditor.isDestroyed) {
-            setAttachmentRefreshKey((current) => current + 1)
-            setNotice('已添加 ' + uploadedCount + ' 个附件到底部附件区')
-          } else {
-            setNotice('已添加 ' + uploadedCount + ' 个附件到原笔记的附件区；切换回该笔记即可查看')
-          }
-        }
-        if (failures.length > 0) {
-          setError('部分附件上传失败：' + failures.join('；'))
-        }
-      } finally {
-        setMediaUploading(false)
-        setMediaUploadProgress(null)
-      }
-      return
-    }
-
-    async function removeUninsertedMedia(paths: string[], message: string): Promise<boolean> {
-      const uniquePaths = [...new Set(paths)]
-      if (uniquePaths.length === 0) return true
-      for (const path of uniquePaths) {
-        uncommittedMediaPathsRef.current.delete(path)
-        pendingMediaRemovalPathsRef.current.add(path)
-      }
-      try {
-        await removeEmbeddedMediaObjects(client, userId, targetDocumentId, uniquePaths)
-        for (const path of uniquePaths) pendingMediaRemovalPathsRef.current.delete(path)
-        return true
-      } catch (cleanupError) {
-        setError(message + '云端文件清理失败：' + getErrorMessage(cleanupError))
-        return false
-      }
-    }
-
-    try {
-      const nodes: Array<Record<string, unknown>> = []
-      const uploadedPaths: string[] = []
-      const failures: string[] = []
-
-      for (const file of files) {
-        try {
-          const uploaded = await uploadEmbeddedMedia(
-            client,
-            userId,
-            targetDocumentId,
-            file,
-            'image',
-            (progress) => setMediaUploadProgress({ fileName: file.name, progress }),
-          )
-          uncommittedMediaPathsRef.current.add(uploaded.path)
-          uploadedPaths.push(uploaded.path)
-          nodes.push({
-            type: 'embeddedImage',
-            attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, size: uploaded.size, width: 100 },
-          })
-        } catch (uploadError) {
-          failures.push(file.name + '：' + getErrorMessage(uploadError))
-        }
-      }
-
-      if (nodes.length > 0) {
-        if (targetEditor.isDestroyed || draftRef.current.documentId !== targetDocumentId) {
-          await removeUninsertedMedia(uploadedPaths, '笔记已切换，未插入图片的')
-          return
-        }
-
-        let insertionError: unknown = null
-        try {
-          const insertChain = targetEditor.chain().focus()
-          if (selection && selection.from >= 0 && selection.from <= selection.to &&
-            selection.to <= targetEditor.state.doc.content.size) {
-            insertChain.setTextSelection(selection)
-          }
-          insertChain.insertContent(nodes).run()
-        } catch (error) {
-          insertionError = error
-        }
-
-        const referencedPaths = collectEmbeddedMediaPaths(targetEditor.getJSON())
-        const insertedPaths = uploadedPaths.filter((path) => referencedPaths.has(path))
-        const unusedPaths = uploadedPaths.filter((path) => !referencedPaths.has(path))
-        const cleanupSucceeded = unusedPaths.length === 0
-          ? true
-          : await removeUninsertedMedia(unusedPaths, '未能插入正文的图片')
-        const insertionDetail = insertionError ? '插入正文时发生错误：' + getErrorMessage(insertionError) : ''
-        if (insertedPaths.length === uploadedPaths.length && uploadedPaths.length > 0) {
-          setNotice('已插入 ' + insertedPaths.length + ' 张图片')
-        } else if (insertedPaths.length > 0 && cleanupSucceeded) {
-          setError('部分图片未能写入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
-        } else if (insertedPaths.length === 0 && cleanupSucceeded) {
-          setError('图片未能插入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
-        }
-      }
-
-      if (failures.length > 0) {
-        setError('部分图片上传失败：' + failures.join('；'))
-      }
-    } finally {
-      setMediaUploading(false)
-      setMediaUploadProgress(null)
-    }
-  }
 
   async function createDocument(openAfterCreate = false) {
     const saved = await persistDraft()
