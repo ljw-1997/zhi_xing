@@ -318,7 +318,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
       <header className="data-manager-header">
         <div className="data-manager-symbol"><ShieldCheck size={20}/></div>
         <div><h2 id="data-manager-title">应用与数据</h2><p>{isTauriDesktop() ? '应用更新、数据备份与个人空间管理。' : '数据备份、恢复与个人空间管理。'}</p></div>
-        <button className="data-manager-close" onClick={onClose} disabled={busy} aria-label="关闭"><X size={18}/></button>
+        <button className="data-manager-close" onClick={onClose} disabled={busy} aria-label="关闭窗口" title="关闭窗口"><X size={18}/></button>
       </header>
 
       <div className="data-manager-body">
