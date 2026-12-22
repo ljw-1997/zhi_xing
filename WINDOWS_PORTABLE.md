@@ -23,12 +23,12 @@
 
 知行继续维护一个 React + TypeScript + Vite 业务前端，同时提供两个入口：
 
-- 网页版：现有 Cloudflare Pages 站点与 GitHub Pages 回退站点，继续按原方式构建、部署和运行。
+- 网页版：仅由 Cloudflare Pages 托管；GitHub Actions 只执行 Web CI，不再发布 GitHub Pages。
 - Windows 便携版：Tauri 2 桌面窗口加载同一套 Vite 构建产物，通过 WebView2 在 Windows 上运行。
 
 两个入口共用现有 Supabase Auth、PostgreSQL、Storage 和 Realtime；成功同步到云端的笔记、文件夹、标签、收藏/归档、日常记录和附件在两边共享。桌面端与浏览器端的登录会话、IndexedDB 本机草稿、缓存和 WebView 用户数据目录彼此独立。首次启动桌面版需要单独登录。
 
-便携版不得替换或重定向网页版。Vite 的现有 `VITE_BASE_PATH` 行为必须保留：Cloudflare Pages 默认根路径，GitHub Pages 仍使用 `/zhi_xing/`。桌面构建不设置 GitHub Pages base path。
+便携版不得替换或重定向网页版。Vite 前端统一使用根路径 `/`，Cloudflare Pages 与 Tauri WebView 共用同一套构建资源；桌面构建不依赖 GitHub Pages base path。
 
 ## 免费工具链
 
@@ -93,7 +93,7 @@ npm run desktop:build:portable
 
 ## 与网页版互不影响的验收要求
 
-1. 原有 PR Web CI、Vite 根路径构建、Cloudflare Pages 生产部署和 GitHub Pages 回退部署必须保持原状。
+1. PR Web CI 与 Vite 根路径构建必须保持；Cloudflare Pages 是唯一网页生产托管，GitHub Pages 不再发布。
 2. Windows 构建失败不能影响网页构建/部署；Windows 桌面版发布不要求修改网页版托管配置。
 3. Windows 桌面端的登录、恢复会话、笔记 CRUD、日常记录、Tiptap 编辑、附件上传/预览/下载、Realtime、ZIP 备份恢复必须分别测试。
 4. 使用浏览器网页版修改内容后，桌面端应通过 Realtime 或刷新看到云端结果；反向同样成立。
