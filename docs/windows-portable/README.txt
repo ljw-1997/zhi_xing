@@ -37,4 +37,4 @@
 运行环境
 本版本依赖 Windows 上的 Microsoft Edge WebView2 Evergreen Runtime，且不会把 WebView2 Runtime 打包进 ZIP。若启动失败并提示缺少 WebView2，请从微软官方渠道安装 WebView2 Runtime。
 
-当前 EXE 没有 Windows Authenticode 发布者签名，Windows SmartScreen 仍可能提示未知发布者。SHA-256 用于核对文件完整性；Minisign 用于验证官方 Release 资产及其来源，二者用途不同。应用内自动检查、下载、替换与回滚尚未完成；发布流程建立不等于自动更新已经可用。
+当前 EXE 没有 Windows Authenticode 发布者签名，Windows SmartScreen 仍可能提示未知发布者。SHA-256 用于核对文件完整性；Minisign 用于验证官方 Release 资产及其来源，二者用途不同。开发分支已加入桌面内手动检查、Minisign 清单/EXE 验证、下载及独立辅助进程替换/回滚。正式更新需要在构建前配置 PORTABLE_UPDATE_PUBLIC_KEY，并在 GitHub Actions 配置 PORTABLE_UPDATE_SIGNING_KEY_B64；当前没有正式 Release，Windows 10/11 实机验收也未完成。更新只替换 EXE，不应触碰 app-data。
