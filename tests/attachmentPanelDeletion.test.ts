@@ -82,7 +82,7 @@ test('workspace orchestration delegates each large responsibility to a focused h
   assert.match(persistenceHook, /runDocumentSaveOnce\(/)
   assert.match(persistenceHook, /updateKnowledgeDocument\(client, userId, sourceDocument/)
   assert.match(persistenceHook, /window\.setTimeout\(\(\) => \{ void persistDraft\(\) \}, 900\)/)
-  assert.match(persistenceHook, "newer keystrokes typed during the request must remain pending")
+  assert.ok(persistenceHook.includes('newer keystrokes typed during the request must remain pending'))
   assert.match(noteListHook, /listKnowledgeDocumentSearchTexts\(/)
   assert.match(noteListHook, /getKnowledgeDocumentPreviewTexts\(/)
   assert.match(folderHook, /removeKnowledgeFolder\(/)
