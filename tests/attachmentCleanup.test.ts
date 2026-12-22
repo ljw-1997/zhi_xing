@@ -4,9 +4,6 @@ import { findGarbageStorageObjects } from '../src/modules/knowledge/services/att
 
 const userId = '10000000-0000-4000-8000-000000000001'
 const documentId = '20000000-0000-4000-8000-000000000001'
-const now = Date.parse('2026-12-21T12:00:00.000Z')
-const oldDate = '2026-12-19T00:00:00.000Z'
-const recentDate = '2026-12-21T08:00:00.000Z'
 
 function document(id = documentId, content_json: unknown = { type: 'doc', content: [] }) {
   return { id, content_json }
@@ -16,29 +13,31 @@ function object(path: string, overrides: Partial<{
   name: string
   size: number
   sizeKnown: boolean
-  createdAt: string | null
 }> = {}) {
   return {
     path,
     name: path.split('/').at(-1) ?? '',
     size: 1234,
     sizeKnown: true,
-    createdAt: oldDate,
     ...overrides,
   }
 }
 
 test('keeps ordinary attachments under an existing note', () => {
   const path = userId + '/' + documentId + '/report.pdf'
-  const result = findGarbageStorageObjects(userId, [document()], [object(path)], now)
+  const result = findGarbageStorageObjects(userId, [document()], [object(path)])
   assert.deepEqual(result.candidates, [])
 })
 
-test('marks objects whose parent note no longer exists', () => {
-  const path = userId + '/30000000-0000-4000-8000-000000000001/old-file.pdf'
-  const result = findGarbageStorageObjects(userId, [document()], [object(path)], now)
-  assert.equal(result.candidates.length, 1)
-  assert.equal(result.candidates[0].reason, 'missing-document')
+test('marks recognized objects whose parent note no longer exists immediately', () => {
+  const paths = [
+    userId + '/30000000-0000-4000-8000-000000000001/old-file.pdf',
+    userId + '/30000000-0000-4000-8000-000000000002/recent-file.pdf',
+    userId + '/30000000-0000-4000-8000-000000000003/embedded-media/undated.png',
+  ]
+  const result = findGarbageStorageObjects(userId, [document()], paths.map((path) => object(path)))
+  assert.deepEqual(result.candidates.map((item) => item.path), paths)
+  assert.ok(result.candidates.every((item) => item.reason === 'missing-document'))
 })
 
 test('keeps embedded media referenced by the saved document body', () => {
@@ -50,27 +49,19 @@ test('keeps embedded media referenced by the saved document body', () => {
       attrs: { path },
     }],
   }
-  const result = findGarbageStorageObjects(userId, [document(documentId, content)], [object(path)], now)
+  const result = findGarbageStorageObjects(userId, [document(documentId, content)], [object(path)])
   assert.deepEqual(result.candidates, [])
   assert.equal(result.deferredCount, 0)
 })
 
-test('marks old embedded media that is no longer referenced', () => {
-  const path = userId + '/' + documentId + '/embedded-media/unused.png'
-  const result = findGarbageStorageObjects(userId, [document()], [object(path)], now)
-  assert.equal(result.candidates.length, 1)
-  assert.equal(result.candidates[0].reason, 'unreferenced-embedded-media')
-})
-
-test('keeps recent or undated embedded media in the grace period', () => {
-  const recent = userId + '/' + documentId + '/embedded-media/recent.png'
-  const undated = userId + '/' + documentId + '/embedded-media/undated.png'
-  const result = findGarbageStorageObjects(userId, [document()], [
-    object(recent, { createdAt: recentDate }),
-    object(undated, { createdAt: null }),
-  ], now)
-  assert.deepEqual(result.candidates, [])
-  assert.equal(result.deferredCount, 2)
+test('marks unreferenced embedded media immediately, including recent and undated objects', () => {
+  const paths = [
+    userId + '/' + documentId + '/embedded-media/recent.png',
+    userId + '/' + documentId + '/embedded-media/undated.png',
+  ]
+  const result = findGarbageStorageObjects(userId, [document()], paths.map((path) => object(path)))
+  assert.deepEqual(result.candidates.map((item) => item.path), paths)
+  assert.ok(result.candidates.every((item) => item.reason === 'unreferenced-embedded-media'))
 })
 
 test('keeps normal attachments when Storage reports zero or missing size metadata', () => {
@@ -79,25 +70,24 @@ test('keeps normal attachments when Storage reports zero or missing size metadat
   const result = findGarbageStorageObjects(userId, [document()], [
     object(zero, { size: 0 }),
     object(unknown, { size: 0, sizeKnown: false }),
-  ], now)
+  ])
   assert.deepEqual(result.candidates, [])
   assert.equal(result.deferredCount, 2)
 })
 
 test('unknown nested paths are never considered for deletion', () => {
-  const recent = userId + '/' + documentId + '/unexpected/deep/file.bin'
-  const old = userId + '/' + documentId + '/unexpected/old.bin'
-  const result = findGarbageStorageObjects(userId, [document()], [
-    object(recent, { createdAt: recentDate }),
-    object(old),
-  ], now)
+  const paths = [
+    userId + '/' + documentId + '/unexpected/deep/file.bin',
+    userId + '/' + documentId + '/unexpected/old.bin',
+  ]
+  const result = findGarbageStorageObjects(userId, [document()], paths.map((path) => object(path)))
   assert.equal(result.deferredCount, 2)
   assert.deepEqual(result.candidates, [])
 })
 
 test('does not delete unknown nested paths when the parent note is missing', () => {
   const path = userId + '/30000000-0000-4000-8000-000000000001/unrecognized-subfolder/file.bin'
-  const result = findGarbageStorageObjects(userId, [document()], [object(path)], now)
+  const result = findGarbageStorageObjects(userId, [document()], [object(path)])
   assert.deepEqual(result.candidates, [])
   assert.equal(result.deferredCount, 1)
 })
@@ -108,7 +98,7 @@ test('ignores objects outside the authenticated user prefix', () => {
   const result = findGarbageStorageObjects(userId, [document()], [
     object(otherUserPath),
     object(malformedPath),
-  ], now)
+  ])
   assert.deepEqual(result.candidates, [])
   assert.equal(result.scannedCount, 2)
 })
