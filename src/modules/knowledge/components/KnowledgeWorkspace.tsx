@@ -682,6 +682,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     pagedDocuments,
     allVisibleNotesSelected,
     mediaUploading,
+    bulkDeleting,
     selectedDocumentIdRef,
     documentsRef,
     savingPromisesRef,
