@@ -36,6 +36,7 @@ export function AttachmentsPanel({ client, userId, documentId, content, refreshK
   const [loading, setLoading] = useState(true)
   const [busyPath, setBusyPath] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const lastRefreshKeyRef = useRef(refreshKey)
   const contentId = useId()
   const contentRef = useRef(content)
   contentRef.current = content
@@ -48,6 +49,8 @@ export function AttachmentsPanel({ client, userId, documentId, content, refreshK
   }, [client, userId, documentId, onNotify])
 
   useEffect(() => {
+    if (lastRefreshKeyRef.current !== refreshKey) setExpanded(true)
+    lastRefreshKeyRef.current = refreshKey
     setAttachments([])
     void refresh()
   }, [refresh, refreshKey])
