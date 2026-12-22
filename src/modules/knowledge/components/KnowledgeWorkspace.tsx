@@ -577,7 +577,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     recoveryPending,
     mediaUploading,
     bulkDeleting,
-    isOnline,
     savingDocumentIds,
     savingDocumentIdsRef,
     savingPromisesRef,
