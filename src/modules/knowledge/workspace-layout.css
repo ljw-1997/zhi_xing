@@ -4038,9 +4038,10 @@
 
 .workspace-module-button > span {
   display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
+  min-width: max-content;
+  overflow: visible;
+  text-overflow: clip;
   line-height: 1.2;
   white-space: nowrap;
 }

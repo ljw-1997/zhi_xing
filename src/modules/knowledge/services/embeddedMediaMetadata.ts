@@ -2,6 +2,7 @@ export type EmbeddedMediaMetadata = {
   name?: string
   size?: number
   contentType?: string
+  nodeType?: 'embeddedImage' | 'embeddedAttachment'
 }
 
 /** Collects metadata persisted in the Tiptap nodes for embedded media paths. */
@@ -27,6 +28,7 @@ export function collectEmbeddedMediaMetadata(
             ? media.size
             : undefined,
           contentType: typeof media.mimeType === 'string' ? media.mimeType : undefined,
+          nodeType: record.type,
         })
       }
     }

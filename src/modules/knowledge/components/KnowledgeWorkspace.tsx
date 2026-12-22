@@ -1127,7 +1127,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         // a command that reports failure after having partially dispatched.
         const referencedPaths = collectEmbeddedMediaPaths(targetEditor.getJSON())
         const insertedPaths = uploadedPaths.filter((path) => referencedPaths.has(path))
-        if (insertedPaths.length > 0) {
+        if (kind === 'attachment' && insertedPaths.length > 0) {
           setAttachmentRefreshKey((current) => current + 1)
         }
         const unusedPaths = uploadedPaths.filter((path) => !referencedPaths.has(path))

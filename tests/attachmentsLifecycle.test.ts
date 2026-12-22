@@ -185,7 +185,7 @@ test('editor attachment upload rejects extension and browser MIME disagreement b
   assert.equal(calls.uploads.length, 0)
 })
 
-test('attachment list includes editor media and falls back to saved image/attachment metadata', async () => {
+test('attachment list includes editor attachments but excludes images embedded in the note body', async () => {
   const attachmentName = '1700000000000-' + documentId + '-' + encodeStorageFileName('项目资料.pdf')
   const imageName = '1700000000001-' + documentId + '-' + encodeStorageFileName('演示图片.png')
   const { client, calls } = createStorageClient(
@@ -223,16 +223,13 @@ test('attachment list includes editor media and falls back to saved image/attach
 
   const attachments = await listKnowledgeAttachments(client, userId, documentId, documentContent)
 
-  assert.equal(attachments.length, 2)
+  assert.equal(attachments.length, 1)
   assert.equal(attachments[0].name, '项目资料.pdf')
   assert.equal(attachments[0].size, 2048)
   assert.equal(attachments[0].contentType, 'application/pdf')
   assert.equal(attachments[0].isEmbeddedMedia, true)
   assert.equal(attachments[0].canDelete, false)
-  assert.equal(attachments[1].name, '演示图片.png')
-  assert.equal(attachments[1].size, 20 * 1024 * 1024)
-  assert.equal(attachments[1].contentType, 'image/png')
-  assert.equal(attachments[1].canDelete, false)
+  assert.ok(attachments.every((item) => item.path !== imagePath), 'embedded images belong only to the editor body')
   assert.ok(calls.lists.some((entry) => entry.prefix === documentPrefix + '/embedded-media'))
 })
 
