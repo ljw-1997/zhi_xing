@@ -88,7 +88,7 @@ export function AttachmentsPanel({ client, userId, documentId, content, refreshK
       </div>
     </div>
     <div id={contentId} className="attachments-content" hidden={!expanded}>
-      <p className="attachments-hint">编辑工具栏插入的图片和附件也会列在这里。列表中的删除按钮可移除普通附件，或将正文媒体从正文移除并在保存后清理云端文件。</p>
+      <p className="attachments-hint">编辑工具栏插入的附件会列在这里；正文中的图片仅显示在正文区域。列表中的删除按钮可移除普通附件，或将正文附件从正文移除并在保存后清理云端文件。</p>
       {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
         ? <div className="attachments-empty">这篇笔记还没有附件。</div>
         : <div className="attachments-list">
