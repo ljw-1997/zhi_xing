@@ -17,7 +17,7 @@
 ### 当前结论
 
 - [x] 个人知识管理核心功能已实现：知识库、Tiptap 编辑、日常记录、跨设备同步/冲突保护、私有附件、ZIP 备份恢复、用量管理和 Windows 便携入口。
-- [x] PR #47–#51 已合并；当前没有开放中的 Pull Request。
+- [x] PR #47–#51 的产品/功能变更均已合并；本次文档校准已提交 PR #52，目前开放等待 CI 与合并。
 - [x] Web CI（run `50946063389`）与 Windows portable CI（run `50946063329`）均针对当前 main 提交完成并成功。
 - [x] Cloudflare Pages production 已成功部署当前 main；deployment ID `58d6a838-c627-4add-9014-263011538c7c`。
 - [x] 当前网页入口：<https://zhi-xing.pages.dev/>。GitHub Pages publish workflow 已移除；旧站点 Unpublish 已由项目所有者确认执行，本轮未能通过管理 API 独立复核该设置。
@@ -949,7 +949,7 @@
 - [x] Web CI run `50946063389` 全部成功。
 - [x] Windows portable run `50946063329` 全部成功；artifact ID `17500555920`，约 3.17 MB，保留至 2027-01-05 09:40（Asia/Singapore）。
 - [x] Cloudflare production deployment `58d6a838-c627-4add-9014-263011538c7c` 成功，source branch 为 `main`，commit 与当前 main SHA 一致。
-- [x] 当前没有 open PR；最近合并为 PR #51。
+- [x] 当前最近的产品功能合并为 PR #51；PR #52 是本次仅文档更新的开放 PR，等待 CI 与合并。
 
 ### 仍待完成
 
