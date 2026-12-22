@@ -298,7 +298,7 @@ test('desktop application versions stay aligned across npm, Tauri and Cargo mani
   const cargo = await readFile(new URL('../src-tauri/Cargo.toml', import.meta.url), 'utf8')
   const cargoLock = await readFile(new URL('../src-tauri/Cargo.lock', import.meta.url), 'utf8')
   const cargoPackageVersion = cargo.match(/^version = "([^"]+)"/m)?.[1]
-  const cargoLockVersion = cargoLock.match(/\[\[package\]\]\nname = "zhi-xing"\nversion = "([^"]+)"/)?.[1]
+  const cargoLockVersion = cargoLock.match(/name = "zhi-xing"\s+version = "([^"]+)"/)?.[1]
 
   assert.equal(packageJson.version, desktop.version)
   assert.equal(packageLock.version, desktop.version)
