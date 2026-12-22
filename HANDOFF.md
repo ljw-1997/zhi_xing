@@ -1,6 +1,49 @@
 # 开发交接指南
 
-## 当前权威交接摘要（2026-12-18；优先于下方历史阶段记录）
+
+## 当前权威交接摘要（2026-12-22；优先于本文所有早期快照）
+
+### 仓库、提交与网页发布
+
+- 仓库：`ljw-1997/zhi_xing`（公开仓库），默认分支 `main`。
+- 当前 main：`0aa9baf0325c0438e5da27c0008f589d09903807`（PR #51 squash merge）；PR #52 是当前文档校准 PR，开放等待 CI/合并。
+- 网页唯一生产托管：Cloudflare Pages 项目 `zhi-xing`，网址 <https://zhi-xing.pages.dev/>；生产分支 `main`、根路径 `/`、构建命令 `npm run build`、输出目录 `dist`，PR Preview 关闭。
+- 最新 Cloudflare production deployment：`58d6a838-c627-4add-9014-263011538c7c`，source commit 与当前 main 一致，build/deploy 均成功。
+- GitHub Actions 仅负责 Web CI 与 Windows 便携包构建；GitHub Pages publish workflow 已移除。项目所有者确认已在仓库设置执行旧站点 Unpublish；本轮未通过管理 API 独立复核。
+- Cloudflare Pages 生产环境只配置 Supabase URL 与 Publishable Key；禁止使用 Secret / service_role key，不得将密钥写入仓库或文档。
+
+### 最近合并与 CI
+
+- PR #48：安全链接、行间距、正文图片控制及保守 Storage 孤儿对象扫描/清理。
+- PR #49：Cloudflare Pages 成为唯一网页生产托管。
+- PR #50：正文图片从普通附件列表分离；修复日常记录侧栏标签裁切。
+- PR #51：工具栏普通附件上传到笔记根附件目录并显示于底部附件区，不创建正文节点；图片仍插入正文。
+- Web CI run `50946063389` 和 Windows portable run `50946063329` 均成功。当前 Windows artifact ID `17500555920`，保留至 2027-01-05 09:40（Asia/Singapore）；这是短期开发包，不是正式 Release。
+
+### 业务架构与重要不变量
+
+- 网页和 Windows Tauri 共用 React/Vite 前端；Auth、PostgreSQL、Storage、private Realtime Broadcast 共用同一 Supabase 项目。浏览器与桌面会话、缓存、IndexedDB 草稿彼此隔离；桌面 app-data 位于 EXE 同级，替换 EXE 时必须保留。
+- 知识库具备文件夹/笔记 CRUD、搜索、标签、收藏、归档、置顶、Tiptap JSONB 富文本、自动/手动保存、版本乐观锁、Realtime 草稿冲突保护和本机 IndexedDB 草稿。
+- 日常记录是独立的 `daily_records` 数据域：每位用户每天最多一条、纯文本、月历视图、自动保存、版本冲突保护和本机草稿。
+- 当前 Realtime 使用授权的 `user:<user_id>` private Broadcast 主题；通知只含事件元数据，不含正文。服务端触发器位于未暴露的 `app_private` schema。
+- 正文图片插入 Tiptap，Storage path 在笔记 `embedded-media/`；普通“插入附件”上传至笔记根目录，显示在 AttachmentsPanel，不修改正文 JSONB、不触发正文保存。附件删除继续走现有 Storage service。
+- 单文件上传上限为 50 MiB；不超过 6 MiB 走标准上传，超过 6 MiB 使用 TUS 续传策略。ZIP 备份包含笔记、文件夹、日常记录、个人资料和私有附件；恢复仅支持同账号覆盖，数据库与 Storage 跨服务不具备原子事务保证。
+- 笔记列表/预览与全文搜索使用分页读取；KnowledgeWorkspace 仍承担较多状态协调。不得破坏单一稳定 Tiptap host、文档级草稿隔离、版本条件保存和 Realtime 冲突不变量。
+
+### 当前质量门槛与未完成验收
+
+- Web CI：Node tests、依赖审计、Playwright smoke/axe、Supabase public config、TypeScript、Vite build 与 bundle 检查。
+- Windows CI：Rust lock 验证、Node tests/audit/typecheck、Supabase desktop-origin 预检、Tauri EXE、Rust 文件提交测试、ZIP/manifest/SHA-256 与 artifact 上传。
+- 当前有 23 个 Node test 文件；Playwright 是 smoke/布局/无障碍回归，并非完整账号和真实数据 E2E。
+- 未完成：Windows 10/11 真机验收；iOS/Android 真机触控/软键盘/安全区验收；真实 Auth、Storage/TUS、private Broadcast 双向同步；真实浏览器附件和 ZIP 恢复演练；Web ↔ Windows 双端并发冲突测试。
+- 恢复涉及 PostgreSQL 与 Storage 两个服务，失败时应保留暂存副本并遵循 UI 警告，不可手工清除未知对象。IndexedDB 草稿未加密且仅限本机；不要把“离线草稿”描述为“全量离线知识库”。
+- 最近一次有记录的生产 least-privilege / private Broadcast SQL 复核日期为 2026-12-20；本次文档复审未重新执行 production SQL 权限查询。
+- 正式 Windows GitHub Release、代码签名、安装器、自动更新和内置 WebView2 runtime 均未实现；当前包为 0.1.0 development artifact。
+
+本文随后保留的 2026-12-18 及更早内容为历史记录；遇到与本节冲突的旧 GitHub Pages、Postgres Changes、测试数量或 commit 信息，一律以本节、当前源码与最新 CI / Cloudflare 状态为准。
+
+
+## 历史交接快照（2026-12-18；仅供历史背景参考，不代表当前发布状态）
 
 ### 仓库与代码审计基线
 

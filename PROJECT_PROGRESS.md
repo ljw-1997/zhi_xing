@@ -1,16 +1,45 @@
 # 项目实施进度
 
-最后更新：2026-12-20（Asia/Taipei）
+最后更新：2026-12-22（Asia/Singapore）
 
 ## 已确认决策
 
 - [x] 纯个人单用户模式。
 - [x] 公开仓库 ljw-1997/zhi_xing。
 - [x] Supabase 项目 zhi_xing（nmaljzkxfaqnmwkdhscg）。
-- [x] GitHub Pages；不使用 Cloudflare。
+- [x] 网页唯一生产托管为 Cloudflare Pages；GitHub 保留公开源代码仓库、Web CI 与 Windows 便携版构建，不再发布 GitHub Pages。
 - [x] React + TypeScript + Vite。
 - [x] Supabase Auth + RLS；前端只使用 Publishable Key。
 - [x] Supabase Auth 的 Leaked Password Protection 告警按项目所有者决策接受（当前使用 Free 方案，暂不启用）；不作为项目待办或发布阻塞项。
+
+## 当前总体进度快照（2026-12-22；main `0aa9baf0325c0438e5da27c0008f589d09903807`）
+
+### 当前结论
+
+- [x] 个人知识管理核心功能已实现：知识库、Tiptap 编辑、日常记录、跨设备同步/冲突保护、私有附件、ZIP 备份恢复、用量管理和 Windows 便携入口。
+- [x] PR #47–#51 的产品/功能变更均已合并；本次文档校准已提交 PR #52，目前开放等待 CI 与合并。
+- [x] Web CI（run `50946063389`）与 Windows portable CI（run `50946063329`）均针对当前 main 提交完成并成功。
+- [x] Cloudflare Pages production 已成功部署当前 main；deployment ID `58d6a838-c627-4add-9014-263011538c7c`。
+- [x] 当前网页入口：<https://zhi-xing.pages.dev/>。GitHub Pages publish workflow 已移除；旧站点 Unpublish 已由项目所有者确认执行，本轮未能通过管理 API 独立复核该设置。
+- [x] Windows x64 便携开发包已构建并上传 Actions artifact（run `50946063329`，artifact `17500555920`）；这是 14 天开发产物，不是正式 Release。
+- [ ] 真实 Windows 10/11 设备验收、iOS/Android 真机验收、完整账号/数据恢复演练和 Web ↔ Windows 双向并发编辑验收仍未完成。
+- [ ] 备份恢复跨 PostgreSQL 与 Storage 两个服务，不具备跨服务原子事务保证；仍需真实恢复及失败补偿演练。
+
+### 当前系统边界
+
+- 网页与 Tauri 共用 React/Vite 业务前端、Supabase Auth / PostgreSQL / Storage / Realtime；两端的本机登录会话、IndexedDB 草稿和缓存彼此隔离。
+- 按需加载包含代码分块和笔记数据读取两种机制；选中且内存缓存失效时才从 Supabase 读取笔记正文。它减少初始读取，不代表完整离线知识库。
+- 工具栏“插入附件”上传普通文件到当前笔记根附件目录并进入底部附件区，不创建 Tiptap 正文节点；“插入图片”仍将图片插入正文并使用 embedded-media 子目录。
+- 正文图片从普通附件列表中过滤；底部附件区管理普通附件。历史嵌入附件仍需兼容，不能猜测路径或删除未知对象。
+- 当前 Realtime 使用经用户主题授权的 private Broadcast；通知只发送记录元数据，不发送笔记/日记正文。
+- 知识文档列表和预览采用分页路径；全文搜索也使用分页读取。
+
+### 自动化验证
+
+- Web CI：依赖安装、`npm audit --audit-level=high`、Node 单元测试、Chromium/Playwright smoke 与 axe 无障碍回归、Supabase 前端配置校验、严格 TypeScript、Vite production build 和 bundle budget 均通过。
+- Windows CI：Cargo lock 验证、Node tests、依赖审计、TypeScript、桌面 Origin 对 Supabase Auth/REST/Storage/TUS/Realtime 的连通性检查、Tauri EXE 构建、Rust 临时文件替换测试、ZIP/manifest/SHA-256 校验与 artifact 上传均通过。
+- 当前有 23 个 `tests/*.test.ts` 文件；Playwright 属于 smoke/布局/无障碍回归，不代表真实用户全流程 E2E 已完成。
+- 本轮未对生产数据执行破坏性操作；没有重新运行 production SQL 权限审计。最近一次有记录的生产 least-privilege/private Realtime 复核为 2026-12-20。
 
 ## 第一阶段：基础工程与云端接入
 
@@ -22,7 +51,7 @@
 - [x] 建立登录页和 Supabase Auth 会话恢复。
 - [x] 建立 profiles 表 RLS、private knowledge-attachments 桶和按用户 UUID 目录隔离的对象策略。
 - [x] 核验初始迁移、profiles RLS；Supabase Issues 检查无 findings。
-- [x] GitHub Pages 发布源配置为 GitHub Actions。
+- [x]（历史方案，已由 PR #49 替换）GitHub Pages 曾由 GitHub Actions 发布；当前已移除该发布工作流。
 - [x] 配置 VITE_SUPABASE_URL 与 VITE_SUPABASE_PUBLISHABLE_KEY；Run #6 日志确认变量注入成功。
 - [x] 创建个人 Supabase Auth 用户并关闭公开注册（由项目所有者完成）。
 - [x] 修复 TypeScript TS6133：移除未使用的 Layers3 import。
@@ -901,3 +930,35 @@
 - [x] 未修改 Supabase production project、Auth settings、schema/migrations、RLS、Storage/Realtime policy 或用户数据。
 
 此阶段完成了合并后 CI 和产物核验；CI 的成功不能替代真实 Windows 设备验收。Windows 实机测试应使用专用测试笔记与已验证备份，避免对生产知识内容进行破坏性测试。
+
+
+## Stage 71 — 当前工程复审、附件语义调整与 Cloudflare-only 发布（2026-12-22）
+
+### 最近合并内容
+
+- [x] PR #47 更新 Windows 便携开发包说明和验收计划。
+- [x] PR #48 修复安全链接打开、段落行间距、正文图片删除控制，并加入保守的 Storage 孤儿对象扫描/复核/清理流程；仅建议清理由当前用户已知笔记路径可确认的对象，未知路径不会被猜测删除。
+- [x] PR #49 将 Cloudflare Pages 确立为唯一网页生产托管：移除 GitHub Pages publish workflow，保留 Web CI 和独立 Windows workflow；Vite 使用根路径 `/`，PR preview 关闭。
+- [x] PR #50 将正文图片从底部附件列表中过滤，修复“日常记录”侧栏文字在窄视口被裁切。
+- [x] PR #51 将编辑栏“插入附件”改为上传到当前笔记普通附件目录，上传完成后刷新并自动展开底部附件区；不创建正文节点、不修改正文、不触发正文保存。图片插入仍写入正文。
+- [x] PR #48–#51 没有新增 Supabase migration，也没有更改生产 Auth、RLS、Storage policy 或用户数据。
+
+### 当前发布验证
+
+- [x] 当前 main：`0aa9baf0325c0438e5da27c0008f589d09903807`。
+- [x] Web CI run `50946063389` 全部成功。
+- [x] Windows portable run `50946063329` 全部成功；artifact ID `17500555920`，约 3.17 MB，保留至 2027-01-05 09:40（Asia/Singapore）。
+- [x] Cloudflare production deployment `58d6a838-c627-4add-9014-263011538c7c` 成功，source branch 为 `main`，commit 与当前 main SHA 一致。
+- [x] 当前最近的产品功能合并为 PR #51；PR #52 是本次仅文档更新的开放 PR，等待 CI 与合并。
+
+### 仍待完成
+
+- [ ] 真实浏览器登录状态下验收知识库/日常记录 CRUD、图片插入、普通附件上传、底部附件管理、预览/下载/删除。
+- [ ] 执行离线/恢复联网、IndexedDB 草稿恢复、同一笔记双端并发修改和冲突处理演练。
+- [ ] 对 ZIP 执行下载、SHA-256、账号校验、覆盖恢复、日常记录恢复、附件暂存移动失败与恢复演练；不要用唯一生产数据作破坏性测试。
+- [ ] 在 Windows 10 22H2 / Windows 11 真机验证真实 Auth、private Broadcast、Web ↔ Windows 双向编辑、标准/TUS 上传续传、原生 ZIP Open/Save、中文/空格/外接磁盘路径、app-data 升级保留/重置回滚及长时间运行。
+- [ ] 在 iOS Safari / Android Chrome 真机验证键盘、抽屉、触控、旋转、安全区及 320/360/390/430px 视口。
+- [ ] 评估并渐进拆分较大的 `KnowledgeWorkspace.tsx`；保留单一稳定 Tiptap host、文档级草稿隔离、版本条件保存和 Realtime 冲突不变量。
+- [ ] 随知识量增长观察分页查询、服务端过滤和搜索性能。
+- [ ] 正式 Windows GitHub Release、代码签名、安装器和自动更新尚未实现。
+

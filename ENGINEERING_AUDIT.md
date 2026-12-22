@@ -1,8 +1,8 @@
 # 知行工程审计报告
 
-审计日期：2026-12-18（Asia/Singapore；包含 12-17 首轮审计的后续复核）  
+审计报告原始基线：2026-12-18；当前复审补充：2026-12-22（Asia/Singapore）  
 仓库：ljw-1997/zhi_xing  
-架构：React 19 + TypeScript + Vite + Supabase + GitHub Pages  
+当前架构：React 19 + TypeScript + Vite + Supabase + Cloudflare Pages（网页）/ Tauri 2（Windows 便携入口）  
 审计范围：仓库代码与配置、React 状态/异步流程、Tiptap 生命周期、附件、ZIP 备份恢复、Supabase 迁移/RLS/Storage grants/default ACL、GitHub Actions 与依赖管理。
 
 ## 执行摘要
@@ -480,3 +480,38 @@ alter default privileges for role postgres
 - Removed a duplicated Supabase sentence from the root README and normalized adjacent blank-line residue in the desktop backup bridge / Rust tests.
 - PR #45's cross-device note reconciliation is included in main commit `4c26c623aa060deeb43cab65b35bb031046ee91b`. The post-merge Pages and Windows Actions are green, but a real Windows device + browser two-way edit test remains mandatory before declaring the sync defect fully accepted.
 - No Supabase project, Auth settings, database schema/migrations, RLS, Storage/Realtime policies or user data were changed in this review.
+
+
+## 2026-12-22 — 当前 main 复审补充（PR #47–#51）
+
+### 审查基线与发布状态
+
+- 当前 main：`0aa9baf0325c0438e5da27c0008f589d09903807`；仓库仍为公开仓库。PR #52 为本次文档校准 PR，开放等待 CI/合并。
+- PR #48 修复链接、行间距、正文图片控件和保守的 Storage 孤儿对象清理；PR #50 分离正文图片与普通附件列表；PR #51 将工具栏“插入附件”改为独立普通附件上传。PR #49 将 Cloudflare Pages 设为唯一网页生产托管。
+- Cloudflare production deployment `58d6a838-c627-4add-9014-263011538c7c` 已成功部署当前 main；Web CI run `50946063389`、Windows portable run `50946063329` 均成功。
+- Windows artifact `17500555920` 为短期开发产物，不是正式 GitHub Release。
+- PR #48–#51 没有新增数据库 migration 或修改 Supabase 生产 Auth、RLS、Storage policy、Realtime policy 与用户数据。
+
+### 架构与质量复核
+
+1. **附件语义已分离。** 工具栏图片插入创建正文图片节点，存放于当前笔记的 `embedded-media/` 路径；工具栏普通附件上传到笔记根附件目录，展示在 AttachmentsPanel，不写入正文 JSONB，也不触发正文保存。底部列表过滤内嵌图片；清理必须基于可验证的元数据/路径，不能推测删除未知对象。
+2. **Cloudflare 是唯一网页生产托管。** Cloudflare Pages 生产分支为 `main`，Vite base 为 `/`，PR preview 关闭。GitHub Actions Web CI 只做质量门禁，Windows workflow 独立构建 Tauri 便携包。
+3. **当前 Realtime 使用 private Broadcast。** 前端订阅按用户授权的 `user:<user_id>` 私有主题；数据库触发器只发送表名、操作、记录 ID、版本及必要日期等元数据，不发送笔记/日记正文。触发器函数位于未暴露的 `app_private` schema，固定 search_path；`realtime.messages` SELECT policy 校验用户主题。历史 publication 保留兼容，但不是当前前端主要订阅通道。
+4. **列表读取已分页。** `knowledge.ts` 中笔记列表查询使用 range 分页；预览文本只取当前显示列表页；全文搜索使用独立分页读取。旧报告 A-08“列表一次性加载全部记录”已不再准确，应视为已缓解；后续根据数据规模评估服务端过滤、索引和查询成本。
+5. **自动化覆盖已增加但不是完整 E2E。** 当前有 23 个 `tests/*.test.ts` Node 测试文件；Web CI 另执行 Chromium/Playwright smoke 与 axe accessibility regression。它们不等于真实账号全流程、真实 Storage 媒体生命周期、离线恢复、跨设备并发编辑或 ZIP 恢复已完成端到端验收。
+6. **Windows 便携包 CI 已覆盖构建与封装。** CI 验证 Cargo lock、Tauri EXE、桌面 Origin 对 Supabase Auth/REST/Storage/TUS/Realtime 的网络预检、Rust 临时文件替换、版本化 ZIP、manifest、SHA-256 和 artifact 上传；这些不能代替 Windows 10/11 真机验收。
+
+### 风险台账更新
+
+- **A-06（PostgreSQL / Storage 恢复非原子）仍存在。** 数据库事务与 Storage 暂存/移动/删除属于不同服务。当前流程通过先暂存、数据库提交后移动/清理、失败保留副本并显示警告降低风险；仍需真实恢复与中途失败演练。
+- **A-07（完整浏览器/多设备 E2E 不足）部分缓解但未关闭。** 已有 Playwright smoke/无障碍检查和同步状态 Node tests；真实登录、Storage、离线、并发和跨端验收仍缺。
+- **A-08（全量列表加载）已由分页读取改善。** 列表/预览分段读取，全文搜索分页化；仍需观察实际数据规模下的查询成本。
+- **Windows 桌面风险仍未关闭。** 真实 Windows 10 22H2 / Windows 11 设备验收未完成；当前 0.1.0 仅是未签名 development artifact，无安装器、自动更新或内置 WebView2 runtime。
+- **移动端风险仍未关闭。** Playwright 视口回归不等同于 iOS Safari / Android Chrome 触控、软键盘、安全区和旋转实测。
+- **生产数据库复核边界。** 本次检查了仓库 migration、SQL 回归脚本及最近的生产审计记录，但没有重新执行 production SQL 权限查询；最近一次有记录的 least-privilege / private Realtime 生产复核为 2026-12-20。
+- **本机草稿保护边界。** IndexedDB 草稿只存在于各浏览器/WebView 本机配置，不跨设备同步且未由应用加密；清除站点数据或误删便携 `app-data` 可能造成未同步草稿丢失。
+
+### 本次复审结论
+
+工程已具备较完整的个人知识管理能力和独立的网页/桌面构建链路；近期附件语义、图片列表污染、链接打开、行间距和托管职责问题已有对应修复。当前处于**功能完成度较高、发布链路稳定、真实终端验收与恢复可靠性仍需收尾**阶段。原报告的 6.5/10 是 2026-12-18 的历史主观评估，本次不重新打分，也不把 CI 成功等同于生产端到端质量认证。
+
