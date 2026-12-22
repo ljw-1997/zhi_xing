@@ -1,6 +1,6 @@
 # 知行 Windows 便携版
 
-状态：便携版正式 Release 发布流水线已在本分支实现，待 PR 合并及签名密钥配置；尚未创建正式 Release。应用内自动检查、下载、辅助进程替换和失败回滚仍属于后续阶段，Windows 实机验收也尚未完成。
+状态：Phase 1 的签名 Release 流水线已合并到 main。当前分支实现 Phase 2 的桌面内手动更新检查、签名验证、EXE 下载、独立辅助进程替换及失败回滚；仍需配置更新公钥变量、通过本分支 CI，并完成 Windows 10/11 实机验收。尚未创建正式 Release。
 
 ## 当前开发快照（2026-12-22）
 
@@ -142,6 +142,26 @@ Minisign Ed25519 用于让知行客户端验证“更新文件来自受信任的
 
 **数据目录保护：** Release 构建只将新 EXE 作为独立资产；自动更新实施阶段必须只替换 EXE，严禁删除、覆盖、重命名或重新创建现有 app-data。更新失败时保留旧 EXE 供回滚。
 
+## 应用内便携更新（Phase 2）
+
+当前分支在 Windows 桌面侧栏及移动布局“更多”菜单提供“检查更新”入口。此入口只在 Tauri 桌面环境显示，网页版不受影响。
+
+更新流程和信任边界：
+
+1. 客户端从固定 GitHub Releases 地址获取 latest.json 及其 .minisig；先使用构建时嵌入的 PORTABLE_UPDATE_PUBLIC_KEY 和固定 SHA-256 校验的 Minisign 2.0.1 工具验证清单签名，验证前不会信任清单中的下载地址。
+2. 清单必须匹配知行产品、stable 发布通道、Windows x64 / x86_64、严格 vX.Y.Z 标签和版本化 EXE 文件名；下载地址和签名地址必须与仓库 Release 固定路径完全一致。
+3. 安装前先保存当前笔记或日常记录。客户端下载 EXE 与 .minisig，分别验证 SHA-256 和 Minisign 签名；验证通过后只将 EXE 暂存到当前程序目录。
+4. 独立 PowerShell 辅助进程等待主程序退出，再通过同目录的 .NET File.Replace 原子替换 zhi-xing.exe，并保留旧 EXE。新版本启动后观察 20 秒；若进程提前退出则自动还原旧 EXE。
+5. 更新器不打开、不删除、不重命名、不复制、不覆盖 app-data。程序目录不可写、签名无效、下载中断或更新辅助进程启动失败时，不会主动替换当前 EXE。
+
+正式 Release 前配置：
+
+- Repository variable：PORTABLE_UPDATE_PUBLIC_KEY，填写 Minisign 公钥文件最后一行的裸 Base64 值。它在构建时嵌入客户端，不是秘密。
+- Repository secret：PORTABLE_UPDATE_SIGNING_KEY_B64，供发布 job 对 latest.json、EXE 和 ZIP 签名；私钥不得进入客户端、仓库或聊天。
+- 设置变量后须重新构建桌面版，旧二进制不会自动获得新公钥。没有配置公钥的构建会明确禁用更新检查。
+
+当前更新入口由用户主动触发，不执行后台静默下载或自动安装。仓库尚无面向自动更新的正式 Release；在公钥配置及 Windows 10 22H2 / Windows 11 实机升级、下载中断、文件占用和回滚测试完成前，不创建正式版本标签。
+
 ## 与网页版互不影响的验收要求
 
 1. PR Web CI 与 Vite 根路径构建必须保持；Cloudflare Pages 是唯一网页生产托管，GitHub Pages 不再发布。
@@ -156,7 +176,7 @@ Minisign Ed25519 用于让知行客户端验证“更新文件来自受信任的
 
 - 桌面端 ZIP 备份的保存与恢复均已接入原生文件对话框；恢复读取由 Rust 分块执行，前端仍使用原有 `File` / ZIP inspector 与恢复引擎。尚未进行 Windows 10 真实设备验收。
 - 当前离线机制主要保护本机草稿，并不代表完整的离线知识库。
-- 当前尚无应用内自动更新、独立更新辅助程序、回滚执行器或自定义安装器，也未包含 WebView2 固定版本运行时。
+- 当前分支包含应用内手动更新入口和独立辅助进程回滚流程；后台静默检查/下载未启用，公钥配置与真实 Windows 实机验收仍未完成，也未包含 WebView2 固定版本运行时。
 - Release 工作流的 Minisign Ed25519 验证不等于 Authenticode；EXE 本身仍未获得 Windows 发布者签名，可能触发 Windows SmartScreen 提示。SHA-256 只证明文件一致性，Minisign 才用于验证发行来源。
 - GitHub Actions 构建成功不等于已完成真实 Windows 10 设备验收。
 
@@ -174,5 +194,7 @@ Minisign Ed25519 用于让知行客户端验证“更新文件来自受信任的
 - [x] 在独立 PR 中实现按 vX.Y.Z 标签触发的 GitHub Release 流水线、EXE/ZIP/latest.json 版本清单、SHA-256 sidecar、Minisign Ed25519 签名与发布前公钥回验；尚待 PR 合并及仓库配置签名 Secret/Variable。
 - [ ] 配置 PORTABLE_UPDATE_SIGNING_KEY_B64 Secret 和 PORTABLE_UPDATE_PUBLIC_KEY Variable；安全备份私钥。当前 0.1.0 仍是 development artifact，不应提前发布为首个自动更新版本。
 - [x] 在便携 ZIP 使用说明中标出 `app-data` 的会话/未加密草稿敏感性，提供先备份、确认同步、时间戳改名回滚的本机重置流程，并说明文件删除不等于安全擦除。
-- [ ] 第二阶段开发客户端更新检查/下载/签名验证；第三阶段实现独立更新辅助程序、EXE 原位替换和失败回滚；在此之前不能从应用内自动更新。
+- [x] 当前分支实现桌面端手动更新检查、latest.json/EXE 的 Minisign 验证、SHA-256 校验、同目录暂存、独立 PowerShell 辅助进程、EXE 原子替换及 20 秒启动失败回滚；更新过程不访问 app-data。
+- [ ] 配置 PORTABLE_UPDATE_PUBLIC_KEY 和 PORTABLE_UPDATE_SIGNING_KEY_B64；设置公钥后重新构建客户端。
+- [ ] Windows 10 22H2 / Windows 11 实机验证更新检查、签名拒绝、下载中断、目录不可写、更新进程退出和旧 EXE 回滚；完成前不创建自动更新正式 Release。
 - [ ] 在 Windows 10 22H2 / Windows 11 实机验证升级只替换 EXE，原有 app-data、登录状态、本机草稿和缓存完整保留；另测下载中断、文件占用、权限不足与更新失败回滚。

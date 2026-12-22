@@ -1,5 +1,5 @@
 import {
-  Archive, BookOpenText, CalendarDays, Folder, FolderPlus, LogOut, Pencil, Star, Tag, Trash2,
+  Archive, BookOpenText, CalendarDays, Folder, FolderPlus, LogOut, Pencil, RefreshCw, Star, Tag, Trash2,
 } from 'lucide-react'
 import type { KnowledgeDocumentListItem, KnowledgeFolder } from '../types'
 
@@ -22,6 +22,7 @@ type KnowledgeSidebarProps = {
   onOpenFolderDialog: (folder?: KnowledgeFolder) => void
   onDeleteFolder: (folder: KnowledgeFolder) => void
   onSignOut: () => void
+  onCheckForUpdates?: () => void
   mobileFileDrawerOpen: boolean
   onCloseMobileFileDrawer: () => void
 }
@@ -42,6 +43,7 @@ export function KnowledgeSidebar({
   onOpenFolderDialog,
   onDeleteFolder,
   onSignOut,
+  onCheckForUpdates,
   mobileFileDrawerOpen,
   onCloseMobileFileDrawer,
 }: KnowledgeSidebarProps) {
@@ -102,6 +104,9 @@ export function KnowledgeSidebar({
         </div>
       </div>
       <div className="sidebar-bottom">
+        {onCheckForUpdates && <button type="button" className="sidebar-update-button" onClick={onCheckForUpdates}>
+          <RefreshCw size={15}/><span>检查更新</span>
+        </button>}
         <div className="sidebar-account"><span className="avatar">{(email ?? '知').slice(0, 1).toUpperCase()}</span><span className="account-email">{email}</span><button onClick={onSignOut} aria-label="退出登录" title="退出登录"><LogOut size={16}/></button></div>
       </div>
     </aside>
