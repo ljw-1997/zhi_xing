@@ -13,7 +13,7 @@
 - Vite base：`/`
 - PR 预览部署：关闭
 
-截至 2026-12-22，Cloudflare Pages 已成功部署合并提交 `637c23defb6f01f29c0b36503edab872fba95b2f`。生产部署由 Cloudflare Pages GitHub 集成触发，不依赖 GitHub Actions 上传或发布 Pages artifact。
+截至 2026-12-22，Cloudflare Pages 最新 production deployment `58d6a838-c627-4add-9014-263011538c7c` 已成功部署当前 main 提交 `0aa9baf0325c0438e5da27c0008f589d09903807`。Build 与 Deploy stage 均成功，source branch 为 `main`。生产部署由 Cloudflare Pages GitHub 集成触发，不依赖 GitHub Actions 上传或发布 Pages artifact。
 
 ## 职责边界
 
@@ -22,7 +22,7 @@
 - **GitHub Actions Windows workflow**：独立构建 Windows x64 Tauri 便携包，不受 Web CI 拆分影响。
 - **Supabase**：继续负责 Auth、PostgreSQL、Storage 和 Realtime；本次托管切换不修改数据库、RLS、Storage bucket 或用户数据。
 
-GitHub Pages 旧站点在完成仓库工作流清理后，需要单独在 GitHub 仓库的 Settings → Pages 中执行 Unpublish site。此操作仅停用旧网页，不删除 GitHub 仓库、源代码或 Actions workflow。Cloudflare Pages 必须继续保留且正常部署。
+GitHub Pages publish workflow 已从仓库移除。项目所有者已确认在 GitHub 仓库 Settings → Pages 中执行旧站点 Unpublish；本次复审未通过 GitHub Pages 管理 API 独立读取该设置。Unpublish 仅停用旧网页，不删除公开 GitHub 仓库或源代码。Cloudflare Pages 必须继续保留且正常部署。
 
 ## 构建环境变量
 
