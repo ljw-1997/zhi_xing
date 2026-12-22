@@ -14,14 +14,12 @@ import {
   Plus,
   Star,
   Trash2,
-  WifiOff,
   X,
 } from 'lucide-react'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import type { KnowledgeDocument, KnowledgeFolder, TiptapDocument } from '../types'
 import type { OfflineDraft } from '../services/offlineDrafts'
-import type { StorageUploadProgress } from '../services/storageUpload'
-import { formatDateTime, formatStatusbarDateTime } from '../services/workspacePresentation'
+import type { WorkspaceFilterMode } from './KnowledgeSidebar'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 
 const KnowledgeEditor = lazy(async () => {
@@ -43,7 +41,6 @@ export interface KnowledgeDocumentEditorPanelProps {
   tagInput: string
   statusbarTagDisplay: ReturnType<typeof getNoteTagDisplay>
   statusbarTagsExpanded: boolean
-  showAllStatusTags: boolean
   notesCollapsed: boolean
   hideEmptyListNavigation: boolean
   expandedEditorOpen: boolean
@@ -51,14 +48,11 @@ export interface KnowledgeDocumentEditorPanelProps {
   expandEditorButtonRef: RefObject<HTMLButtonElement | null>
   editorReloadKey: number
   mediaUploading: boolean
-  mediaUploadProgress: { fileName: string; progress: StorageUploadProgress } | null
   saving: boolean
   hasChanges: boolean
   recoveryPending: boolean
   conflict: boolean
   isOnline: boolean
-  localDraftSaving: boolean
-  localDraftError: string
   localDraftAvailable: OfflineDraft | null
   showLocalDraftToast: boolean
   onToggleNotesCollapsed: () => void
@@ -107,7 +101,6 @@ export function KnowledgeDocumentEditorPanel({
   tagInput,
   statusbarTagDisplay,
   statusbarTagsExpanded,
-  showAllStatusTags,
   notesCollapsed,
   hideEmptyListNavigation,
   expandedEditorOpen,
@@ -115,14 +108,11 @@ export function KnowledgeDocumentEditorPanel({
   expandEditorButtonRef,
   editorReloadKey,
   mediaUploading,
-  mediaUploadProgress,
   saving,
   hasChanges,
   recoveryPending,
   conflict,
   isOnline,
-  localDraftSaving,
-  localDraftError,
   localDraftAvailable,
   showLocalDraftToast,
   onToggleNotesCollapsed,
@@ -236,24 +226,6 @@ export function KnowledgeDocumentEditorPanel({
       <p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>
       {filterMode !== 'archived' && <button onClick={() => onCreateDocumentFromEmpty()}><Plus size={16}/>新建笔记</button>}
     </div>}
-    <div className="knowledge-footnote">
-      <span className="knowledge-footnote-storage"><Cloud size={14}/>数据存储在你的 Supabase 个人空间 · 本机草稿仅保存在此浏览器</span>
-      <div className="knowledge-footnote-right">
-        {activeDocument && <div className="knowledge-footnote-status" role="group" aria-label="笔记修改时间与同步状态">
-          <div className="statusbar-meta">
-            <span className="statusbar-updated" title="最后修改时间"><Clock3 size={13}/><time dateTime={activeDocument.updated_at} title={formatDateTime(activeDocument.updated_at)}>{formatStatusbarDateTime(activeDocument.updated_at)}</time></span>
-            <span className={conflict || recoveryPending ? 'save-state pending statusbar-sync' : 'save-state statusbar-sync'}
-              title={saving ? '正在保存到云端' : mediaUploading ? (mediaUploadProgress?.fileName ?? '正在上传媒体') + (mediaUploadProgress?.progress.stage === 'retrying' ? ' · 网络波动，正在自动重试' : '') : recoveryPending ? '本机草稿待确认' : !isOnline ? '离线，本机草稿' : localDraftSaving ? '正在保存本机草稿' : conflict ? '存在云端冲突' : hasChanges ? '有修改，稍后自动保存' : '已同步至云端'} aria-live="polite">
-              {saving ? '保存中' : mediaUploading ? (mediaUploadProgress?.progress.stage === 'retrying' ? '重试 ' : '上传 ') + (mediaUploadProgress?.progress.percent ?? 0) + '%' : recoveryPending ? '待确认' : !isOnline ? '离线' : localDraftSaving ? '本机保存中' : conflict ? '云端冲突' : hasChanges ? '待同步' : '已同步'}
-              {mediaUploading && mediaUploadProgress && <progress className="statusbar-upload-progress" max={100} value={mediaUploadProgress.progress.percent} aria-label="媒体上传进度"/>}
-            </span>
-          </div>
-        </div>}
-        <div className={isOnline ? 'cloud-state footnote-cloud-state' : 'cloud-state offline footnote-cloud-state'} role="status" aria-live="polite">
-          {isOnline ? <span className="cloud-dot"/> : <WifiOff size={13}/>}
-          <span>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</span>
-        </div>
-      </div>
-    </div>
+
   </section>
 }
