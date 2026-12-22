@@ -17,8 +17,7 @@ on:
       - "docs/windows-portable/**"
   push:
     branches: [main]
-    tags:
-      - "v*"
+    tags: ["v*"]
     paths:
       - ".github/workflows/windows-portable.yml"
       - "src-tauri/**"
@@ -37,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-portable-\${{ github.ref }}
+  group: windows-portable-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -47,8 +46,8 @@ jobs:
     timeout-minutes: 35
     env:
       CARGO_TERM_COLOR: always
-      VITE_SUPABASE_URL: \${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: \${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -107,7 +106,7 @@ jobs:
       - name: Assemble portable ZIP, standalone updater executable and checksums
         shell: pwsh
         env:
-          PORTABLE_SOURCE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+          PORTABLE_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           $binary = Join-Path $PWD "src-tauri/target/release/zhi-xing.exe"
           if (-not (Test-Path $binary)) {
@@ -127,21 +126,21 @@ jobs:
           }
 
           $releaseChannel = if ($isRelease) { "stable" } else { "development-artifact" }
-          $digitallySigned = [bool]$isRelease
+          $releaseSignatureScheme = if ($isRelease) { "minisign-ed25519" } else { "none" }
           $packageDir = Join-Path $env:RUNNER_TEMP "zhi-xing-windows-portable"
           $releaseDir = Join-Path $env:RUNNER_TEMP "zhi-xing-release-assets"
           $zipName = "zhi-xing-windows-x64-portable-v$version.zip"
-          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
-          $hashPath = Join-Path $env:RUNNER_TEMP "$zipName.sha256"
+          $zipPath = Join-Path $releaseDir $zipName
+          $hashPath = Join-Path $releaseDir "$zipName.sha256"
           $manifestPath = Join-Path $packageDir "release-manifest.json"
           $exeName = "zhi-xing-windows-x64-portable-v$version.exe"
           $exePath = Join-Path $releaseDir $exeName
           $exeHashPath = Join-Path $releaseDir "$exeName.sha256"
 
-          if (Test-Path $packageDir) { Remove-Item $packageDir -Recurse -Force }
-          if (Test-Path $releaseDir) { Remove-Item $releaseDir -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
-          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+          foreach ($path in @($packageDir, $releaseDir)) {
+            if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path $path | Out-Null
+          }
           New-Item -ItemType Directory -Force -Path (Join-Path $packageDir "app-data") | Out-Null
           Copy-Item $binary (Join-Path $packageDir "zhi-xing.exe")
           Copy-Item $binary $exePath
@@ -164,13 +163,13 @@ jobs:
             data_directory = "app-data"
             package_checksum_file = "$zipName.sha256"
             executable = "zhi-xing.exe"
-            digitally_signed = $digitallySigned
+            digitally_signed = $false
+            release_signature_scheme = $releaseSignatureScheme
           }
           $manifest | ConvertTo-Json -Depth 4 | Set-Content -Path $manifestPath -Encoding utf8
 
           Compress-Archive -Path (Join-Path $packageDir "*") -DestinationPath $zipPath -Force
 
-          # Use ASCII-only ZIP entry names so Windows and cross-platform unzip tools agree.
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
           try {
@@ -184,7 +183,6 @@ jobs:
             $archive.Dispose()
           }
 
-          # Re-open the archive and validate its required files and embedded source metadata.
           $verifyDir = Join-Path $env:RUNNER_TEMP "zhi-xing-portable-verify"
           if (Test-Path $verifyDir) { Remove-Item $verifyDir -Recurse -Force }
           Expand-Archive -Path $zipPath -DestinationPath $verifyDir -Force
@@ -200,21 +198,20 @@ jobs:
               $embeddedManifest.build_commit -ne $env:GITHUB_SHA -or
               $embeddedManifest.platform -ne "windows-x64" -or
               $embeddedManifest.release_channel -ne $releaseChannel -or
-              $embeddedManifest.digitally_signed -ne $digitallySigned) {
+              $embeddedManifest.digitally_signed -ne $false -or
+              $embeddedManifest.release_signature_scheme -ne $releaseSignatureScheme) {
             throw "Portable ZIP manifest does not match the current build."
           }
 
           $zipHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           "$zipHash  $zipName" | Set-Content -Path $hashPath -Encoding ascii
-          $zipSidecar = (Get-Content -Raw $hashPath).Trim()
-          if ($zipSidecar -ne "$zipHash  $zipName") {
+          if ((Get-Content -Raw $hashPath).Trim() -ne "$zipHash  $zipName") {
             throw "Portable ZIP checksum sidecar verification failed."
           }
 
           $exeHash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
           "$exeHash  $exeName" | Set-Content -Path $exeHashPath -Encoding ascii
-          $exeSidecar = (Get-Content -Raw $exeHashPath).Trim()
-          if ($exeSidecar -ne "$exeHash  $exeName") {
+          if ((Get-Content -Raw $exeHashPath).Trim() -ne "$exeHash  $exeName") {
             throw "Standalone executable checksum sidecar verification failed."
           }
 
@@ -233,22 +230,20 @@ jobs:
             "- Standalone executable: $exeName"
             "- Version: $version"
             "- Release channel: $releaseChannel"
+            "- Release signature scheme: $releaseSignatureScheme"
             "- Source commit: $env:PORTABLE_SOURCE_SHA"
             "- Build commit: $env:GITHUB_SHA"
             "- ZIP SHA-256: $zipHash"
             "- EXE SHA-256: $exeHash"
             "- Manifest: embedded release-manifest.json"
-            "- Signed update manifest: $(if ($isRelease) { 'latest.json (signature added in publish job)' } else { 'tagged release only' })"
+            "- Update manifest: $(if ($isRelease) { 'latest.json (signed in publish job)' } else { 'not generated for development artifacts' })"
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload portable package and release assets
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: zhi-xing-windows-x64-portable
-          path: |
-            \${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip
-            \${{ runner.temp }}/zhi-xing-windows-x64-portable-v*.zip.sha256
-            \${{ runner.temp }}/zhi-xing-release-assets/*
+          path: ${{ runner.temp }}/zhi-xing-release-assets/*
           if-no-files-found: error
           retention-days: 14
 
@@ -261,15 +256,18 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-      PORTABLE_UPDATE_SIGNING_KEY_B64: \${{ secrets.PORTABLE_UPDATE_SIGNING_KEY_B64 }}
-      PORTABLE_UPDATE_PUBLIC_KEY: \${{ vars.PORTABLE_UPDATE_PUBLIC_KEY }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PORTABLE_UPDATE_SIGNING_KEY_B64: ${{ secrets.PORTABLE_UPDATE_SIGNING_KEY_B64 }}
+      PORTABLE_UPDATE_PUBLIC_KEY: ${{ vars.PORTABLE_UPDATE_PUBLIC_KEY }}
     steps:
+      - name: Checkout release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
       - name: Download build outputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: zhi-xing-windows-x64-portable
-          path: \${{ runner.temp }}/zhi-xing-release-assets
+          path: ${{ runner.temp }}/zhi-xing-release-assets
 
       - name: Install pinned Minisign binary
         shell: pwsh
@@ -329,8 +327,7 @@ jobs:
               if ($LASTEXITCODE -ne 0) {
                 throw "Minisign failed to sign $asset."
               }
-              $signaturePath = "$asset.minisig"
-              & $env:MINISIGN_EXE -V -E -m $asset -x $signaturePath -P $publicKey -q
+              & $env:MINISIGN_EXE -V -E -m $asset -x "$asset.minisig" -P $publicKey -q
               if ($LASTEXITCODE -ne 0) {
                 throw "Minisign could not verify $asset."
               }
@@ -340,9 +337,7 @@ jobs:
             $manifestHash = (Get-FileHash -Path $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
             "$manifestHash  latest.json" | Set-Content -Path (Join-Path $releaseDir "latest.json.sha256") -Encoding ascii
           } finally {
-            if (Test-Path $keyPath) {
-              Remove-Item -Path $keyPath -Force
-            }
+            Remove-Item -Path $keyPath -Force -ErrorAction SilentlyContinue
           }
 
       - name: Publish verified GitHub Release
@@ -373,7 +368,7 @@ jobs:
           $viewExitCode = $LASTEXITCODE
           if ($viewExitCode -eq 0) {
             if ([string]$existingDraftValue -ne "true") {
-              throw "A published release already exists for $tag. Published releases are immutable in this workflow; create a new version tag."
+              throw "A published release already exists for $tag. Create a new version tag instead of replacing a published release."
             }
             & gh release upload $tag @assetPaths --clobber
             if ($LASTEXITCODE -ne 0) {
@@ -386,9 +381,9 @@ jobs:
             }
           }
 
-          & gh release edit $tag --draft=false --latest --verify-tag
+          & gh release edit $tag --draft=false --latest
           if ($LASTEXITCODE -ne 0) {
-            throw "All assets were uploaded, but GitHub Release publication failed; the draft may be resumed by rerunning this workflow."
+            throw "All assets were uploaded, but GitHub Release publication failed; rerun this workflow to resume the draft."
           }
 
           "Published verified GitHub Release $tag." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
