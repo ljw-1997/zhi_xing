@@ -2,13 +2,17 @@
 
 状态：开发/验收阶段；Windows x64 开发构建可从 GitHub Actions 下载，尚未发布正式 GitHub Release，也未完成 Windows 实机验收。
 
-## 当前开发快照（2026-12-21）
+状态：开发/验收阶段；Windows x64 开发构建可从 GitHub Actions 下载，尚未发布正式 GitHub Release，也未完成 Windows 实机验收。
 
-- 当前 `main`：`f61fd44ba53973e0a460ecde52db633acc5da3d5`（PR #46 squash merge）。PR #45 的跨设备活动笔记 Realtime 草稿协调修复仍是当前运行时代码基线；PR #46 更新了开发文档与 Windows 工作流路径触发规则，没有改变运行时业务逻辑。
-- 已完成：Tauri 2 桌面外壳、React/Vite 共用业务前端、EXE 同级 `app-data`、系统 WebView2 Evergreen 运行时、原生 ZIP 保存/恢复、Rust 依赖锁定、受限 IPC、Supabase 桌面 Origin 只读连通性 smoke、版本化 ZIP、`release-manifest.json`、SHA-256 sidecar。
-- 跨设备同步：收到远端笔记 UPDATE/INSERT 后按笔记重新取数；只有本地草稿仍干净时才同步更新云端基线与编辑草稿；若读取期间用户继续输入，则保留本地内容并标记冲突。该逻辑已合入网页和桌面共用前端，但仍需真实 Web ↔ Windows 双端实测确认。
-- PR #46 合并后的验证：Pages workflow run [50747825966](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825966) 与 Windows portable workflow run [50747825983](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983) 均成功。Windows job 的单元测试、依赖审计、TypeScript 类型检查、Supabase 桌面 Origin 检查、Tauri EXE 构建、Rust 临时文件替换测试、ZIP/manifest/checksum 回读验证及 artifact 上传步骤全部成功。
-- 当前便携开发包：run #50747825983，artifact ID `17414984585`，约 3.16 MB；[下载最新 main Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50747825983/artifacts/17414984585)。截至本快照核对时保留至 **2027-01-04 15:07（Asia/Singapore）**。Artifact 外层 ZIP 中包含版本化便携 ZIP 和 `.sha256` sidecar。它仍是短期 CI 构建产物，不是正式 Release。
+## 当前开发快照（2026-12-22）
+
+- 当前 `main`：`0aa9baf0325c0438e5da27c0008f589d09903807`（PR #51 squash merge）。
+- 桌面入口采用 Tauri 2 + WebView2 Evergreen，复用当前 React/Vite 前端和 Supabase Auth / PostgreSQL / Storage / private Realtime；桌面会话、缓存与 IndexedDB 草稿独立于浏览器，EXE 同级 `app-data` 必须在替换 EXE 时保留。
+- 已实现：受限 Rust IPC、Windows 原生 ZIP 保存/恢复、Cargo.lock 固定、桌面 Origin 对 Supabase Auth/REST/Storage/TUS/Realtime 的 CI 网络检查、版本化 ZIP、`release-manifest.json`、SHA-256 sidecar 和包内容回读校验。
+- PR #48–#51 的编辑器/附件语义修复在 Web 与 Tauri 共用前端生效：正文图片仍插入文档；工具栏“插入附件”上传到笔记根附件目录并显示于底部附件区。
+- PR #51 合并后的 Windows workflow run [50946063329](https://github.com/ljw-1997/zhi_xing/actions/runs/50946063329) 已成功；Tauri EXE、Rust 临时文件替换测试、ZIP/checksum 校验和 artifact 上传均通过。
+- 最新 main artifact：run [50946063329](https://github.com/ljw-1997/zhi_xing/actions/runs/50946063329)，artifact ID `17500555920`，约 3.17 MB；[下载 Actions artifact](https://github.com/ljw-1997/zhi_xing/actions/runs/50946063329/artifacts/17500555920)。当前保留至 **2027-01-05 09:40（Asia/Singapore）**。下载外层 Actions ZIP 后，取出内部版本化便携 ZIP 与对应 `.sha256` sidecar，再解压内层 ZIP 使用。
+- 当前包仍为 `0.1.0` development artifact，不是正式 GitHub Release；未签名、无安装器、无自动更新，也未打包 WebView2 Runtime。
 
 ### 每次下载最新便携版
 
