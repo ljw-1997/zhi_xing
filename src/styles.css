@@ -2292,3 +2292,390 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
     padding: 0 8px;
   }
 }
+
+
+/* Unified app/data manager: aligned two-column cards with a single update strip. */
+.data-manager-dialog {
+  width: min(800px, 100%);
+}
+
+.data-manager-header {
+  align-items: center;
+  padding-bottom: 14px;
+}
+
+.data-manager-header h2 {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+
+.data-manager-header p {
+  margin-top: 4px;
+  font-size: 10px;
+}
+
+.data-manager-body {
+  gap: 12px;
+}
+
+.desktop-update-panel {
+  display: grid;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px 15px 11px;
+  border: 1px solid #e3ebe1;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.desktop-update-panel-main {
+  display: grid;
+  grid-template-columns: minmax(190px, .82fr) minmax(0, 1.18fr);
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.desktop-update-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.desktop-update-panel-title .desktop-update-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.desktop-update-panel-title > div:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.desktop-update-panel-title h3 {
+  margin: 0;
+  color: #3b5140;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.desktop-update-panel-title span {
+  color: #91a092;
+  font-size: 9px;
+}
+
+.desktop-update-panel-copy > p {
+  margin: 7px 0 0;
+  color: #879489;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.desktop-update-panel-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.desktop-update-panel-version {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(58px, auto)) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.desktop-update-panel-version-item {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.desktop-update-panel-version-item > span {
+  color: #929e93;
+  font-size: 8px;
+}
+
+.desktop-update-panel-version-item > strong {
+  color: #405344;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.desktop-update-panel-version > p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.desktop-update-panel-version > p > svg {
+  flex: none;
+}
+
+.desktop-update-panel .desktop-update-status {
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #78877b;
+  font-size: 9px;
+}
+
+.desktop-update-panel .desktop-update-actions {
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0;
+}
+
+.desktop-update-panel .desktop-update-actions button {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.desktop-update-panel .desktop-update-error {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 9px;
+}
+
+.desktop-update-panel .desktop-update-security {
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid #edf1ec;
+  color: #89958b;
+}
+
+.desktop-update-panel .desktop-update-security > svg {
+  flex: none;
+  margin: 0;
+}
+
+.desktop-update-panel .desktop-update-security > p {
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.data-manager-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  grid-auto-flow: row;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+
+.data-manager-grid > .data-manager-section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 150px;
+  padding: 14px;
+  overflow: visible;
+  border: 1px solid #e4ebe2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.data-manager-grid > .data-manager-section .data-manager-section-title {
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+  gap: 7px;
+  color: #59715e;
+  font-size: 11px;
+}
+
+.data-manager-grid > .data-manager-section .data-manager-section-title > b {
+  color: #405b46;
+  font-size: 11px;
+}
+
+.data-manager-grid > .data-manager-section > p {
+  margin: 8px 0 12px;
+  color: #89958b;
+  font-size: 9px;
+  line-height: 1.65;
+}
+
+.data-manager-grid .data-manager-primary {
+  min-height: 35px;
+  height: 35px;
+  margin-top: auto;
+  border-radius: 8px;
+  font-size: 9px;
+}
+
+.data-manager-grid .data-manager-usage-section {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.data-manager-grid .data-manager-usage-section .usage-row {
+  margin-top: 9px;
+}
+
+.data-manager-grid .data-manager-usage-section .usage-footnote {
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 8px;
+  line-height: 1.55;
+}
+
+.data-manager-grid .data-manager-usage-section .usage-loading {
+  padding: 12px 0;
+}
+
+.data-manager-grid .data-manager-restore-section .data-manager-file {
+  min-height: 35px;
+  margin-top: 1px;
+}
+
+.data-manager-grid .data-manager-restore-section .backup-preview {
+  margin-top: 9px;
+}
+
+.data-manager-grid .data-manager-cleanup-section {
+  min-height: 150px;
+  padding: 14px;
+}
+
+.data-manager-grid .data-manager-cleanup-bar {
+  align-items: center;
+  gap: 10px;
+}
+
+.data-manager-grid .data-manager-cleanup-label {
+  min-width: 0;
+}
+
+.data-manager-grid .data-manager-cleanup-scan {
+  flex: none;
+}
+
+.data-manager-grid .data-manager-cleanup-preview {
+  margin-top: 10px;
+}
+
+.data-manager-danger {
+  box-sizing: border-box;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+
+.data-manager-footer {
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-top: 4px;
+}
+
+@media (max-width: 760px) {
+  .data-manager-dialog {
+    width: min(620px, 100%);
+  }
+
+  .desktop-update-panel-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .desktop-update-panel-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .desktop-update-panel-version {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desktop-update-panel-version > p {
+    grid-column: 1 / -1;
+  }
+
+  .desktop-update-panel .desktop-update-actions {
+    justify-content: flex-start;
+  }
+
+  .data-manager-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 8px;
+  }
+
+  .data-manager-grid > .data-manager-section {
+    height: auto;
+    min-height: 0;
+    padding: 12px;
+  }
+
+  .data-manager-grid > .data-manager-section > p {
+    margin-bottom: 10px;
+  }
+
+  .data-manager-grid .data-manager-usage-section .usage-footnote {
+    margin-top: 8px;
+    padding-top: 0;
+  }
+
+  .data-manager-grid .data-manager-cleanup-section {
+    min-height: 0;
+  }
+
+  .data-manager-danger {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .desktop-update-panel {
+    padding: 11px;
+  }
+
+  .desktop-update-panel .desktop-update-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .desktop-update-panel .desktop-update-actions button {
+    justify-content: center;
+  }
+
+  .data-manager-grid > .data-manager-section {
+    padding: 11px;
+  }
+
+  .data-manager-danger {
+    gap: 8px;
+    padding: 9px;
+  }
+}

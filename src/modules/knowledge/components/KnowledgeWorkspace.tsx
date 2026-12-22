@@ -23,8 +23,6 @@ import { KnowledgeDocumentEditorPanel } from './KnowledgeDocumentEditorPanel'
 import { KnowledgeWorkspaceDialogs } from './KnowledgeWorkspaceDialogs'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
-import { isTauriDesktop } from '../services/desktopBackupFiles'
-import { DesktopUpdateDialog } from './DesktopUpdateDialog'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
 import {
   documentToPlainText, plainTextToDocument,
@@ -162,7 +160,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
   const [showFolderDialog, setShowFolderDialog] = useState(false)
   const [showDataDialog, setShowDataDialog] = useState(false)
-  const [showUpdateDialog, setShowUpdateDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
   const [localDraftAvailable, setLocalDraftAvailable] = useState<OfflineDraft | null>(null)
@@ -959,7 +956,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       onOpenFolderDialog={openFolderDialog}
       onDeleteFolder={(folder) => { void deleteFolder(folder) }}
       onSignOut={() => { void signOut() }}
-      onCheckForUpdates={isTauriDesktop() ? () => setShowUpdateDialog(true) : undefined}
       mobileFileDrawerOpen={mobileFileDrawerOpen}
       onCloseMobileFileDrawer={() => setMobileFileDrawerOpen(false)}
     />
@@ -989,7 +985,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       <header className="knowledge-topbar">
         <div className="breadcrumbs"><span>知识库</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
         <label className="knowledge-search"><Search size={16}/><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索笔记标题或内容…" aria-label="搜索笔记"/></label>
-        <button className="data-manager-trigger desktop-data-manager-trigger" onClick={() => { void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }} aria-label="数据与备份" title="数据与备份"><ShieldCheck size={16}/><span>数据与备份</span></button>
+        <button className="data-manager-trigger desktop-data-manager-trigger" onClick={() => { void (async () => { const saved = await persistDraft(); if (saved) setShowDataDialog(true) })() }} aria-label="应用与数据" title="应用与数据"><ShieldCheck size={16}/><span>应用与数据</span></button>
       </header>
 
       <div className="knowledge-content">
@@ -1150,10 +1146,23 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setMobileMoreOpen(false)
         void signOut()
       }}
-      onCheckForUpdates={isTauriDesktop() ? () => setShowUpdateDialog(true) : undefined}
       showDataDialog={showDataDialog}
       onCloseDataDialog={() => setShowDataDialog(false)}
       onNotify={notify}
+      onPrepareDesktopUpdate={async () => {
+        if (mediaUploading) {
+          setError('媒体上传完成后再安装更新。')
+          return false
+        }
+        const saved = activeModule === 'daily'
+          ? (dailyPersistRef.current ? await dailyPersistRef.current() : true)
+          : await persistDraft()
+        if (!saved) {
+          setError('当前内容尚未成功保存，请先处理保存状态后再更新。')
+          return false
+        }
+        return true
+      }}
       onDataRestored={async () => {
         await refresh(true)
         try {
@@ -1186,22 +1195,5 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
         setFolderName('')
       }}
     />
-    {showUpdateDialog && isTauriDesktop() && <DesktopUpdateDialog
-      onClose={() => setShowUpdateDialog(false)}
-      onPrepareUpdate={async () => {
-        if (mediaUploading) {
-          setError('媒体上传完成后再安装更新。')
-          return false
-        }
-        const saved = activeModule === 'daily'
-          ? (dailyPersistRef.current ? await dailyPersistRef.current() : true)
-          : await persistDraft()
-        if (!saved) {
-          setError('当前内容尚未成功保存，请先处理保存状态后再更新。')
-          return false
-        }
-        return true
-      }}
-    />}
   </div>
 }
