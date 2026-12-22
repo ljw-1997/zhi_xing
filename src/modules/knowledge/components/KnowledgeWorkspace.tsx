@@ -19,7 +19,7 @@ import {
   canAdoptRemoteDocumentDraft, hasUnsavedDocumentChanges,
   isOfflineDraftSameAsCloud,
 } from '../services/documentDraftState'
-import { removeEmbeddedMediaObjects, removeKnowledgeAttachments, uploadEmbeddedMedia } from '../services/attachments'
+import { removeEmbeddedMediaObjects, removeKnowledgeAttachment, removeKnowledgeAttachments, uploadEmbeddedMedia, uploadKnowledgeAttachment } from '../services/attachments'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import {
@@ -1055,6 +1055,46 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setMediaUploading(true)
     setMediaUploadProgress(null)
 
+    // Toolbar attachments are standalone Storage files. They never become
+    // Tiptap nodes and therefore do not dirty or save the note body.
+    if (kind === 'attachment') {
+      try {
+        const failures: string[] = []
+        let uploadedCount = 0
+
+        for (const file of files) {
+          try {
+            await uploadKnowledgeAttachment(
+              client,
+              userId,
+              targetDocumentId,
+              file,
+              (progress) => setMediaUploadProgress({ fileName: file.name, progress }),
+            )
+            uploadedCount += 1
+          } catch (uploadError) {
+            failures.push(file.name + '：' + getErrorMessage(uploadError))
+          }
+        }
+
+        if (uploadedCount > 0) {
+          if (selectedDocumentIdRef.current === targetDocumentId && !targetEditor.isDestroyed) {
+            setAttachmentRefreshKey((current) => current + 1)
+            setNotice('已添加 ' + uploadedCount + ' 个附件到底部附件区')
+          } else {
+            setNotice('已添加 ' + uploadedCount + ' 个附件到原笔记的附件区；切换回该笔记即可查看')
+          }
+        }
+        if (failures.length > 0) {
+          setError('部分附件上传失败：' + failures.join('；'))
+        }
+      } finally {
+        setMediaUploading(false)
+        setMediaUploadProgress(null)
+      }
+      return
+    }
+
     async function removeUninsertedMedia(paths: string[], message: string): Promise<boolean> {
       const uniquePaths = [...new Set(paths)]
       if (uniquePaths.length === 0) return true
@@ -1084,22 +1124,15 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             userId,
             targetDocumentId,
             file,
-            kind,
+            'image',
             (progress) => setMediaUploadProgress({ fileName: file.name, progress }),
           )
           uncommittedMediaPathsRef.current.add(uploaded.path)
           uploadedPaths.push(uploaded.path)
-          if (kind === 'image') {
-            nodes.push({
-              type: 'embeddedImage',
-              attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, size: uploaded.size, width: 100 },
-            })
-          } else {
-            nodes.push({
-              type: 'embeddedAttachment',
-              attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, size: uploaded.size },
-            })
-          }
+          nodes.push({
+            type: 'embeddedImage',
+            attrs: { path: uploaded.path, name: uploaded.name, mimeType: uploaded.contentType, alt: uploaded.name, size: uploaded.size, width: 100 },
+          })
         } catch (uploadError) {
           failures.push(file.name + '：' + getErrorMessage(uploadError))
         }
@@ -1107,7 +1140,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
 
       if (nodes.length > 0) {
         if (targetEditor.isDestroyed || draftRef.current.documentId !== targetDocumentId) {
-          await removeUninsertedMedia(uploadedPaths, '笔记已切换，未插入媒体的')
+          await removeUninsertedMedia(uploadedPaths, '笔记已切换，未插入图片的')
           return
         }
 
@@ -1123,29 +1156,24 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
           insertionError = error
         }
 
-        // The current document JSON is the source of truth. This also handles
-        // a command that reports failure after having partially dispatched.
         const referencedPaths = collectEmbeddedMediaPaths(targetEditor.getJSON())
         const insertedPaths = uploadedPaths.filter((path) => referencedPaths.has(path))
-        if (kind === 'attachment' && insertedPaths.length > 0) {
-          setAttachmentRefreshKey((current) => current + 1)
-        }
         const unusedPaths = uploadedPaths.filter((path) => !referencedPaths.has(path))
         const cleanupSucceeded = unusedPaths.length === 0
           ? true
-          : await removeUninsertedMedia(unusedPaths, '未能插入正文的媒体')
+          : await removeUninsertedMedia(unusedPaths, '未能插入正文的图片')
         const insertionDetail = insertionError ? '插入正文时发生错误：' + getErrorMessage(insertionError) : ''
         if (insertedPaths.length === uploadedPaths.length && uploadedPaths.length > 0) {
-          setNotice(kind === 'image' ? '已插入 ' + insertedPaths.length + ' 张图片' : '已插入 ' + insertedPaths.length + ' 个附件')
+          setNotice('已插入 ' + insertedPaths.length + ' 张图片')
         } else if (insertedPaths.length > 0 && cleanupSucceeded) {
-          setError('部分媒体未能写入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
+          setError('部分图片未能写入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
         } else if (insertedPaths.length === 0 && cleanupSucceeded) {
-          setError('媒体未能插入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
+          setError('图片未能插入正文，未使用的云端文件已回收。' + (insertionDetail ? ' ' + insertionDetail : ''))
         }
       }
 
       if (failures.length > 0) {
-        setError((kind === 'image' ? '部分图片上传失败：' : '部分附件上传失败：') + failures.join('；'))
+        setError('部分图片上传失败：' + failures.join('；'))
       }
     } finally {
       setMediaUploading(false)
