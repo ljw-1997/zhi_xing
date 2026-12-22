@@ -69,11 +69,9 @@ function parseUpdateResult(value: unknown): UpdateCheckResult {
   return result
 }
 
-export function DesktopUpdateDialog({
-  onClose,
+export function DesktopUpdatePanel({
   onPrepareUpdate,
 }: {
-  onClose: () => void
   onPrepareUpdate: () => Promise<boolean>
 }) {
   const [checking, setChecking] = useState(true)
@@ -121,52 +119,50 @@ export function DesktopUpdateDialog({
 
   const busy = checking || applying
 
-  return <div
-    className="dialog-backdrop desktop-update-backdrop"
-    role="presentation"
-    onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !busy) onClose()
-    }}
-  >
-    <section className="desktop-update-dialog" role="dialog" aria-modal="true" aria-labelledby="desktop-update-title">
-      <div className="desktop-update-heading">
-        <div className="desktop-update-icon"><RefreshCw size={19}/></div>
-        <button type="button" onClick={onClose} disabled={busy} aria-label="关闭更新窗口"><X size={18}/></button>
-      </div>
-      <p className="desktop-update-eyebrow">ZHIXING DESKTOP</p>
-      <h2 id="desktop-update-title">检查应用更新</h2>
-      <p className="desktop-update-intro">只接受官方 Release 中通过 Minisign Ed25519 验证的更新文件。</p>
-
-      {checking
-        ? <div className="desktop-update-status" role="status"><RefreshCw size={16} className="desktop-update-spin"/>正在验证官方更新清单…</div>
-        : result
-          ? <div className="desktop-update-version-card">
-              <div><span>当前版本</span><strong>{result.current_version}</strong></div>
-              <div><span>最新版本</span><strong>{result.latest_version}</strong></div>
-              <p className={result.update_available ? 'desktop-update-available' : 'desktop-update-current'} role="status">
-                {result.update_available
-                  ? <><Download size={15}/>发现新版本 {result.release_tag}</>
-                  : <><CheckCircle2 size={15}/>当前已是最新版本</>}
-              </p>
-            </div>
-          : null}
-
-      {error && <p className="desktop-update-error" role="alert"><AlertCircle size={15}/><span>{error}</span></p>}
-
-      <div className="desktop-update-security">
-        <ShieldCheck size={16}/>
-        <p>更新只替换程序 EXE，不修改同目录的 <code>app-data</code>。辅助进程会先保留旧 EXE；若新版本在启动观察期内退出，将自动恢复旧版本。</p>
+  return <section className="desktop-update-panel" aria-labelledby="desktop-update-title">
+    <div className="desktop-update-panel-main">
+      <div className="desktop-update-panel-copy">
+        <div className="desktop-update-panel-title">
+          <div className="desktop-update-icon"><RefreshCw size={17}/></div>
+          <div>
+            <h3 id="desktop-update-title">应用更新</h3>
+            <span>Windows 桌面版</span>
+          </div>
+        </div>
+        <p>仅接受官方 Release 中通过 Minisign Ed25519 验证的更新文件。</p>
       </div>
 
-      <div className="desktop-update-actions">
-        <button type="button" className="desktop-update-secondary" onClick={() => void checkForUpdates()} disabled={busy}>
-          <RefreshCw size={14}/>重新检查
-        </button>
-        {result?.update_available && <button type="button" className="desktop-update-primary" onClick={() => void installUpdate()} disabled={busy}>
-          <Download size={15}/>{applying ? '正在准备更新…' : '下载并安装'}
-        </button>}
+      <div className="desktop-update-panel-content">
+        {checking
+          ? <div className="desktop-update-status" role="status"><RefreshCw size={15} className="desktop-update-spin"/>正在验证官方更新清单…</div>
+          : result
+            ? <div className="desktop-update-panel-version">
+                <div className="desktop-update-panel-version-item"><span>当前版本</span><strong>{result.current_version}</strong></div>
+                <div className="desktop-update-panel-version-item"><span>最新版本</span><strong>{result.latest_version}</strong></div>
+                <p className={result.update_available ? 'desktop-update-available' : 'desktop-update-current'} role="status">
+                  {result.update_available
+                    ? <><Download size={14}/>发现新版本 {result.release_tag}</>
+                    : <><CheckCircle2 size={14}/>当前已是最新版本</>}
+                </p>
+              </div>
+            : <div className="desktop-update-status" role="status">暂时无法读取版本信息，请重新检查。</div>}
+
+        <div className="desktop-update-actions">
+          <button type="button" className="desktop-update-secondary" onClick={() => void checkForUpdates()} disabled={busy}>
+            <RefreshCw size={13}/>重新检查
+          </button>
+          {result?.update_available && <button type="button" className="desktop-update-primary" onClick={() => void installUpdate()} disabled={busy}>
+            <Download size={14}/>{applying ? '正在准备更新…' : '下载并安装'}
+          </button>}
+        </div>
       </div>
-      <p className="desktop-update-footnote">签名验证失败、下载中断或目录不可写时，不会替换当前 EXE。</p>
-    </section>
-  </div>
+    </div>
+
+    {error && <p className="desktop-update-error" role="alert"><AlertCircle size={14}/><span>{error}</span></p>}
+
+    <div className="desktop-update-security">
+      <ShieldCheck size={15}/>
+      <p>更新只替换程序 EXE，不修改同目录的 <code>app-data</code>。若新版本在启动观察期内退出，将自动恢复旧版本。</p>
+    </div>
+  </section>
 }
