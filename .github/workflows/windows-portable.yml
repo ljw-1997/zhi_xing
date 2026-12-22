@@ -277,11 +277,11 @@ jobs:
             $tamperedPath = Join-Path $workDir "probe-tampered.exe"
             Copy-Item $sourceExe.FullName $probePath
 
-            & $minisignPath -S -E -s $secretKeyPath -m $probePath -t "zhi-xing temporary CI signing smoke test"
+            & $minisignPath -S -s $secretKeyPath -m $probePath -t "zhi-xing temporary CI signing smoke test"
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$probePath.minisig")) {
               throw "Minisign failed to sign the portable executable."
             }
-            & $minisignPath -V -E -m $probePath -x "$probePath.minisig" -p $publicKeyPath -q
+            & $minisignPath -V -m $probePath -x "$probePath.minisig" -p $publicKeyPath -q
             if ($LASTEXITCODE -ne 0) {
               throw "Minisign could not verify its own Ed25519 signature."
             }
@@ -385,11 +385,11 @@ jobs:
               if (-not (Test-Path $asset)) {
                 throw "Required release asset is missing: $asset"
               }
-              & $env:MINISIGN_EXE -S -E -s $keyPath -m $asset -t "zhi-xing release $tag"
+              & $env:MINISIGN_EXE -S -s $keyPath -m $asset -t "zhi-xing release $tag"
               if ($LASTEXITCODE -ne 0) {
                 throw "Minisign failed to sign $asset."
               }
-              & $env:MINISIGN_EXE -V -E -m $asset -x "$asset.minisig" -P $publicKey -q
+              & $env:MINISIGN_EXE -V -m $asset -x "$asset.minisig" -P $publicKey -q
               if ($LASTEXITCODE -ne 0) {
                 throw "Minisign could not verify $asset."
               }
