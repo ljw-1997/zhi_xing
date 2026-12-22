@@ -5,10 +5,9 @@ import {
   AlertCircle, Check, ChevronRight, Clock3, Cloud, List, MoreHorizontal, Search, ShieldCheck, WifiOff, X,
 } from 'lucide-react'
 import {
-  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument,
+  createKnowledgeDocument, getKnowledgeDocument,
   listKnowledgeDocuments, listKnowledgeFolders,
-  removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
-  updateKnowledgeDocument,
+  removeKnowledgeDocument, updateKnowledgeDocument,
 } from '../services/knowledge'
 import { isOfflineDraftSameAsCloud } from '../services/documentDraftState'
 import { removeKnowledgeAttachments } from '../services/attachments'
@@ -16,8 +15,9 @@ import { useWorkspaceRealtimeSync, type EditableDocumentDraft } from '../hooks/u
 import { useWorkspaceMedia } from '../hooks/useWorkspaceMedia'
 import { useWorkspaceDocumentPersistence } from '../hooks/useWorkspaceDocumentPersistence'
 import { useWorkspaceNoteListData } from '../hooks/useWorkspaceNoteListData'
+import { useWorkspaceFolderActions } from '../hooks/useWorkspaceFolderActions'
+import { useWorkspaceBulkDelete } from '../hooks/useWorkspaceBulkDelete'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
-import { forgetDocumentMediaTracking } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { KnowledgeNoteListPanel } from './KnowledgeNoteListPanel'
 import { KnowledgeDocumentEditorPanel } from './KnowledgeDocumentEditorPanel'
@@ -649,6 +649,63 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     },
   })
 
+  const {
+    openFolderDialog,
+    createFolder,
+    deleteFolder,
+  } = useWorkspaceFolderActions({
+    client,
+    userId,
+    activeFolderId,
+    editingFolderId,
+    folderName,
+    persistDraft,
+    refresh,
+    setFolders,
+    setFilterMode,
+    setActiveFolderId,
+    setActiveTag,
+    setFolderName,
+    setEditingFolderId,
+    setFolderBusy,
+    setShowFolderDialog,
+    setError,
+    setNotice,
+  })
+  const {
+    toggleNoteSelection,
+    toggleVisibleNoteSelection,
+    confirmDeleteSelectedNotes,
+  } = useWorkspaceBulkDelete({
+    client,
+    userId,
+    selectedNoteIds,
+    pagedDocuments,
+    allVisibleNotesSelected,
+    mediaUploading,
+    selectedDocumentIdRef,
+    documentsRef,
+    savingPromisesRef,
+    localDraftAvailable,
+    uncommittedMediaPathsRef,
+    pendingMediaRemovalPathsRef,
+    setSelectedNoteIds,
+    setNoteSelectionMode,
+    setShowBulkDeleteDialog,
+    setBulkDeleting,
+    setLocalDraftAvailable,
+    setDocumentDrafts,
+    setConflictsByDocumentId,
+    setRecoveryPendingByDocumentId,
+    removeDocumentRecords,
+    selectDocumentState,
+    onActiveDocumentRemoved: (removedIds) => {
+      setEditorBinding((current) => current && removedIds.has(current.documentId) ? null : current)
+    },
+    setError,
+    setNotice,
+  })
+
   useEffect(() => {
     if (loading) return
     if (!visibleDocuments.some((document) => document.id === selectedDocumentId)) {
@@ -754,61 +811,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }
 
-  function openFolderDialog(folder?: KnowledgeFolder) {
-    setEditingFolderId(folder?.id ?? null)
-    setFolderName(folder?.name ?? '')
-    setError('')
-    setShowFolderDialog(true)
-  }
 
-  async function createFolder(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const normalizedName = folderName.trim()
-    if (!normalizedName) return
-    setFolderBusy(true)
-    setError('')
-    try {
-      if (editingFolderId) {
-        const updated = await updateKnowledgeFolder(client, userId, editingFolderId, normalizedName)
-        setFolders((current) => current.map((folder) => folder.id === updated.id ? updated : folder)
-          .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')))
-        setNotice('文件夹名称已更新')
-      } else {
-        const created = await createKnowledgeFolder(client, userId, normalizedName)
-        setFolders((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')))
-        setFilterMode('folder')
-        setActiveFolderId(created.id)
-        setActiveTag(null)
-        setNotice('文件夹已创建')
-      }
-      setFolderName('')
-      setEditingFolderId(null)
-      setShowFolderDialog(false)
-    } catch (folderError) {
-      setError((editingFolderId ? '修改文件夹名称失败：' : '创建文件夹失败：') + getErrorMessage(folderError))
-    } finally {
-      setFolderBusy(false)
-    }
-  }
-
-  async function deleteFolder(folder: KnowledgeFolder) {
-    if (!window.confirm('删除文件夹「' + folder.name + '」？其中的笔记会保留，并移至未分类。')) return
-    const saved = await persistDraft()
-    if (!saved) return
-    setError('')
-    try {
-      await removeKnowledgeFolder(client, userId, folder.id)
-      setFolders((current) => current.filter((item) => item.id !== folder.id))
-      await refresh(true)
-      if (activeFolderId === folder.id) {
-        setActiveFolderId(null)
-        setFilterMode('all')
-      }
-      setNotice('文件夹已删除，笔记已保留')
-    } catch (folderError) {
-      setError('删除文件夹失败：' + getErrorMessage(folderError))
-    }
-  }
 
   async function deleteDocument() {
     if (!activeDocument) return
@@ -832,102 +835,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     }
   }
 
-  function toggleNoteSelection(documentId: string) {
-    setSelectedNoteIds((current) => current.includes(documentId)
-      ? current.filter((id) => id !== documentId)
-      : [...current, documentId])
-  }
 
-  function toggleVisibleNoteSelection() {
-    const visibleIds = pagedDocuments.map((document) => document.id)
-    if (visibleIds.length === 0) return
-    setSelectedNoteIds((current) => allVisibleNotesSelected
-      ? current.filter((id) => !visibleIds.includes(id))
-      : [...new Set([...current, ...visibleIds])])
-  }
-
-  async function confirmDeleteSelectedNotes() {
-    if (bulkDeleting) return
-    if (mediaUploading) {
-      setError('媒体上传完成后再执行批量删除。')
-      return
-    }
-    const targets = documentsRef.current.filter((document) => selectedNoteIds.includes(document.id))
-    if (targets.length === 0) {
-      setShowBulkDeleteDialog(false)
-      setSelectedNoteIds([])
-      return
-    }
-    const targetIds = targets.map((document) => document.id)
-    setBulkDeleting(true)
-    setError('')
-    try {
-      const activeDocumentId = selectedDocumentIdRef.current
-      if (activeDocumentId && targetIds.includes(activeDocumentId)) {
-        const inFlightSave = savingPromisesRef.current.get(activeDocumentId)
-        if (inFlightSave) await inFlightSave
-      }
-
-      await removeKnowledgeDocuments(client, userId, targetIds)
-      const removedIds = new Set(targetIds)
-      removeDocumentRecords(targetIds)
-      const remaining = documentsRef.current
-      setDocumentDrafts((current) => {
-        const next = { ...current }
-        for (const documentId of targetIds) delete next[documentId]
-        return next
-      })
-      setConflictsByDocumentId((current) => Object.fromEntries(
-        Object.entries(current).filter(([documentId]) => !removedIds.has(documentId)),
-      ))
-      setRecoveryPendingByDocumentId((current) => Object.fromEntries(
-        Object.entries(current).filter(([documentId]) => !removedIds.has(documentId)),
-      ))
-      if (localDraftAvailable && removedIds.has(localDraftAvailable.document_id)) setLocalDraftAvailable(null)
-      if (removedIds.has(selectedDocumentIdRef.current ?? '')) {
-        const nextActive = remaining[0] ?? null
-        selectDocumentState(nextActive?.id ?? null)
-        setEditorBinding((current) => current && removedIds.has(current.documentId) ? null : current)
-      }
-      forgetDocumentMediaTracking(userId, targetIds, {
-        uncommittedPaths: uncommittedMediaPathsRef.current,
-        pendingRemovalPaths: pendingMediaRemovalPathsRef.current,
-      })
-
-      const draftResults = await Promise.allSettled(
-        targetIds.map((documentId) => deleteOfflineDraft(userId, documentId)),
-      )
-      const draftCleanupFailures = draftResults.filter((result) => result.status === 'rejected').length
-      const attachmentCleanupFailures: string[] = []
-      for (const document of targets) {
-        try {
-          await removeKnowledgeAttachments(client, userId, document.id)
-        } catch {
-          attachmentCleanupFailures.push(document.title || '未命名笔记')
-        }
-      }
-
-      setNoteSelectionMode(false)
-      setSelectedNoteIds([])
-      setShowBulkDeleteDialog(false)
-      setNotice('已永久删除 ' + targets.length + ' 篇笔记')
-      setError('')
-      const cleanupWarnings: string[] = []
-      if (attachmentCleanupFailures.length > 0) {
-        cleanupWarnings.push(attachmentCleanupFailures.length + ' 篇笔记的云端附件未能清理')
-      }
-      if (draftCleanupFailures > 0) {
-        cleanupWarnings.push(draftCleanupFailures + ' 篇笔记的本机草稿未能清理')
-      }
-      if (cleanupWarnings.length > 0) {
-        setError(cleanupWarnings.join('；') + '。笔记记录已删除，请稍后复核清理。')
-      }
-    } catch (deleteError) {
-      setError('批量删除失败：' + getErrorMessage(deleteError))
-    } finally {
-      setBulkDeleting(false)
-    }
-  }
 
   function addTags(rawValue: string) {
     const additions = normalizeTags(rawValue)
