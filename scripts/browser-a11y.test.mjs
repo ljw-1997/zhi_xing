@@ -453,6 +453,34 @@ test('workspace sidebar switches between knowledge and daily modules', async () 
       assert.ok(style.width > 60, 'module button should have enough width for its label and icon')
     }
 
+    // The four-character daily label must remain fully rendered across narrow
+    // mobile, compact desktop and wide desktop viewport widths.
+    for (const width of [320, 360, 420, 761, 800, 1024, 1100, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const label = await page.locator('.workspace-module-button').nth(1).locator('span').evaluate((element) => {
+        const style = getComputedStyle(element)
+        const rect = element.getBoundingClientRect()
+        const button = element.parentElement.getBoundingClientRect()
+        return {
+          text: element.textContent,
+          overflow: style.overflow,
+          textOverflow: style.textOverflow,
+          flexShrink: style.flexShrink,
+          left: rect.left,
+          right: rect.right,
+          buttonLeft: button.left,
+          buttonRight: button.right,
+        }
+      })
+      assert.equal(label.text, '日常记录', 'daily label text should remain intact at ' + width + 'px')
+      assert.equal(label.overflow, 'visible', 'daily label must not be clipped at ' + width + 'px')
+      assert.equal(label.textOverflow, 'clip', 'daily label must not use ellipsis at ' + width + 'px')
+      assert.equal(label.flexShrink, '0', 'daily label must not shrink at ' + width + 'px')
+      assert.ok(label.left >= label.buttonLeft - 1 && label.right <= label.buttonRight + 1,
+        'daily label must fit inside its navigation button at ' + width + 'px')
+    }
+    await page.setViewportSize({ width: 1280, height: 900 })
+
     await dailyButton.click()
     await page.waitForFunction(() =>
       document.querySelector('.workspace-module-nav [aria-current="page"]')?.textContent?.includes('日常记录'),
