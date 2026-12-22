@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Check, ChevronRight, Clock3, Cloud, List, MoreHorizontal, Search, ShieldCheck, WifiOff, X,
+  AlertCircle, Check, ChevronRight, Clock3, Cloud, Folder, List, MoreHorizontal, Search, ShieldCheck, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, getKnowledgeDocument,
@@ -124,6 +124,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const {
     isSearchActive,
     searchTextById,
@@ -133,7 +135,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     previewTexts,
     setPreviewTexts,
     previewLoadingIds,
-    visibleNoteLimit,
     setVisibleNoteLimit,
     visibleDocuments,
     pagedDocuments,
@@ -158,8 +159,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [pinningDocumentIds, setPinningDocumentIds] = useState<string[]>([])
   const [attachmentRefreshKey, setAttachmentRefreshKey] = useState(0)
   const [conflictsByDocumentId, setConflictsByDocumentId] = useState<Record<string, boolean>>({})
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [showFolderDialog, setShowFolderDialog] = useState(false)
   const [showDataDialog, setShowDataDialog] = useState(false)
   const [folderName, setFolderName] = useState('')
@@ -187,12 +186,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     const timer = window.setTimeout(() => setNotice(''), 3800)
     return () => window.clearTimeout(timer)
   }, [notice])
-
-  useEffect(() => {
-    if (!localDraftError) return
-    const timer = window.setTimeout(() => setLocalDraftError(''), 6500)
-    return () => window.clearTimeout(timer)
-  }, [localDraftError])
 
   useEffect(() => {
     if (!localDraftAvailable) {
@@ -525,6 +518,12 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     setDocumentRecoveryPending,
     applyDocumentRecord,
   })
+
+  useEffect(() => {
+    if (!localDraftError) return
+    const timer = window.setTimeout(() => setLocalDraftError(''), 6500)
+    return () => window.clearTimeout(timer)
+  }, [localDraftError])
 
   const refresh = useCallback((silent = false): Promise<boolean> => {
     const requestId = ++refreshRequestRef.current
