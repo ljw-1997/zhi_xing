@@ -486,7 +486,7 @@ alter default privileges for role postgres
 
 ### 审查基线与发布状态
 
-- 当前 main：`0aa9baf0325c0438e5da27c0008f589d09903807`；仓库仍为公开仓库，目前没有开放 PR。
+- 当前 main：`0aa9baf0325c0438e5da27c0008f589d09903807`；仓库仍为公开仓库。PR #52 为本次文档校准 PR，开放等待 CI/合并。
 - PR #48 修复链接、行间距、正文图片控件和保守的 Storage 孤儿对象清理；PR #50 分离正文图片与普通附件列表；PR #51 将工具栏“插入附件”改为独立普通附件上传。PR #49 将 Cloudflare Pages 设为唯一网页生产托管。
 - Cloudflare production deployment `58d6a838-c627-4add-9014-263011538c7c` 已成功部署当前 main；Web CI run `50946063389`、Windows portable run `50946063329` 均成功。
 - Windows artifact `17500555920` 为短期开发产物，不是正式 GitHub Release。
