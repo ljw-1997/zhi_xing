@@ -15,6 +15,7 @@ type Props = {
   refreshKey: number
   isOnline: boolean
   onNotify: (message: string, type: 'success' | 'error') => void
+  onRemoveEmbeddedMedia: (path: string) => void
 }
 
 function formatBytes(value: number): string {
@@ -30,7 +31,7 @@ function formatDate(value: string | null): string {
 function displayName(value: string): string { return value }
 function isImage(item: KnowledgeAttachment): boolean { return item.contentType.startsWith('image/') }
 
-export function AttachmentsPanel({ client, userId, documentId, content, refreshKey, isOnline, onNotify }: Props) {
+export function AttachmentsPanel({ client, userId, documentId, content, refreshKey, isOnline, onNotify, onRemoveEmbeddedMedia }: Props) {
   const [attachments, setAttachments] = useState<KnowledgeAttachment[]>([])
   const [loading, setLoading] = useState(true)
   const [busyPath, setBusyPath] = useState<string | null>(null)
@@ -56,9 +57,15 @@ export function AttachmentsPanel({ client, userId, documentId, content, refreshK
     if (!window.confirm('永久删除附件「' + name + '」？此操作无法撤销。')) return
     setBusyPath(item.path)
     try {
-      await removeKnowledgeAttachment(client, userId, documentId, item.path)
-      setAttachments((current) => current.filter((entry) => entry.path !== item.path))
-      onNotify('附件已删除。', 'success')
+      if (item.isEmbeddedMedia) {
+        onRemoveEmbeddedMedia(item.path)
+        setAttachments((current) => current.filter((entry) => entry.path !== item.path))
+        onNotify('已从正文移除，云端文件将在正文保存后清理。', 'success')
+      } else {
+        await removeKnowledgeAttachment(client, userId, documentId, item.path)
+        setAttachments((current) => current.filter((entry) => entry.path !== item.path))
+        onNotify('附件已删除。', 'success')
+      }
     } catch (removeError) { onNotify(removeError instanceof Error ? removeError.message : '附件删除失败。', 'error') }
     finally { setBusyPath(null) }
   }
@@ -94,10 +101,10 @@ export function AttachmentsPanel({ client, userId, documentId, content, refreshK
               aria-label={'预览 ' + displayName(item.name)} title="预览附件"><Eye size={15}/></a>}
             <a className="attachment-download" href={item.downloadUrl} target="_blank" rel="noreferrer"
               aria-label={'下载 ' + displayName(item.name)} title="下载附件"><Download size={15}/></a>
-            {item.canDelete
+            {(item.canDelete || item.isEmbeddedMedia)
               ? <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
-                  disabled={busyPath === item.path || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
-              : <span className="attachment-inline-label" title="正文媒体需在编辑器正文中删除">正文媒体</span>}
+                  disabled={busyPath === item.path || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title={item.isEmbeddedMedia ? '从正文移除并清理云端文件' : '删除附件'}><Trash2 size={14}/></button>
+              : null}
           </div>)}
         </div>}
     </div>
