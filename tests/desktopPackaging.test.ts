@@ -26,7 +26,7 @@ test('desktop build uses the same Vite frontend and a dedicated portable overrid
   assert.match(packageJson.scripts['desktop:dev'], /@tauri-apps\/cli@2\.13\.1 dev/)
   assert.match(packageJson.scripts['desktop:build:portable'], /--no-bundle/)
   assert.match(packageJson.scripts['desktop:build:portable'], /tauri\.portable\.conf\.json/)
-  assert.match(viteConfig, /process\.env\.VITE_BASE_PATH \|\| '\/'/)
+  assert.match(viteConfig, /base: '\/'/)
 })
 
 
