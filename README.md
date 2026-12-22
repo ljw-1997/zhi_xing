@@ -52,7 +52,7 @@
 2. 创建账号后，在 Auth 设置中关闭公开注册。
 3. Cloudflare Pages 项目 `zhi-xing` 已连接本仓库，生产分支为 `main`，构建命令为 `npm run build`，输出目录为 `dist`。
 4. Cloudflare Pages 生产构建变量已配置 `VITE_SUPABASE_URL` 与 `VITE_SUPABASE_PUBLISHABLE_KEY`；仅使用 Supabase Publishable Key，严禁配置 Secret/service_role Key。
-5. GitHub Actions 只执行 Web CI 与 Windows 便携版构建；Cloudflare Pages 连接本仓库并以 `main` 为生产分支，使用根路径 `/` 构建。为保护生产数据，PR 预览部署暂不开放，待独立测试后端准备好再启用。
+5. GitHub Actions 执行 Web CI、Windows 便携版构建与按版本标签触发的 Windows Release；Cloudflare Pages 连接本仓库并以 `main` 为生产分支，使用根路径 `/` 构建。为保护生产数据，PR 预览部署暂不开放，待独立测试后端准备好再启用。
 
 唯一网页生产站点：<https://zhi-xing.pages.dev/>
 
@@ -72,7 +72,7 @@
 
 知行已提供 Windows x64 便携桌面开发构建，采用 Tauri 2 + WebView2，复用本仓库 React/Vite 前端与现有 Supabase 云端数据。桌面版不会替换网页版；两个入口分别保存登录会话和本机草稿，成功同步到云端的数据共享。
 
-当前已实现桌面外壳、专用 `app-data`、Windows 原生 ZIP 备份保存/恢复、Supabase 桌面 Origin 连通性检查、版本化 ZIP/manifest/SHA-256，以及跨设备笔记 Realtime 草稿协调。**当前可下载的是 GitHub Actions 短期开发 artifact，不是正式 GitHub Release。** 尚未完成 Windows 10 22H2 / Windows 11 实机验收，也尚未完成真实双端编辑回归。运行要求系统提供 WebView2 Evergreen Runtime；未签名，无安装器和自动更新。
+当前已实现桌面外壳、专用 `app-data`、Windows 原生 ZIP 备份保存/恢复、Supabase 桌面 Origin 连通性检查、版本化 ZIP/manifest/SHA-256，以及跨设备笔记 Realtime 草稿协调。本分支新增了按 `vX.Y.Z` 标签触发的 GitHub Release 发布流程：构建独立 EXE 与完整 ZIP，生成 `latest.json`，并使用免费 Minisign Ed25519 对发布资产签名；合并后仍需配置 Actions 签名 Secret/Variable 才能正式发布。**当前尚无公开 GitHub Release，应用内自动检查、下载、EXE 替换及失败回滚尚未实现。** 尚未完成 Windows 10 22H2 / Windows 11 实机验收，也尚未完成真实双端编辑回归。运行要求系统提供 WebView2 Evergreen Runtime；Minisign 签名不等于 Windows Authenticode，SmartScreen 仍可能提示未知发布者。
 
 下载最近一次成功构建：打开 [Windows 便携版 Actions](https://github.com/ljw-1997/zhi_xing/actions/workflows/windows-portable.yml)，进入最新成功的 `main` 构建，在页面底部 **Artifacts** 中下载 `zhi-xing-windows-x64-portable`。Actions artifact 保留 14 天；下载后先解压 Actions 外层包，再解压其中版本化的便携 ZIP，并用同目录 `.sha256` 校验。构建与实机验收状态见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
 
