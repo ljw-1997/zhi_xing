@@ -17,6 +17,7 @@ export interface UseWorkspaceBulkDeleteOptions {
   pagedDocuments: KnowledgeDocumentListItem[]
   allVisibleNotesSelected: boolean
   mediaUploading: boolean
+  bulkDeleting: boolean
   selectedDocumentIdRef: Ref<string | null>
   documentsRef: Ref<KnowledgeDocumentListItem[]>
   savingPromisesRef: Ref<Map<string, Promise<boolean>>>
@@ -45,6 +46,7 @@ export function useWorkspaceBulkDelete({
   pagedDocuments,
   allVisibleNotesSelected,
   mediaUploading,
+  bulkDeleting,
   selectedDocumentIdRef,
   documentsRef,
   savingPromisesRef,
