@@ -162,7 +162,7 @@ export function DesktopUpdatePanel({
 
     <div className="desktop-update-security">
       <ShieldCheck size={15}/>
-      <p>更新只替换程序 EXE，不修改同目录的 <code>app-data</code>。若新版本在启动观察期内退出，将自动恢复旧版本。</p>
+      <p>更新只替换程序 EXE，不修改同目录的 <code>app-data</code>；签名验证失败、下载中断或目录不可写时，不会替换当前版本。若新版在启动观察期内退出，将自动恢复旧版本。</p>
     </div>
   </section>
 }
