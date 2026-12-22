@@ -1,20 +1,21 @@
-知行 Windows 便携版 — 开发构建
+知行 Windows x64 便携版
 
-本 ZIP 是 Windows x64 开发构建，不是正式公开 Release。请先完整解压到一个当前 Windows 用户具有写入权限的目录，再双击 zhi-xing.exe。不要只复制 EXE；每个便携副本都应保留自己的 app-data 文件夹。
+本包支持 Windows 10 22H2 x64 / Windows 11 x64，需要系统安装 Microsoft Edge WebView2 Evergreen Runtime。请先完整解压到当前 Windows 用户具有写入权限的目录，再双击 zhi-xing.exe。不要只复制 EXE；每个便携副本都应保留自己的 app-data 文件夹。
 
 获取后续便携版
 - 打开 GitHub 仓库 Actions → “Build Windows portable application”，选择最新一次针对 main 分支且成功的运行。
 - 在运行页面底部 Artifacts 区域下载 zhi-xing-windows-x64-portable。GitHub Actions artifact 默认保留 14 天。
 - Actions 下载的文件是外层归档 ZIP。先解压外层归档，取出其中版本化的 zhi-xing-windows-x64-portable-v*.zip 和同名 .sha256，再解压内部便携 ZIP。
-- PR 构建仅用于临时测试；日常更新应优先下载 main 分支成功构建。正式 GitHub Release 尚未发布。
+- PR 构建仅用于临时测试；main 分支构建是短期开发 Artifact，默认保留 14 天。正式版本通过 GitHub Releases 发布，下载资产包括版本化 EXE、完整 ZIP、latest.json 和 Minisign 签名文件。当前仓库可能仍处于发布流水线准备阶段，是否已有正式版本请以 GitHub Releases 页面为准。
 
 版本与文件完整性
 - ZIP 名称包含应用版本，例如 zhi-xing-windows-x64-portable-v0.1.0.zip。
-- ZIP 内使用 ASCII 文件名 `README.txt`、`release-manifest.json` 和 `app-data/`，以避免不同 Windows 解压器/代码页对中文 ZIP 条目名的误解码；`README.txt` 的正文仍是中文。`release-manifest.json` 记录应用版本、Windows x64 目标、源分支 commit、实际构建 commit、Actions 运行编号、构建时间、WebView2 前置条件和未签名状态。PR 构建的 source commit 是 PR head，build commit 是 GitHub Actions 实际检出的 merge ref；main push 时两者相同。
+- ZIP 内使用 ASCII 文件名 `README.txt`、`release-manifest.json` 和 `app-data/`，以避免不同 Windows 解压器/代码页对中文 ZIP 条目名的误解码；`README.txt` 正文保留中文。release-manifest.json 记录应用版本、Windows x64 目标、源分支 commit、实际构建 commit、Actions 运行编号、构建时间、WebView2 前置条件及签名方案。
+- 正式 Release 的 EXE、ZIP 和 latest.json 会各自附带 .minisig。应用内更新器（尚在后续开发阶段）必须使用嵌入应用的 Minisign 公钥验证签名，不能只相信下载 URL 或 SHA-256。Minisign 验证是更新来源校验，不是 Windows Authenticode 发布者签名。
 - ZIP 同目录提供同名 .sha256 文件。发布/转移前可在 PowerShell 中运行：
   Get-FileHash .\zhi-xing-windows-x64-portable-v0.1.0.zip -Algorithm SHA256
   将输出的 Hash 与 .sha256 文件中的值逐字符比对；不一致时不要运行该 ZIP。
-- “release-manifest.json”标记 release_channel 为 development-artifact；它不是正式发布声明，也不代表程序已通过 Windows 10 实机验收。
+- release-manifest.json 的 release_channel 为 development-artifact 表示临时 CI 构建；stable 表示正式 tag 构建。无论哪种都不代表程序已通过 Windows 10 / 11 实机验收。
 
 首次启动与云端数据
 首次启动需要联网并使用现有知行账号登录。桌面版与网页版使用同一个云端 Supabase 账号和数据，但登录会话、本机草稿与缓存互相独立。成功同步到云端的笔记和日常记录可在两个入口之间共享。
@@ -36,4 +37,4 @@
 运行环境
 本版本依赖 Windows 上的 Microsoft Edge WebView2 Evergreen Runtime，且不会把 WebView2 Runtime 打包进 ZIP。若启动失败并提示缺少 WebView2，请从微软官方渠道安装 WebView2 Runtime。
 
-此为未签名开发构建，Windows SmartScreen 可能提示未知发布者。SHA-256 仅用于核对文件完整性，不验证发布者身份。正式版本尚未发布。
+当前 EXE 没有 Windows Authenticode 发布者签名，Windows SmartScreen 仍可能提示未知发布者。SHA-256 用于核对文件完整性；Minisign 用于验证官方 Release 资产及其来源，二者用途不同。应用内自动检查、下载、替换与回滚尚未完成；发布流程建立不等于自动更新已经可用。
