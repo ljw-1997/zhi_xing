@@ -200,7 +200,7 @@ test('Windows CI exercises Minisign Ed25519 signing and rejects tampered executa
 
   assert.match(workflow, /Smoke-test pinned Minisign signing and tamper rejection/)
   assert.match(workflow, /-G -E -W -s \$secretKeyPath -p \$publicKeyPath/)
-  assert.match(workflow, /-S -E -W -s \$secretKeyPath -m \$probePath/)
+  assert.match(workflow, /-S -E -s \$secretKeyPath -m \$probePath/)
   assert.match(workflow, /-V -E -m \$probePath -x "\$probePath\.minisig"/)
   assert.match(workflow, /probe-tampered\.exe/)
   assert.match(workflow, /Minisign unexpectedly accepted a tampered executable/)
@@ -218,7 +218,7 @@ test('tagged Windows releases sign the update manifest and both portable downloa
   assert.match(workflow, /PORTABLE_UPDATE_PUBLIC_KEY/)
   assert.match(workflow, /minisign-2\.0\.1-win64\.zip/)
   assert.match(workflow, /c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9/)
-  assert.match(workflow, /-S -E -W -s \$keyPath/)
+  assert.match(workflow, /-S -E -s \$keyPath/)
   assert.match(workflow, /-V -E -m \$asset -x "\$asset\.minisig" -P \$publicKey/)
   assert.match(workflow, /gh release create/)
   assert.match(workflow, /gh release edit \$tag --draft=false --latest/)
