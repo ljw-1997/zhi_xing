@@ -34,7 +34,6 @@ export interface UseWorkspaceDocumentPersistenceOptions {
   recoveryPending: boolean
   mediaUploading: boolean
   bulkDeleting: boolean
-  isOnline: boolean
   savingDocumentIds: string[]
   savingDocumentIdsRef: MutableRefObject<Set<string>>
   savingPromisesRef: MutableRefObject<Map<string, Promise<boolean>>>
@@ -68,7 +67,6 @@ export function useWorkspaceDocumentPersistence({
   recoveryPending,
   mediaUploading,
   bulkDeleting,
-  isOnline,
   savingDocumentIds,
   savingDocumentIdsRef,
   savingPromisesRef,
