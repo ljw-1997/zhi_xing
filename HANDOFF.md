@@ -1,6 +1,42 @@
 # 开发交接指南
 
-## 当前权威交接摘要（2026-12-18；优先于下方历史阶段记录）
+## 当前权威交接摘要（2026-12-22；优先于下方历史快照）
+
+### 当前发布、分支与托管
+
+- 仓库：`ljw-1997/zhi_xing`；生产分支：`main`。
+- main / v0.1.1 tag target：`9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`。
+- 最新 Windows 稳定版：[GitHub Release v0.1.1](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)，正式发布，含 9 个资产。
+- Windows Release workflow：[run 51010015481](https://github.com/ljw-1997/zhi_xing/actions/runs/51010015481)，构建 job 与签名/发布 job 均成功。
+- PR #57（PowerShell 更新脚本修复）和 PR #58（注册 Tauri updater commands）均已合并。
+- main Windows CI [51006977148](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977148) 与 Web CI [51006977262](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977262) 均成功。
+- Cloudflare Pages 最新 production deployment `213cc628-0187-41a4-bf72-77768367843b` 已部署相同 main commit，站点为 <https://zhi-xing.pages.dev/>。
+- 手机端是同一响应式网页；当前没有独立 Android APK / iOS IPA 发布渠道。
+
+### 当前功能与已确认验收
+
+- 知识库、日常记录、富文本、附件、ZIP 备份/恢复、IndexedDB 本机草稿及冲突保护均已进入生产前端。
+- Windows Tauri 便携入口复用 React/Vite 和 Supabase；桌面端会话/本机草稿与浏览器隔离，云端已同步数据共享。
+- 用户报告 Windows 测试构建启动、登录和读取既有云端数据正常；v0.1.1 测试构建“检查更新”入口正常。
+- 上述反馈不等同于正式更新文件下载/替换/回滚或完整双端 E2E 已验收。
+
+### 当前主要待办
+
+- Windows 10 22H2 / Windows 11 验证正式 EXE 签名清单检查、下载/替换/重启/失败回滚、app-data 保留及原生备份对话框。
+- Web ↔ Windows 两实例对笔记/日常记录做双向 Realtime、并发草稿冲突、附件上传/TUS 续传和 ZIP 恢复测试。
+- iOS Safari / Android Chrome 实机验收触控、软键盘、窄屏、安全区和横竖屏。
+- 重新核查工程审计历史记录中的外部 `public.keepalive` 表及 `public.cleanup_keepalive()` 函数状态。
+- Minisign 不是 Authenticode；Windows SmartScreen 可能仍提示未知发布者。便携版要求系统 WebView2 Evergreen Runtime。
+
+### 更新与数据目录规则
+
+v0.1.0 的应用内更新器有缺陷，首次迁移到 v0.1.1 必须从 Release 页面手动下载。后续使用应用内“检查更新”入口。替换便携程序时完全退出程序，只替换程序文件并保留 EXE 同级 `app-data`；不得删除、覆盖或重建该目录。云端 ZIP 不包含尚未同步的 IndexedDB 本机草稿。
+
+---
+
+# 开发交接指南
+
+## 历史交接快照（2026-12-18；已被上方 2026-12-22 当前状态取代）
 
 ### 仓库与代码审计基线
 
