@@ -15,6 +15,7 @@ export type GarbageStorageDocument = {
 type StorageEntry = {
   name: string
   id: string | null
+  created_at?: string | null
   metadata?: unknown
 }
 
@@ -42,6 +43,7 @@ export type GarbageStorageObjectInput = {
   name: string
   size: number
   sizeKnown: boolean
+  createdAt?: string | null
 }
 
 function isSafeUserStoragePath(path: string, userId: string): boolean {
@@ -205,6 +207,7 @@ async function listUserStorageObjects(client: SupabaseClient, userId: string): P
           name: entry.name,
           size: sizeKnown ? numericSize : 0,
           sizeKnown,
+          createdAt: typeof entry.created_at === 'string' ? entry.created_at : null,
         })
       }
       if (entries.length < STORAGE_PAGE_SIZE) break
