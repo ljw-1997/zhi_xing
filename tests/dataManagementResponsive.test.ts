@@ -12,8 +12,8 @@ test('storage cleanup is a standalone section in the shared responsive data mana
 
   const mobileLayout = styles.slice(styles.lastIndexOf('@media (max-width: 760px)'))
   const narrowLayout = styles.slice(styles.lastIndexOf('@media (max-width: 420px)'))
-  assert.match(mobileLayout, /\.data-manager-cleanup-section\s*\{/)
+  assert.match(mobileLayout, /\.data-manager-cleanup-bar\s*\{/)
   assert.match(mobileLayout, /\.data-manager-cleanup-scan\s*\{/)
-  assert.match(narrowLayout, /\.data-manager-cleanup-section\s*\{/)
+  assert.match(narrowLayout, /\.data-manager-cleanup-bar\s*\{/)
   assert.match(narrowLayout, /\.data-manager-cleanup-scan\s*\{/)
 });
