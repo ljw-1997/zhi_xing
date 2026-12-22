@@ -21,7 +21,7 @@ Cloudflare Pages（React + TypeScript + Vite 静态站点）
 → Supabase JS SDK + Publishable Key + 用户 JWT
 Supabase 项目 zhi_xing（eu-west-1）
 - Auth：身份认证与会话刷新
-- PostgreSQL：个人资料（profiles）、知识文档（knowledge_documents）和文件夹（knowledge_folders）；标签保存在文档记录中
+- PostgreSQL：个人资料（profiles）、知识文档（knowledge_documents）、文件夹（knowledge_folders）和日常记录（daily_records）；标签保存在知识文档记录中
 - Realtime：按用户授权的 private Broadcast 频道；数据库触发器只发送记录元数据，当前前端不以 Postgres Changes 作为主要实时通道
 - Storage：私有附件桶，按用户目录授权
 
