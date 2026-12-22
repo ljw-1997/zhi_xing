@@ -406,43 +406,42 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
         </div>
 
         <section className="data-manager-section data-manager-cleanup-section" aria-labelledby="data-manager-cleanup-title">
-          <div className="data-manager-cleanup-layout">
-            <div className="data-manager-cleanup-intro">
-              <div className="data-manager-cleanup-heading">
-                <span><ShieldCheck size={16}/><b id="data-manager-cleanup-title">存储清理</b></span>
-                <small>仅扫描当前账号</small>
+          <div className="data-manager-cleanup-bar">
+            <div className="data-manager-cleanup-label">
+              <ShieldCheck size={17}/>
+              <div>
+                <b id="data-manager-cleanup-title">存储清理</b>
+                <small>扫描并清理无效文件</small>
               </div>
-              <p>扫描所属笔记已删除的附件，以及正文已不再引用的内嵌媒体。发现后即可清理，不设置等待期；正常附件、正文仍引用的媒体和无法识别的目录结构会保留。</p>
-              <small className="data-manager-cleanup-note">删除前会重新扫描并复核引用关系。建议先确认各设备的笔记均已同步；清理仅针对 Storage 中可见的已完成对象。</small>
             </div>
-            <div className="data-manager-cleanup-controls">
-              <button type="button" className="data-manager-cleanup-scan"
-                onClick={() => void scanStorageGarbage()}
-                disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
-                <Search size={14}/>{busy ? '正在处理…' : '扫描可清理文件'}
-              </button>
-              {cleanupScan && <div className="data-manager-cleanup-preview" role="status" aria-live="polite">
-                {cleanupScan.candidates.length === 0
-                  ? <b>扫描完成：未发现可安全清理的文件。</b>
-                  : <>
-                    <b>发现 {cleanupScan.candidates.length} 个可清理对象 · 约 {formatBytes(cleanupScan.candidates.reduce((sum, item) => sum + (item.sizeKnown ? item.size : 0), 0))}</b>
-                    {cleanupScan.candidates.some((item) => !item.sizeKnown) && <small>部分对象大小未知，空间估算不完整。</small>}
-                    <ul>
-                      {cleanupScan.candidates.slice(0, 4).map((item) => <li key={item.path}>
-                        <span title={item.name}>{item.name}</span>
-                        <small>{cleanupReasonLabel(item.reason)} · {item.sizeKnown ? formatBytes(item.size) : '大小未知'}</small>
-                      </li>)}
-                    </ul>
-                    {cleanupScan.candidates.length > 4 && <small>另有 {cleanupScan.candidates.length - 4} 个对象未展开显示。</small>}
-                    <div className="data-manager-cleanup-actions">
-                      <button type="button" onClick={() => void clearStorageGarbage()} disabled={busy}><Trash2 size={12}/>确认清理</button>
-                      <button type="button" onClick={() => setCleanupScan(null)} disabled={busy}>取消</button>
-                    </div>
-                  </>}
-                {cleanupScan.deferredCount > 0 && <small>另有 {cleanupScan.deferredCount} 个目录结构未知或大小信息异常的对象已跳过。</small>}
-              </div>}
-            </div>
+            <button type="button" className="data-manager-cleanup-scan"
+              onClick={() => void scanStorageGarbage()}
+              disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
+              <Search size={14}/>{busy ? '正在扫描…' : '扫描文件'}
+            </button>
           </div>
+          {cleanupScan && <div className="data-manager-cleanup-preview" role="status" aria-live="polite">
+            {cleanupScan.candidates.length === 0
+              ? <b>没有发现可清理文件</b>
+              : <>
+                <div className="data-manager-cleanup-summary">
+                  <b>{cleanupScan.candidates.length} 个可清理文件</b>
+                  <span>预计释放 {formatBytes(cleanupScan.candidates.reduce((sum, item) => sum + (item.sizeKnown ? item.size : 0), 0))}</span>
+                </div>
+                <ul>
+                  {cleanupScan.candidates.slice(0, 3).map((item) => <li key={item.path}>
+                    <span title={item.name}>{item.name}</span>
+                    <small>{cleanupReasonLabel(item.reason)} · {item.sizeKnown ? formatBytes(item.size) : '大小未知'}</small>
+                  </li>)}
+                </ul>
+                {cleanupScan.candidates.length > 3 && <small>另有 {cleanupScan.candidates.length - 3} 个文件。</small>}
+                <div className="data-manager-cleanup-actions">
+                  <button type="button" onClick={() => void clearStorageGarbage()} disabled={busy}><Trash2 size={12}/>确认清理</button>
+                  <button type="button" onClick={() => setCleanupScan(null)} disabled={busy}>取消</button>
+                </div>
+              </>}
+            {cleanupScan.deferredCount > 0 && <small>已跳过 {cleanupScan.deferredCount} 个无法安全识别的对象。</small>}
+          </div>}
         </section>
 
         <div className="data-manager-danger">
