@@ -22,7 +22,7 @@ Cloudflare Pages（React + TypeScript + Vite 静态站点）
 Supabase 项目 zhi_xing（eu-west-1）
 - Auth：身份认证与会话刷新
 - PostgreSQL：个人资料（profiles）、知识文档（knowledge_documents）和文件夹（knowledge_folders）；标签保存在文档记录中
-- Realtime：按用户过滤的 Postgres Changes（新增/更新通知）
+- Realtime：按用户授权的 private Broadcast 频道；数据库触发器只发送记录元数据，当前前端不以 Postgres Changes 作为主要实时通道
 - Storage：私有附件桶，按用户目录授权
 
 Cloudflare Pages 只托管静态文件，不运行 Node 服务或保存个人数据。浏览器直连 Supabase；数据库和 Storage 通过 RLS 与对象策略授权。
@@ -59,18 +59,18 @@ Cloudflare Pages 只托管静态文件，不运行 Node 服务或保存个人数
 
 ## 5. 知识库数据模型
 
-仓库迁移文件按版本顺序为：`20261217003218_initial_foundation.sql`（profiles 与私有附件桶）、`20261217005118_knowledge_base_foundation.sql`（知识库表与 RLS）、`20261217005636_knowledge_realtime_publication.sql`（Realtime publication）、`20261217012434_stage3_backup_restore_usage.sql`（恢复 RPC 与用量函数）、`20261217012638_restore_mode_null_guard.sql`（恢复模式空值保护）、`20261217015055_attachment_document_id_map.sql`（恢复 ID 映射）。部署或排障时，应同时核对目标 Supabase 项目的 migration history，不能仅凭仓库文件存在就推断目标环境已应用。
+仓库迁移文件按版本顺序见 `supabase/migrations/`。当前还包含日常记录迁移 `20261220004318_create_daily_records.sql` 与生产权限/private Realtime 加固迁移 `20261220105517_tighten_table_privileges_and_private_realtime.sql`；早期基础迁移涵盖 profiles/私有附件桶、知识库表、恢复 RPC、用量函数、置顶和 Storage 限制。部署或排障时，必须同时核对目标 Supabase 项目的 migration history，不能仅凭仓库文件存在就推断目标环境已应用。
 
 - profiles：个人资料，第一阶段建立。
 - knowledge_folders：文件夹；包含 id、user_id、name、created_at、updated_at。同一用户下文件夹名称不区分大小写且唯一。
-- knowledge_documents：知识文档；包含 id、user_id、folder_id、title、content_json（JSONB）、summary、tags、is_favorite、is_archived、version、created_at、updated_at。
+- knowledge_documents：知识文档；包含 id、user_id、folder_id、title、content_json（JSONB）、summary、tags、is_favorite、is_archived、version、created_at、updated_at。\n- daily_records：日常记录；按 user_id + record_date 唯一，每位用户每天最多一条；record_date 为 PostgreSQL date，正文为纯文本，独立于知识笔记的标签/文件夹/富文本模型。
 - 文档 folder 关系使用 (user_id, folder_id) 复合外键，阻止将文章关联到其他用户的文件夹。删除文件夹时仅将文章 folder_id 置空，文章正文保留。
 - 两张知识库表均启用 RLS，分别提供 authenticated 用户自己的 select / insert / update / delete policy。UPDATE policy 同时具有 USING 和 WITH CHECK。
 - 两张表只向 authenticated 授予 CRUD；显式撤销 anon 权限。
 - knowledge_documents 有 user + updated_at、user + folder + updated_at 索引，以及 tags GIN 索引。
 - 数据库触发器自动维护 updated_at；文章内容或元数据变化时递增 version。
 
-当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、字体颜色、多色高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。格式 mark 与文本对齐属性持久化在 ProseMirror JSONB 的 content_json 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。传统附件通过 AttachmentsPanel 管理，支持上传、图片预览、签名 URL 下载和删除；正文内图片/附件由 EmbeddedMedia.tsx 的 Tiptap 自定义节点管理：图片采用 Tiptap Core 原生 ResizableNodeView 拖拽缩放，附件采用 Tiptap React NodeView；支持插入、图片尺寸持久化及附件下载。所有文件保存在用户 UUID / 笔记 UUID 的私有 Storage 路径下，正文媒体使用 embedded-media 子目录，单文件上限 50 MB，复用私有桶 MIME allow list 和 Storage RLS。正文 JSONB 仅保存对象路径与媒体元数据，不保存签名 URL；数据库不把 HTML 设为唯一数据源。
+当前编辑界面使用 Tiptap 3.x StarterKit 与本地扩展：支持粗体、斜体、下划线、删除线、字体颜色、多色高亮、安全超链接、正文与一级至三级标题、左/中/右对齐、项目/编号列表、引用、代码块、水平分隔线、清除格式、撤销和重做。格式 mark 与文本对齐属性持久化在 ProseMirror JSONB 的 content_json 中；链接只允许 http/https/mailto 协议，渲染时设置 noopener/noreferrer/nofollow。标签支持编辑、移除、侧栏筛选和搜索；归档笔记有独立视图并可恢复。普通附件通过编辑栏“插入附件”上传到笔记根附件目录，由 AttachmentsPanel 展示、预览/下载和删除；该操作不创建 Tiptap 正文节点，也不修改正文 JSONB。编辑栏“插入图片”仍将图片插入正文，正文图片由 EmbeddedMedia.tsx 的 Tiptap 节点管理，使用 Tiptap Core 原生 ResizableNodeView 拖拽缩放并持久化像素尺寸。正文图片存放于当前用户/笔记私有 Storage 的 embedded-media 子目录；普通附件存放于同一笔记目录的根层。单文件上限 50 MB，复用私有桶 MIME allow list 和 Storage RLS；正文 JSONB 只保存正文媒体对象路径和元数据，不保存签名 URL；数据库不把 HTML 设为唯一数据源。
 
 工作台滚动规则（Stage 5 / 10 / 15 / 16 / 17）：PC 端侧栏固定为视口高度（100dvh）并设置 overflow:hidden；标签 .tag-list、文件夹 .folder-list 各自独立纵向滚动。整个 .notes-panel（包括标题栏和卡片区）使用 sticky 固定，并按可用视口高度动态计算；只有列表卡片区内部滚动。保存状态与「立即保存」入口位于正文/附件之后的底部 sticky 操作栏。顶部格式工具栏跟随当前笔记编辑器挂载。手机端（<=760px）侧栏恢复自然布局，标签和文件夹列表分别横向滚动，笔记列表与正文随页面自然展开，不设置固定纵向高度、sticky 或纵向内滚动。真实设备上的 360px/390px、平板、短视口、焦点滚动及弹窗层级仍需人工验收。
 
@@ -142,15 +142,17 @@ KnowledgeEditor 持有一个稳定 React host（`.tiptap-content-host`），使�
 
 知识库采用约 0.9 秒防抖自动保存，并保留手动立即保存和 Ctrl/⌘ + S。保存时使用 id + user_id + version 条件更新；版本不匹配时停止自动保存、保留本地草稿并显示载入云端版本操作，不静默覆盖。页面离开前若仍有未保存改动会触发浏览器提醒。
 
-`knowledge_folders` 与 `knowledge_documents` 已加入 `supabase_realtime` publication；客户端按当前用户 UUID 订阅两张表的 Postgres Changes。远端新增/更新触发重新读取；若远端文档版本高于本机当前版本且本地仍有未保存改动，会锁住保存并提示冲突；本机保存回声和不高于当前版本的旧事件会被忽略。Supabase 当前对启用 RLS 的表不提供可按 user_id 可靠过滤的 DELETE 事件，因此远端删除通过刷新或下一次版本条件保存检测；不为接收删除事件而放宽 RLS。若未来要求即时删除通知，应采用带私有频道授权的 Broadcast 方案。编辑器修改会按用户 UUID + 文档 ID 写入浏览器 IndexedDB（350ms 防抖）；断网时允许本地保存、切换笔记和继续编辑，恢复联网后尝试使用原 id + user_id + version 条件同步。页面重新加载后，若本机草稿与云端不同，会提示用户恢复或丢弃；草稿基于旧云端版本时要求额外确认，恢复到编辑器后还需用户手动确认保存，不会自动覆盖云端。云端成功保存后，仅在 IndexedDB 内容仍与该次保存一致时删除草稿，避免并发输入时误删更新的本机副本。IndexedDB 内容仅存在于该浏览器设备，不跨设备同步，也不由应用加密；清除浏览器站点数据可能删除本机草稿。真实浏览器离线、多端和冲突演练仍待完成。首版不做多人协同光标或 CRDT。
+`knowledge_documents`、`knowledge_folders` 与 `daily_records` 的跨设备通知当前使用 Supabase private Broadcast，而不是依赖 Postgres Changes。数据库触发器向 `user:<user_id>` 私有主题广播最小元数据（表名、操作、记录 ID、版本及日常记录日期），不广播笔记或日记正文；`realtime.messages` 的 SELECT policy 校验主题归属，触发器函数位于未暴露的 `app_private` schema，固定 search_path，API 角色不能直接执行。历史 `supabase_realtime` publication 仍保留，但不是当前前端主要订阅路径。远端事件触发按记录重新取数；若本机草稿相对云端基线已变化，则保留本机内容并显示冲突，不静默覆盖。保存使用 id + user_id + version 条件更新。
+
+编辑器和日常记录分别按用户/文档或用户/日期写入本机 IndexedDB；断网时可继续编辑并保存本机草稿，恢复联网后才尝试同步。页面重载后，若本机草稿与云端不同，会提示用户恢复或丢弃；基于旧版本的草稿要求额外确认。IndexedDB 草稿仅存在于当前浏览器或 WebView，不跨设备同步，也不由应用加密；清除站点数据或删除桌面 app-data 可能丢失尚未同步的草稿。当前不提供完整离线知识库、CRDT 或多人协同光标。
 
 ## 7. 备份与恢复
 
-已实现浏览器端 ZIP（JSZip）：`data/folders.json`、`data/documents.json`、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入先核对 ZIP 中央目录声明的解压大小，再逐个读取并验证 SHA-256、路径安全、文件清单、账号归属、行结构、文件夹引用和 50MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。
+已实现浏览器端 ZIP（JSZip）：包含 `data/folders.json`、`data/documents.json`、`data/daily_records.json`（format_version 2）、`data/profile.json`、`attachments/` 二进制与 `manifest.json`。manifest 记录格式版本、导出时间、来源账号 UUID、记录数量、每个文件的大小、MIME 和 SHA-256。导出分页读取数据库及 Storage；导入先核对 ZIP 中央目录声明的解压大小，再逐个读取并验证 SHA-256、路径安全、文件清单、账号归属、行结构、文件夹引用和 50MB 单附件限制。当前只允许同一 Supabase Auth 用户 UUID 恢复。旧版 format_version 1 不含日常记录，导入时保留目标账号现有日常记录。
 
-恢复备份仅支持覆盖模式。导入预览会显示账号、文件夹、笔记和附件数量；系统先校验 ZIP 中央目录、SHA-256、路径安全、账号归属、行结构和文件夹引用，再将附件上传至当前账号的暂存目录。随后 `restore_knowledge_snapshot` 以 SECURITY INVOKER 在一个 PostgreSQL 事务内先删除当前用户笔记和文件夹，再按备份中的原始 ID 导入记录（包含置顶状态）；若导入任何记录失败，事务会回滚删除。数据库提交成功后，Storage 清理旧附件并把暂存文件移动到对应笔记目录。Postgres 与 Storage 不能组成跨服务事务；若附件清理/移动失败，界面会显示警告并保留暂存对象，避免删除可能是唯一副本的文件。历史迁移 `20261217012434_stage3_backup_restore_usage`、`20261217012638_restore_mode_null_guard` 与 `20261217015055_attachment_document_id_map` 保留原样；新迁移 `20261218022349_backup_restore_replace_only` 将 RPC 固定为只接受 `replace`，拒绝合并模式。
+恢复备份仅支持覆盖模式。导入预览会显示账号、文件夹、笔记、日常记录和附件数量；系统先校验 ZIP 中央目录、SHA-256、路径安全、账号归属、行结构和文件夹引用，再将附件上传至当前账号的暂存目录。随后 `restore_personal_snapshot` 以 SECURITY INVOKER 在一个 PostgreSQL 事务内覆盖当前用户笔记、文件夹和日常记录并导入备份记录（包含置顶状态）；若导入任何记录失败，事务会回滚数据库变更。数据库提交成功后，Storage 清理旧附件并把暂存文件移动到对应笔记目录。PostgreSQL 与 Storage 不能组成跨服务事务；若附件清理/移动失败，界面会显示警告并保留暂存对象，避免删除可能是唯一副本的文件。
 
-提供双重确认的个人数据重置，仅删除当前用户知识库表记录和 `knowledge-attachments` 桶对象，不删除 Auth 登录账号或 profile。
+提供双重确认的个人数据重置，仅清理当前用户的知识库与日常记录数据以及私有附件对象，不删除 Auth 登录账号。任何生产重置/覆盖恢复前都应完成独立 ZIP 备份并确认账号归属。
 
 ## 8. 容量监控
 
@@ -277,3 +279,13 @@ Windows x64 便携入口使用 Tauri 2 + 系统 WebView2 Evergreen Runtime，加
 活动笔记的跨端 Realtime 更新遵循一个关键不变量：远端事件刷新云端基线时，必须同时协调当前可编辑草稿。仅当本机草稿相对旧基线没有变化时，才可用远端正文替换草稿；若远端异步读取期间用户继续编辑，则必须保留本地内容并进入冲突流程。该逻辑在 PR #45 合入（main commit `4c26c623aa060deeb43cab65b35bb031046ee91b`），对应测试位于 `tests/documentDraftState.test.ts`。
 
 便携构建仍处开发/验收阶段：GitHub Actions 生成 14 天开发 artifact，不等同于正式 Release。Windows 实机真实登录、私有 Realtime topic、反向双端编辑、附件/TUS、原生文件对话框和 app-data 生命周期仍须验收。下载路径与发布边界见 `WINDOWS_PORTABLE.md`。
+
+
+## 11. 当前交付基线（2026-12-22）
+
+- 网页唯一生产站点为 <https://zhi-xing.pages.dev/>；Cloudflare Pages 项目 `zhi-xing` 从公开 GitHub 仓库 `ljw-1997/zhi_xing` 的 `main` 自动执行 `npm run build`，输出 `dist`，Vite base 为 `/`。GitHub Actions Web CI 只负责质量门禁，不再发布 GitHub Pages；PR Preview 关闭。
+- Windows 入口采用 Tauri 2 + WebView2，复用同一 React/Vite 前端与 Supabase 项目。浏览器和桌面 WebView 的会话、本机 IndexedDB 草稿、缓存相互隔离；EXE 同级 `app-data` 更新时必须保留。
+- 当前 main `0aa9baf0325c0438e5da27c0008f589d09903807` 的 Web CI 与 Windows portable CI 均通过；Cloudflare production deployment `58d6a838-c627-4add-9014-263011538c7c` 成功。
+- 普通附件和正文图片采用不同 Storage 路径与 UI 语义；所有对象依旧由当前用户 Storage policy 隔离，不通过 SQL 直接删除 `storage.objects`。
+- 笔记列表/预览和全文搜索均采用分页读取；当前预览只取可见列表页。后续如知识量增长，再基于实际查询数据评估服务端过滤和索引。
+
