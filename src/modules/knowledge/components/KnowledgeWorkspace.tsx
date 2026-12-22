@@ -6,8 +6,8 @@ import {
   Folder, List, Maximize2, Minimize2, MoreHorizontal, Plus, Search, ShieldCheck, Star, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
-  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, getKnowledgeDocumentPreviewTexts,
-  listKnowledgeDocumentSearchTexts, listKnowledgeDocuments, listKnowledgeFolders,
+  createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument,
+  listKnowledgeDocuments, listKnowledgeFolders,
   removeKnowledgeDocument, removeKnowledgeDocuments, removeKnowledgeFolder, updateKnowledgeFolder,
   updateKnowledgeDocument,
 } from '../services/knowledge'
@@ -16,6 +16,7 @@ import { removeKnowledgeAttachments } from '../services/attachments'
 import { useWorkspaceRealtimeSync, type EditableDocumentDraft } from '../hooks/useWorkspaceRealtimeSync'
 import { useWorkspaceMedia } from '../hooks/useWorkspaceMedia'
 import { useWorkspaceDocumentPersistence } from '../hooks/useWorkspaceDocumentPersistence'
+import { useWorkspaceNoteListData } from '../hooks/useWorkspaceNoteListData'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import { forgetDocumentMediaTracking } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
@@ -59,16 +60,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [documents, setDocuments] = useState<KnowledgeDocumentListItem[]>([])
   const [documentContents, setDocumentContents] = useState<Record<string, { version: number; contentJson: TiptapDocument }>>({})
   const documentContentsRef = useRef<Record<string, { version: number; contentJson: TiptapDocument }>>({})
-  const [previewTexts, setPreviewTexts] = useState<Record<string, { version: number; text: string }>>({})
-  const previewRequestsRef = useRef(new Set<string>())
-  const [previewLoadingIds, setPreviewLoadingIds] = useState<string[]>([])
-  const [searchTextById, setSearchTextById] = useState<Record<string, string> | null>(null)
-  const [searchIndexLoading, setSearchIndexLoading] = useState(false)
-  const [searchIndexError, setSearchIndexError] = useState('')
-  const searchIndexRequestRef = useRef(0)
   const [activeDocumentLoading, setActiveDocumentLoading] = useState(false)
   const documentDetailRequestRef = useRef(0)
-  const [visibleNoteLimit, setVisibleNoteLimit] = useState(30)
   const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(null)
   const selectedDocumentIdRef = useRef<string | null>(null)
   const noteEditorRef = useRef<HTMLDivElement>(null)
@@ -136,6 +129,30 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const {
+    isSearchActive,
+    searchTextById,
+    setSearchTextById,
+    searchIndexLoading,
+    searchIndexError,
+    previewTexts,
+    setPreviewTexts,
+    previewLoadingIds,
+    visibleNoteLimit,
+    setVisibleNoteLimit,
+    visibleDocuments,
+    pagedDocuments,
+    invalidateSearchIndex,
+  } = useWorkspaceNoteListData({
+    client,
+    userId,
+    documents,
+    filterMode,
+    activeFolderId,
+    activeTag,
+    searchQuery,
+    setError,
+  })
   const [tagInput, setTagInput] = useState('')
   const [showAllStatusTags, setShowAllStatusTags] = useState(false)
   useEffect(() => {
@@ -446,80 +463,6 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     onAttachmentUploaded: refreshAttachmentPanel,
   })
 
-  const isSearchActive = Boolean(searchQuery.trim())
-
-  useEffect(() => {
-    if (!isSearchActive || searchTextById !== null) return
-    const requestId = ++searchIndexRequestRef.current
-    setSearchIndexLoading(true)
-    setSearchIndexError('')
-    void listKnowledgeDocumentSearchTexts(client, userId).then((searchText) => {
-      if (requestId === searchIndexRequestRef.current) {
-        setSearchTextById(searchText)
-        setSearchIndexLoading(false)
-      }
-    }).catch((searchError: unknown) => {
-      if (requestId === searchIndexRequestRef.current) {
-        setSearchIndexError('全文搜索内容加载失败：' + getErrorMessage(searchError))
-        setSearchIndexLoading(false)
-      }
-    })
-    return () => {
-      if (requestId === searchIndexRequestRef.current) searchIndexRequestRef.current += 1
-    }
-  }, [isSearchActive, searchTextById, client, userId])
-
-  useEffect(() => {
-    if (isSearchActive) return
-    setSearchIndexLoading(false)
-    setSearchIndexError('')
-    setSearchTextById(null)
-  }, [isSearchActive])
-
-  const visibleDocuments = useMemo(() => {
-    const query = searchQuery.trim().toLocaleLowerCase()
-    return documents.filter((document) => {
-      if (filterMode === 'archived') {
-        if (!document.is_archived) return false
-      } else if (document.is_archived) return false
-      if (filterMode === 'favorites' && !document.is_favorite) return false
-      if (filterMode === 'folder' && document.folder_id !== activeFolderId) return false
-      if (filterMode === 'tag' && (!activeTag || !document.tags?.includes(activeTag))) return false
-      if (!query) return true
-      if (!searchTextById) return false
-      const text = document.title + ' ' + (searchTextById[document.id] ?? '') + ' ' + (document.tags ?? []).join(' ')
-      return text.toLocaleLowerCase().includes(query)
-    })
-  }, [documents, filterMode, activeFolderId, activeTag, searchQuery, searchTextById])
-
-  const pagedDocuments = visibleDocuments.slice(0, visibleNoteLimit)
-  const missingPreviewIds = isSearchActive ? [] : pagedDocuments
-    .filter((document) => !document.summary?.trim() &&
-      previewTexts[document.id]?.version !== document.version &&
-      !previewRequestsRef.current.has(document.id))
-    .map((document) => document.id)
-  const previewRequestKey = missingPreviewIds.join('|')
-
-  useEffect(() => {
-    if (!previewRequestKey) return
-    const ids = previewRequestKey.split('|')
-    ids.forEach((id) => previewRequestsRef.current.add(id))
-    setPreviewLoadingIds((current) => [...new Set([...current, ...ids])])
-    void getKnowledgeDocumentPreviewTexts(client, userId, ids).then((previews) => {
-      setPreviewTexts((current) => {
-        const next = { ...current }
-        for (const preview of previews) {
-          next[preview.id] = { version: preview.version, text: preview.text }
-        }
-        return next
-      })
-    }).catch((previewError: unknown) => {
-      setError('笔记列表预览加载失败：' + getErrorMessage(previewError))
-    }).finally(() => {
-      ids.forEach((id) => previewRequestsRef.current.delete(id))
-      setPreviewLoadingIds((current) => current.filter((id) => !ids.includes(id)))
-    })
-  }, [previewRequestKey, client, userId])
 
 
   const selectedVisibleCount = pagedDocuments.reduce(
@@ -619,10 +562,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
             nextVersions.get(documentId) === entry.version,
           ),
         ))
-        searchIndexRequestRef.current += 1
-        setSearchTextById(null)
-        setSearchIndexLoading(false)
-        setSearchIndexError('')
+        invalidateSearchIndex()
 
         const preferredId = selectedDocumentIdRef.current
         const nextId = preferredId && nextDocuments.some((document) => document.id === preferredId)
@@ -648,7 +588,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     })
     refreshPromiseRef.current = coordinated
     return coordinated
-  }, [client, selectDocumentState])
+  }, [client, selectDocumentState, invalidateSearchIndex])
 
   useEffect(() => { void refresh() }, [refresh])
 
