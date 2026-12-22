@@ -289,7 +289,7 @@ jobs:
             [byte[]]$tamperedBytes = [System.IO.File]::ReadAllBytes($probePath)
             $tamperedBytes[0] = $tamperedBytes[0] -bxor 1
             [System.IO.File]::WriteAllBytes($tamperedPath, $tamperedBytes)
-            & $minisignPath -V -E -m $tamperedPath -x "$probePath.minisig" -p $publicKeyPath -q
+            & $minisignPath -V -m $tamperedPath -x "$probePath.minisig" -p $publicKeyPath -q
             if ($LASTEXITCODE -eq 0) {
               throw "Minisign unexpectedly accepted a tampered executable."
             }
