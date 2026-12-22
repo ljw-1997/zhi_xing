@@ -420,8 +420,6 @@ fn abort_backup_export(
 
 
 const PORTABLE_UPDATE_PUBLIC_KEY: Option<&str> = option_env!("PORTABLE_UPDATE_PUBLIC_KEY");
-const MINISIGN_ARCHIVE_SHA256: &str = "c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9";
-
 const PORTABLE_UPDATE_POWERSHELL: &str = r#"
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -772,6 +770,12 @@ mod tests {
       $manifest.architecture -ne 'x86_64' -or
       $manifest.package_type -ne 'portable') {
     throw '更新清单的产品、平台或发布通道不匹配。'
+  }
+
+  if ($manifest.manifest_signature.algorithm -ne 'minisign-ed25519' -or
+      $manifest.manifest_signature.file_name -ne 'latest.json.minisig' -or
+      $manifest.manifest_signature.download_url -ne $manifestSignatureUrl) {
+    throw '更新清单的签名方案或签名文件地址不匹配。'
   }
 
   $latestVersion = [string]$manifest.version
