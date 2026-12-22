@@ -239,6 +239,66 @@ jobs:
             "- Update manifest: $(if ($isRelease) { 'latest.json (signed in publish job)' } else { 'not generated for development artifacts' })"
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
+      - name: Smoke-test pinned Minisign signing and tamper rejection
+        shell: pwsh
+        run: |
+          $workDir = Join-Path $env:RUNNER_TEMP "minisign-smoke-test"
+          $archivePath = Join-Path $env:RUNNER_TEMP "minisign-2.0.1-win64-smoke.zip"
+          $extractPath = Join-Path $workDir "bin"
+          New-Item -ItemType Directory -Force -Path $workDir | Out-Null
+          try {
+            Invoke-WebRequest -Uri "https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip" -OutFile $archivePath
+            $expectedHash = "c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9"
+            $actualHash = (Get-FileHash -Path $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -ne $expectedHash) {
+              throw "Pinned Minisign archive checksum mismatch."
+            }
+
+            Expand-Archive -Path $archivePath -DestinationPath $extractPath -Force
+            $minisign = Get-ChildItem -Path $extractPath -Filter "minisign.exe" -File -Recurse | Select-Object -First 1
+            if ($null -eq $minisign) {
+              throw "Pinned Minisign archive does not contain minisign.exe."
+            }
+
+            $secretKeyPath = Join-Path $workDir "smoke.key"
+            $publicKeyPath = Join-Path $workDir "smoke.pub"
+            & $minisign.FullName -G -E -W -s $secretKeyPath -p $publicKeyPath
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $secretKeyPath) -or -not (Test-Path $publicKeyPath)) {
+              throw "Unable to generate a temporary Ed25519 key pair."
+            }
+
+            $releaseDir = Join-Path $env:RUNNER_TEMP "zhi-xing-release-assets"
+            $sourceExe = Get-ChildItem -Path $releaseDir -Filter "zhi-xing-windows-x64-portable-v*.exe" -File | Select-Object -First 1
+            if ($null -eq $sourceExe) {
+              throw "Standalone portable EXE is missing from the release asset staging directory."
+            }
+            $probePath = Join-Path $workDir "probe.exe"
+            $tamperedPath = Join-Path $workDir "probe-tampered.exe"
+            Copy-Item $sourceExe.FullName $probePath
+
+            & $minisign.FullName -S -E -W -s $secretKeyPath -m $probePath -t "zhi-xing temporary CI signing smoke test"
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$probePath.minisig")) {
+              throw "Minisign failed to sign the portable executable."
+            }
+            & $minisign.FullName -V -E -m $probePath -x "$probePath.minisig" -p $publicKeyPath -q
+            if ($LASTEXITCODE -ne 0) {
+              throw "Minisign could not verify its own Ed25519 signature."
+            }
+
+            [byte[]]$tamperedBytes = [System.IO.File]::ReadAllBytes($probePath)
+            $tamperedBytes[0] = $tamperedBytes[0] -bxor 1
+            [System.IO.File]::WriteAllBytes($tamperedPath, $tamperedBytes)
+            & $minisign.FullName -V -E -m $tamperedPath -x "$probePath.minisig" -p $publicKeyPath -q
+            if ($LASTEXITCODE -eq 0) {
+              throw "Minisign unexpectedly accepted a tampered executable."
+            }
+
+            "Minisign Ed25519 signing, verification and tamper rejection passed." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          } finally {
+            Remove-Item -Path $workDir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path $archivePath -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Upload portable package and release assets
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
