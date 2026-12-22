@@ -805,6 +805,8 @@ fn main() {
         .manage(BackupImportState::default())
         .invoke_handler(tauri::generate_handler![
             open_external_url,
+            check_portable_update,
+            apply_portable_update,
             begin_backup_export,
             begin_backup_import,
             read_backup_import_chunk,
