@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
   AlertCircle, Archive, BookOpenText, Check, ChevronRight, Clock3, Cloud,
-  Folder, FolderPlus, List, LogOut, Maximize2, Minimize2, MoreHorizontal, Plus, Search, ShieldCheck, Star, Trash2, WifiOff, X,
+  Folder, List, Maximize2, Minimize2, MoreHorizontal, Plus, Search, ShieldCheck, Star, Trash2, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument, getKnowledgeDocumentPreviewTexts,
@@ -21,6 +21,7 @@ import { forgetDocumentMediaTracking } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { AttachmentsPanel } from './AttachmentsPanel'
 import { KnowledgeNoteListPanel } from './KnowledgeNoteListPanel'
+import { KnowledgeWorkspaceDialogs } from './KnowledgeWorkspaceDialogs'
 import { KnowledgeSidebar, type WorkspaceFilterMode } from './KnowledgeSidebar'
 import { clearDailyOfflineDrafts } from '../services/dailyOfflineDrafts'
 import { deleteOfflineDraft, deleteOfflineDraftIfMatches, readOfflineDraft, type OfflineDraft } from '../services/offlineDrafts'
@@ -41,10 +42,6 @@ const KnowledgeEditor = lazy(async () => {
 const DailyRecordsWorkspace = lazy(async () => {
   const module = await import('./DailyRecordsWorkspace')
   return { default: module.DailyRecordsWorkspace }
-})
-const DataManagementDialog = lazy(async () => {
-  const module = await import('./DataManagementDialog')
-  return { default: module.DataManagementDialog }
 })
 
 type FilterMode = WorkspaceFilterMode
@@ -1421,68 +1418,60 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
       </>}
     </main>
 
-    {mobileMoreOpen && <div className="mobile-more-layer">
-      <button type="button" className="mobile-more-backdrop" onClick={() => setMobileMoreOpen(false)} aria-label="关闭更多菜单"/>
-      <section className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="更多操作">
-        <div className="mobile-more-heading"><strong>更多</strong><button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="关闭"><X size={17}/></button></div>
-        <div className="mobile-more-account">
-          <span className="avatar">{(session.user.email ?? '知').slice(0, 1).toUpperCase()}</span>
-          <div><strong>{session.user.email}</strong><small>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</small></div>
-        </div>
-        <button type="button" className="mobile-more-action" onClick={() => { setMobileMoreOpen(false); void (async () => {
+    <KnowledgeWorkspaceDialogs
+      client={client}
+      userId={userId}
+      userEmail={session.user.email}
+      isOnline={isOnline}
+      mobileMoreOpen={mobileMoreOpen}
+      onCloseMobileMore={() => setMobileMoreOpen(false)}
+      onOpenDataManagerFromMore={() => {
+        setMobileMoreOpen(false)
+        void (async () => {
           const saved = activeModule === 'daily'
             ? (dailyPersistRef.current ? await dailyPersistRef.current() : true)
             : await persistDraft()
           if (saved) setShowDataDialog(true)
-        })() }}><ShieldCheck size={18}/><span>数据与备份</span></button>
-        <button type="button" className="mobile-more-action danger" onClick={() => { setMobileMoreOpen(false); void signOut() }}><LogOut size={18}/><span>退出账号</span></button>
-      </section>
-    </div>}
-
-    {showDataDialog && <Suspense fallback={<div className="dialog-backdrop data-manager-backdrop" role="presentation"><section className="data-manager-dialog" role="status">正在加载数据与备份…</section></div>}>
-      <DataManagementDialog client={client} userId={userId} onNotify={notify} onClose={() => setShowDataDialog(false)} onRestored={async () => {
-      await refresh(true)
-      try {
-        await clearDailyOfflineDrafts(userId)
-      } catch {
-        setNotice('云端数据已处理，但本机日常记录草稿未能清理；请留意本机草稿恢复提示。')
-      }
-      clearAllDocumentDrafts()
-      setEditorReloadKey((current) => current + 1)
-      clearAllDocumentStatuses()
-      setDailyReloadKey((current) => current + 1)
-      setError('')
-    }}/>
-    </Suspense>} 
-
-    {showBulkDeleteDialog && <div className="dialog-backdrop bulk-delete-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkDeleting) setShowBulkDeleteDialog(false) }}>
-      <section className="folder-dialog bulk-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title" aria-describedby="bulk-delete-description">
-        <div className="dialog-heading">
-          <div className="dialog-icon bulk-delete-icon"><Trash2 size={19}/></div>
-          <button type="button" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting} aria-label="关闭"><X size={18}/></button>
-        </div>
-        <h2 id="bulk-delete-title">永久删除 {selectedNotesForDeletion.length} 篇笔记？</h2>
-        <p id="bulk-delete-description">所选笔记、云端附件和本机草稿将一并删除，且无法恢复。</p>
-        {selectedNotesForDeletion.some((document) => document.id === selectedDocumentId) && <p className="bulk-delete-current-warning">包含当前打开的笔记，其未保存修改也会一并删除。</p>}
-        <div className="dialog-actions">
-          <button type="button" className="dialog-cancel" onClick={() => setShowBulkDeleteDialog(false)} disabled={bulkDeleting}>再检查一下</button>
-          <button type="button" className="bulk-delete-confirm" onClick={() => void confirmDeleteSelectedNotes()} disabled={bulkDeleting || selectedNotesForDeletion.length === 0}>
-            {bulkDeleting ? '正在删除…' : '永久删除 ' + selectedNotesForDeletion.length + ' 篇'}
-          </button>
-        </div>
-      </section>
-    </div>}
-
-    {showFolderDialog && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowFolderDialog(false) }}>
-      <section className="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
-        <div className="dialog-heading"><div className="dialog-icon"><FolderPlus size={19}/></div><button onClick={() => setShowFolderDialog(false)} aria-label="关闭"><X size={18}/></button></div>
-        <h2 id="folder-dialog-title">{editingFolderId ? '重命名文件夹' : '创建文件夹'}</h2><p>{editingFolderId ? '修改文件夹名称，不会影响其中的笔记。' : '用文件夹整理不同主题的笔记。'}</p>
-        <form onSubmit={createFolder}>
-          <label htmlFor="folder-name">文件夹名称</label>
-          <input id="folder-name" autoFocus maxLength={60} value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="例如：工作、阅读、灵感" required/>
-          <div className="dialog-actions"><button type="button" className="dialog-cancel" onClick={() => { setShowFolderDialog(false); setEditingFolderId(null); setFolderName('') }}>取消</button><button type="submit" className="dialog-confirm" disabled={folderBusy || !folderName.trim()}>{folderBusy ? '正在保存…' : editingFolderId ? '保存名称' : '创建文件夹'}</button></div>
-        </form>
-      </section>
-    </div>}
+        })()
+      }}
+      onSignOut={() => {
+        setMobileMoreOpen(false)
+        void signOut()
+      }}
+      showDataDialog={showDataDialog}
+      onCloseDataDialog={() => setShowDataDialog(false)}
+      onNotify={notify}
+      onDataRestored={async () => {
+        await refresh(true)
+        try {
+          await clearDailyOfflineDrafts(userId)
+        } catch {
+          setNotice('云端数据已处理，但本机日常记录草稿未能清理；请留意本机草稿恢复提示。')
+        }
+        clearAllDocumentDrafts()
+        setEditorReloadKey((current) => current + 1)
+        clearAllDocumentStatuses()
+        setDailyReloadKey((current) => current + 1)
+        setError('')
+      }}
+      showBulkDeleteDialog={showBulkDeleteDialog}
+      selectedNotesForDeletion={selectedNotesForDeletion}
+      selectedDocumentId={selectedDocumentId}
+      bulkDeleting={bulkDeleting}
+      onCloseBulkDeleteDialog={() => setShowBulkDeleteDialog(false)}
+      onConfirmBulkDelete={() => { void confirmDeleteSelectedNotes() }}
+      showFolderDialog={showFolderDialog}
+      editingFolderId={editingFolderId}
+      folderName={folderName}
+      folderBusy={folderBusy}
+      onCloseFolderDialog={() => setShowFolderDialog(false)}
+      onFolderNameChange={setFolderName}
+      onSubmitFolder={createFolder}
+      onCancelFolderDialog={() => {
+        setShowFolderDialog(false)
+        setEditingFolderId(null)
+        setFolderName('')
+      }}
+    />
   </div>
 }
