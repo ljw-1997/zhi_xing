@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
-import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   beginDocumentRefreshRequest,
   isCurrentDocumentRefreshRequest,
@@ -73,6 +73,26 @@ export function useWorkspaceRealtimeSync({
   refs,
   actions,
 }: UseWorkspaceRealtimeSyncOptions) {
+  const {
+    documentRefreshRequests,
+    documents,
+    documentContents,
+    documentDrafts,
+    selectedDocumentId,
+    draft,
+    savingDocumentIds,
+  } = refs
+  const {
+    refresh,
+    applyDocumentRecord,
+    clearDocumentDraft,
+    setDocumentConflict,
+    setDocumentDrafts,
+    setDocumentReloadKey,
+    setDailyRealtimeReloadToken,
+    setError,
+  } = actions
+
   useEffect(() => {
     client.realtime.setAuth(accessToken)
     const channel = client
@@ -82,46 +102,46 @@ export function useWorkspaceRealtimeSync({
         if (!event) return
 
         if (event.table === 'daily_records') {
-          actions.setDailyRealtimeReloadToken((current) => current + 1)
+          setDailyRealtimeReloadToken((current) => current + 1)
           return
         }
 
         if (event.table === 'knowledge_folders') {
-          void actions.refresh(true)
+          void refresh(true)
           return
         }
 
         if (event.table !== 'knowledge_documents' || !event.id) return
         const changedDocumentId = event.id
-        const request = beginDocumentRefreshRequest(refs.documentRefreshRequests.current, changedDocumentId)
+        const request = beginDocumentRefreshRequest(documentRefreshRequests.current, changedDocumentId)
         const isDelete = event.operation === 'DELETE'
-        const isActiveDocument = changedDocumentId === refs.draft.current.documentId
+        const isActiveDocument = changedDocumentId === draft.current.documentId
         const eventVersion = Number(event.version)
         const action = getWorkspaceRealtimeDocumentAction({
           isActiveDocument,
-          isSavingDocument: refs.savingDocumentIds.current.has(changedDocumentId),
+          isSavingDocument: savingDocumentIds.current.has(changedDocumentId),
           isDelete,
           eventVersion,
-          activeVersion: refs.draft.current.version,
-          hasActiveChanges: refs.draft.current.hasChanges,
+          activeVersion: draft.current.version,
+          hasActiveChanges: draft.current.hasChanges,
         })
 
         if (action === 'ignore') return
 
         if (action === 'conflict') {
-          actions.setDocumentConflict(changedDocumentId, true)
-          actions.setError('另一设备修改或删除了当前笔记。本地草稿仍保留，请先处理版本冲突。')
+          setDocumentConflict(changedDocumentId, true)
+          setError('另一设备修改或删除了当前笔记。本地草稿仍保留，请先处理版本冲突。')
           return
         }
 
         if (action === 'refresh-list') {
           // Deletions need a full list reconciliation. A newer event invalidates
           // older in-flight reads through the per-document request token.
-          void actions.refresh(true).then(() => {
-            if (!isCurrentDocumentRefreshRequest(refs.documentRefreshRequests.current, request)) return
-            actions.clearDocumentDraft(changedDocumentId)
+          void refresh(true).then(() => {
+            if (!isCurrentDocumentRefreshRequest(documentRefreshRequests.current, request)) return
+            clearDocumentDraft(changedDocumentId)
             if (isActiveDocument) {
-              actions.setDocumentReloadKey((current) => current + 1)
+              setDocumentReloadKey((current) => current + 1)
             }
           })
           return
@@ -130,20 +150,20 @@ export function useWorkspaceRealtimeSync({
         // INSERT/UPDATE events (including the selected document) fetch one row,
         // then reconcile the fetched cloud baseline against the live local draft.
         void getKnowledgeDocument(client, userId, changedDocumentId).then((remoteDocument) => {
-          if (!isCurrentDocumentRefreshRequest(refs.documentRefreshRequests.current, request)) return
+          if (!isCurrentDocumentRefreshRequest(documentRefreshRequests.current, request)) return
           if (!remoteDocument) {
             // The row may have been deleted while this read was in flight.
-            void actions.refresh(true)
+            void refresh(true)
             return
           }
 
-          const sourceDocument = refs.documents.current.find((item) => item.id === changedDocumentId)
-          const sourceContent = refs.documentContents.current[changedDocumentId]
-          const localDraft = refs.documentDrafts.current[changedDocumentId]
-          const isActiveNow = refs.selectedDocumentId.current === changedDocumentId
+          const sourceDocument = documents.current.find((item) => item.id === changedDocumentId)
+          const sourceContent = documentContents.current[changedDocumentId]
+          const localDraft = documentDrafts.current[changedDocumentId]
+          const isActiveNow = selectedDocumentId.current === changedDocumentId
           const activeDraftHasChanges = isActiveNow &&
-            refs.draft.current.documentId === changedDocumentId &&
-            refs.draft.current.hasChanges
+            draft.current.documentId === changedDocumentId &&
+            draft.current.hasChanges
           // Re-check after the network read: the user may have typed while the
           // remote row was loading. Never replace a draft that moved beyond its
           // previous cloud baseline during that interval.
@@ -158,10 +178,10 @@ export function useWorkspaceRealtimeSync({
             activeDraftHasChanges,
           )
 
-          actions.applyDocumentRecord(remoteDocument)
+          applyDocumentRecord(remoteDocument)
 
           if (localDraft && canAdoptRemoteDraft) {
-            actions.setDocumentDrafts((current) => current[changedDocumentId] ? ({
+            setDocumentDrafts((current) => current[changedDocumentId] ? ({
               ...current,
               [changedDocumentId]: {
                 documentId: changedDocumentId,
@@ -170,20 +190,20 @@ export function useWorkspaceRealtimeSync({
                 tags: [...(remoteDocument.tags ?? [])],
               },
             }) : current)
-            actions.setDocumentConflict(changedDocumentId, false)
+            setDocumentConflict(changedDocumentId, false)
           } else if (!canAdoptRemoteDraft) {
-            actions.setDocumentConflict(changedDocumentId, true)
+            setDocumentConflict(changedDocumentId, true)
             if (isActiveNow) {
-              actions.setError('另一设备修改了当前笔记。本地草稿仍保留，请先处理版本冲突。')
+              setError('另一设备修改了当前笔记。本地草稿仍保留，请先处理版本冲突。')
             }
           }
 
           if (isActiveNow && canAdoptRemoteDraft) {
-            actions.setDocumentReloadKey((current) => current + 1)
+            setDocumentReloadKey((current) => current + 1)
           }
         }).catch((syncError: unknown) => {
-          if (!isCurrentDocumentRefreshRequest(refs.documentRefreshRequests.current, request)) return
-          actions.setError('同步另一笔记的远端变更失败：' + getErrorMessage(syncError))
+          if (!isCurrentDocumentRefreshRequest(documentRefreshRequests.current, request)) return
+          setError('同步另一笔记的远端变更失败：' + getErrorMessage(syncError))
         })
       })
       .subscribe()
@@ -193,8 +213,21 @@ export function useWorkspaceRealtimeSync({
     client,
     accessToken,
     userId,
-    refs,
-    actions,
+    documentRefreshRequests,
+    documents,
+    documentContents,
+    documentDrafts,
+    selectedDocumentId,
+    draft,
+    savingDocumentIds,
+    refresh,
+    applyDocumentRecord,
+    clearDocumentDraft,
+    setDocumentConflict,
+    setDocumentDrafts,
+    setDocumentReloadKey,
+    setDailyRealtimeReloadToken,
+    setError,
   ])
 }
 
