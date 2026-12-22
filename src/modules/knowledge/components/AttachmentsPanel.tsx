@@ -54,7 +54,10 @@ export function AttachmentsPanel({ client, userId, documentId, content, refreshK
 
   async function deleteAttachment(item: KnowledgeAttachment) {
     const name = displayName(item.name)
-    if (!window.confirm('永久删除附件「' + name + '」？此操作无法撤销。')) return
+    const confirmMessage = item.isEmbeddedMedia
+      ? '从正文移除「' + name + '」？正文保存成功后，云端文件也会被清理。'
+      : '永久删除附件「' + name + '」？此操作无法撤销。'
+    if (!window.confirm(confirmMessage)) return
     setBusyPath(item.path)
     try {
       if (item.isEmbeddedMedia) {
