@@ -195,6 +195,17 @@ test('Windows desktop resource contains a valid multi-size ICO file', async () =
 })
 
 
+test('Windows CI exercises Minisign Ed25519 signing and rejects tampered executables', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/windows-portable.yml', import.meta.url), 'utf8')
+
+  assert.match(workflow, /Smoke-test pinned Minisign signing and tamper rejection/)
+  assert.match(workflow, /-G -E -W -s \$secretKeyPath -p \$publicKeyPath/)
+  assert.match(workflow, /-S -E -W -s \$secretKeyPath -m \$probePath/)
+  assert.match(workflow, /-V -E -m \$probePath -x "\$probePath\.minisig"/)
+  assert.match(workflow, /probe-tampered\.exe/)
+  assert.match(workflow, /Minisign unexpectedly accepted a tampered executable/)
+})
+
 test('tagged Windows releases sign the update manifest and both portable download formats', async () => {
   const workflow = await readFile(new URL('../.github/workflows/windows-portable.yml', import.meta.url), 'utf8')
   const manifestBuilder = await readFile(new URL('../scripts/build-portable-update-manifest.mjs', import.meta.url), 'utf8')
