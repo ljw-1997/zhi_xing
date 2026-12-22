@@ -208,6 +208,7 @@ test('Windows CI exercises Minisign Ed25519 signing and rejects tampered executa
   assert.match(workflow, /-V -m \$probePath -x "\$probePath\.minisig"/)
   assert.match(workflow, /probe-tampered\.exe/)
   assert.match(workflow, /Minisign unexpectedly accepted a tampered executable/)
+  assert.match(workflow, /\$LASTEXITCODE = 0/)
 })
 
 test('tagged Windows releases sign the update manifest and both portable download formats', async () => {
