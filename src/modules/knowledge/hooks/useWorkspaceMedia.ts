@@ -6,9 +6,7 @@ import {
   uploadEmbeddedMedia,
   uploadKnowledgeAttachment,
 } from '../services/attachments'
-import {
-  collectEmbeddedMediaPaths,
-} from '../services/embeddedMediaMetadata'
+import { collectEmbeddedMediaPaths } from '../services/embeddedMediaState'
 import type { StorageUploadProgress } from '../services/storageUpload'
 import type { KnowledgeDocument } from '../types'
 import { getErrorMessage } from '../services/workspacePresentation'
