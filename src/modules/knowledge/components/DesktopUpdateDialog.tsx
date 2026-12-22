@@ -27,6 +27,16 @@ function getInvoke(): DesktopInvoke {
   return invoke
 }
 
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) return error.message
+  if (typeof error === 'string' && error.trim()) return error
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as { message?: unknown }).message
+    if (typeof message === 'string' && message.trim()) return message
+  }
+  return fallback
+}
+
 function parseUpdateResult(value: unknown): UpdateCheckResult {
   if (typeof value !== 'string') {
     throw new Error('更新检查返回了无法识别的数据。')
@@ -79,7 +89,7 @@ export function DesktopUpdateDialog({
       const raw = await getInvoke()('check_portable_update')
       setResult(parseUpdateResult(raw))
     } catch (checkError) {
-      setError(checkError instanceof Error ? checkError.message : '检查更新失败，请检查网络后重试。')
+      setError(getErrorMessage(checkError, '检查更新失败，请检查网络后重试。'))
     } finally {
       setChecking(false)
     }
@@ -104,7 +114,7 @@ export function DesktopUpdateDialog({
     try {
       await getInvoke()('apply_portable_update', { version: result.latest_version })
     } catch (applyError) {
-      setError(applyError instanceof Error ? applyError.message : '更新准备失败，当前版本未被替换。')
+      setError(getErrorMessage(applyError, '更新准备失败，当前版本未被替换。'))
       setApplying(false)
     }
   }
