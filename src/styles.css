@@ -1826,76 +1826,56 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 }
 
 
-/* Storage cleanup: independent section shared by desktop, web and mobile layouts. */
+/* Compact storage cleanup card shared by desktop, web and phone layouts. */
 .data-manager-cleanup-section {
   width: 100%;
-  padding: 14px 16px;
-  background: linear-gradient(135deg, #fbfdf9 0%, #ffffff 72%);
+  padding: 12px 14px;
+  background: #fbfcfa;
 }
-.data-manager-cleanup-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(260px, .92fr);
-  align-items: start;
-  gap: 20px;
-}
-.data-manager-cleanup-intro {
-  display: grid;
-  align-content: start;
-  gap: 9px;
-  min-width: 0;
-}
-.data-manager-cleanup-heading {
+.data-manager-cleanup-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 14px;
+  min-width: 0;
 }
-.data-manager-cleanup-heading > span {
-  display: inline-flex;
+.data-manager-cleanup-label {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  color: #486b51;
-  font-size: 12px;
-  font-weight: 700;
-}
-.data-manager-cleanup-heading > span > svg {
-  flex: none;
-}
-.data-manager-cleanup-heading > small,
-.data-manager-cleanup-note {
-  color: #98a49a;
-  font-size: 10px;
-  line-height: 1.5;
-}
-.data-manager-cleanup-intro > p {
-  margin: 0;
-  color: #748477;
-  font-size: 11px;
-  line-height: 1.7;
-}
-.data-manager-cleanup-note {
-  display: block;
-  max-width: 620px;
-}
-.data-manager-cleanup-controls {
-  display: grid;
-  align-content: start;
   gap: 9px;
   min-width: 0;
+  color: #55725b;
+}
+.data-manager-cleanup-label > svg {
+  flex: none;
+}
+.data-manager-cleanup-label > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.data-manager-cleanup-label b {
+  color: #405b46;
+  font-size: 11px;
+  font-weight: 700;
+}
+.data-manager-cleanup-label small {
+  color: #929e93;
+  font-size: 9px;
 }
 .data-manager-cleanup-scan {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 38px;
+  gap: 7px;
+  min-width: 112px;
+  min-height: 34px;
   padding: 0 12px;
   border: 1px solid #dce8da;
-  border-radius: 9px;
-  background: #f3f8f0;
-  color: #42674a;
-  font-size: 11px;
+  border-radius: 8px;
+  background: #f1f6ee;
+  color: #486b4e;
+  font-size: 9px;
   font-weight: 700;
   cursor: pointer;
   transition: background .15s ease, border-color .15s ease;
@@ -1911,28 +1891,39 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 .data-manager-cleanup-preview {
   display: grid;
   gap: 7px;
-  max-height: 190px;
+  max-height: 172px;
   overflow: auto;
-  padding: 10px;
-  border: 1px solid #e4ece1;
-  border-radius: 9px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid #e7eee4;
+  border-radius: 8px;
   background: #fff;
   color: #617365;
-  font-size: 10px;
+  font-size: 9px;
 }
 .data-manager-cleanup-preview > b {
-  color: #49654e;
-  font-size: 10px;
-  line-height: 1.55;
+  color: #607762;
+  font-size: 9px;
+  font-weight: 650;
 }
+.data-manager-cleanup-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.data-manager-cleanup-summary b {
+  color: #48654d;
+  font-size: 10px;
+}
+.data-manager-cleanup-summary span,
 .data-manager-cleanup-preview > small {
   color: #8d9a8f;
-  font-size: 9px;
-  line-height: 1.5;
+  font-size: 8px;
 }
 .data-manager-cleanup-preview ul {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   max-width: 100%;
   margin: 0;
   padding: 0;
@@ -1942,8 +1933,8 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   display: grid;
   gap: 2px;
   min-width: 0;
-  padding-bottom: 6px;
-  border-bottom: 1px solid #edf1eb;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #f0f3ee;
 }
 .data-manager-cleanup-preview li:last-child {
   padding-bottom: 0;
@@ -1954,31 +1945,31 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   color: #56685a;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 650;
+  font-weight: 600;
 }
 .data-manager-cleanup-preview li > small {
   color: #9aa59b;
-  font-size: 9px;
+  font-size: 8px;
 }
 .data-manager-cleanup-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 7px;
-  padding-top: 3px;
+  gap: 6px;
+  padding-top: 2px;
 }
 .data-manager-cleanup-actions button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 29px;
+  padding: 0 10px;
   border: 1px solid #dce8da;
-  border-radius: 8px;
+  border-radius: 7px;
   background: #fff;
   color: #5b745f;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: 8px;
+  font-weight: 650;
   cursor: pointer;
 }
 .data-manager-cleanup-actions button:first-child {
@@ -1994,64 +1985,36 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   opacity: .55;
 }
 @media (max-width: 760px) {
-  .data-manager-body {
-    gap: 8px;
-  }
   .data-manager-cleanup-section {
-    padding: 12px;
+    padding: 10px 11px;
   }
-  .data-manager-cleanup-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .data-manager-cleanup-intro {
-    gap: 7px;
-  }
-  .data-manager-cleanup-heading > span {
-    font-size: 11px;
-  }
-  .data-manager-cleanup-heading > small,
-  .data-manager-cleanup-note {
-    font-size: 9px;
-  }
-  .data-manager-cleanup-intro > p {
+  .data-manager-cleanup-label b {
     font-size: 10px;
+  }
+  .data-manager-cleanup-label small {
+    font-size: 8px;
   }
   .data-manager-cleanup-scan {
-    min-height: 36px;
-    font-size: 10px;
-  }
-  .data-manager-cleanup-preview {
-    max-height: 170px;
-    padding: 9px;
-  }
-  .data-manager-cleanup-actions button {
-    flex: 1;
-    min-height: 34px;
+    min-width: 100px;
+    min-height: 32px;
+    font-size: 8px;
   }
 }
 @media (max-width: 420px) {
-  .data-manager-cleanup-section {
-    padding: 10px;
+  .data-manager-cleanup-bar {
+    gap: 8px;
   }
-  .data-manager-cleanup-layout {
-    gap: 9px;
-  }
-  .data-manager-cleanup-heading > small,
-  .data-manager-cleanup-note {
-    font-size: 8px;
-  }
-  .data-manager-cleanup-intro > p {
-    font-size: 9px;
-    line-height: 1.6;
+  .data-manager-cleanup-scan {
+    min-width: 88px;
+    padding: 0 8px;
   }
   .data-manager-cleanup-preview {
+    margin-top: 8px;
     padding: 8px;
-    font-size: 9px;
   }
-  .data-manager-cleanup-preview > small,
-  .data-manager-cleanup-preview li > small {
-    font-size: 8px;
+  .data-manager-cleanup-actions button {
+    flex: 1;
+    min-height: 31px;
   }
 }
 
