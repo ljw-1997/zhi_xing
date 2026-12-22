@@ -7,17 +7,17 @@ test('workspace delegates single-note commands to the document actions hook', as
   const actions = await readFile(new URL('../src/modules/knowledge/hooks/useWorkspaceDocumentActions.ts', import.meta.url), 'utf8')
   const knowledgeService = await readFile(new URL('../src/modules/knowledge/services/knowledge.ts', import.meta.url), 'utf8')
 
-  assert.match(workspace, /useWorkspaceDocumentActions\\(/)
+  assert.ok(workspace.includes('useWorkspaceDocumentActions('))
   for (const action of ['createDocument', 'deleteDocument', 'toggleArchive', 'toggleFavorite', 'togglePinned', 'moveDocument']) {
-    assert.match(workspace, new RegExp('\\\\b' + action + '\\\\b'))
-    assert.match(actions, new RegExp('const ' + action + ' = useCallback'))
+    assert.ok(workspace.includes(action))
+    assert.ok(actions.includes('const ' + action + ' = useCallback'))
+    assert.ok(!workspace.includes('async function ' + action))
   }
 
-  assert.match(actions, /await persistDraft\\(\\)/)
-  assert.match(actions, /updateKnowledgeDocument\\(client, userId, latest/)
-  assert.match(knowledgeService, /\\.eq\\('version', document\\.version\\)/)
-  assert.match(actions, /setDocumentConflict\\(/)
-  assert.match(actions, /removeKnowledgeAttachments\\(/)
-  assert.match(actions, /deleteOfflineDraft\\(/)
-  assert.doesNotMatch(workspace, /async function (createDocument|deleteDocument|toggleArchive|toggleFavorite|togglePinned|moveDocument)/)
+  assert.ok(actions.includes('await persistDraft()'))
+  assert.ok(actions.includes('updateKnowledgeDocument(client, userId, latest'))
+  assert.ok(knowledgeService.includes(".eq('version', document.version)"))
+  assert.ok(actions.includes('setDocumentConflict('))
+  assert.ok(actions.includes('removeKnowledgeAttachments('))
+  assert.ok(actions.includes('deleteOfflineDraft('))
 })
