@@ -49,6 +49,8 @@ export interface UseWorkspaceDocumentActionsOptions {
   setEditorReloadKey: Dispatch<SetStateAction<number>>
   setLocalDraftAvailable: Dispatch<SetStateAction<OfflineDraft | null>>
   setLocalDraftError: Dispatch<SetStateAction<string>>
+  setTags: Dispatch<SetStateAction<string[]>>
+  setTagInput: Dispatch<SetStateAction<string>>
   setPinningDocumentIds: Dispatch<SetStateAction<string[]>>
   setFilterMode: Dispatch<SetStateAction<WorkspaceFilterMode>>
   setActiveFolderId: Dispatch<SetStateAction<string | null>>
@@ -87,6 +89,8 @@ export function useWorkspaceDocumentActions({
   setEditorReloadKey,
   setLocalDraftAvailable,
   setLocalDraftError,
+  setTags,
+  setTagInput,
   setPinningDocumentIds,
   setFilterMode,
   setActiveFolderId,
@@ -183,12 +187,12 @@ export function useWorkspaceDocumentActions({
     setNotice,
   ])
 
-  const addTags = useCallback((rawValue: string, setTags: Dispatch<SetStateAction<string[]>>, setTagInput: Dispatch<SetStateAction<string>>) => {
+  const addTags = useCallback((rawValue: string) => {
     const additions = normalizeTags(rawValue)
     if (!additions.length) return
     setTags((current) => [...new Set([...current, ...additions])].slice(0, 12))
     setTagInput('')
-  }, [])
+  }, [setTags, setTagInput])
 
   const toggleArchive = useCallback(async () => {
     if (!activeDocument) return
