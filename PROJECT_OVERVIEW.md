@@ -4,8 +4,8 @@
 - 基线日期：2026-12-17
 - GitHub：ljw-1997/zhi_xing（公开仓库，main）
 - Supabase：zhi_xing；Project Ref nmaljzkxfaqnmwkdhscg；区域 eu-west-1
-- 网站地址：https://ljw-1997.github.io/zhi_xing/
-- 约束：不使用 Cloudflare；优先免费工具；PC 和手机浏览器共用同一云端数据。
+- 网站地址：https://zhi-xing.pages.dev/
+- 托管约束：网页版仅使用 Cloudflare Pages；PC 和手机浏览器共用同一云端数据。
 
 ## 1. 产品目标
 
@@ -17,7 +17,7 @@
 
 PC / 手机浏览器
 → HTTPS
-GitHub Pages（React + TypeScript + Vite 静态站点）
+Cloudflare Pages（React + TypeScript + Vite 静态站点）
 → Supabase JS SDK + Publishable Key + 用户 JWT
 Supabase 项目 zhi_xing（eu-west-1）
 - Auth：身份认证与会话刷新
@@ -25,25 +25,25 @@ Supabase 项目 zhi_xing（eu-west-1）
 - Realtime：按用户过滤的 Postgres Changes（新增/更新通知）
 - Storage：私有附件桶，按用户目录授权
 
-GitHub Pages 只托管静态文件，不运行 Node 服务或保存个人数据。浏览器直连 Supabase；数据库和 Storage 通过 RLS 与对象策略授权。
+Cloudflare Pages 只托管静态文件，不运行 Node 服务或保存个人数据。浏览器直连 Supabase；数据库和 Storage 通过 RLS 与对象策略授权。
 
 ## 3. 技术选型
 
 | 层级 | 选型 | 说明 |
 |---|---|---|
 | 前端 | React + TypeScript | 组件化、严格类型 |
-| 构建 | Vite 8 | base 固定为 /zhi_xing/ |
+| 构建 | Vite 8 | base 固定为 / |
 | 认证 | Supabase Auth | 仅登录、不公开注册 |
 | 数据库 | PostgreSQL | 每条业务数据绑定 auth.uid() |
 | 附件 | Supabase Storage | 私有桶，路径以用户 UUID 开头 |
 | 同步 | Supabase Realtime | 防抖自动保存、按用户过滤 Postgres Changes，版本号冲突保护 |
 | 富文本 | Tiptap 3.x OSS | StarterKit 基础工具栏，持久化 ProseMirror JSONB |
 | 动效 | CSS | 页面/面板/列表/弹窗轻量过渡，并尊重 prefers-reduced-motion |
-| 托管 | GitHub Pages + Actions | main 推送后自动构建发布 |
+| 托管 | Cloudflare Pages + GitHub Actions CI | main 推送后由 Cloudflare 自动构建发布，GitHub Actions 独立执行质量门禁 |
 | 本地缓存 | IndexedDB（已实现） | 设备本地离线草稿和恢复提示；云端仍为主副本 |
 | 备份 | 浏览器端 ZIP（已实现） | JSON、私有附件二进制、版本化 manifest、SHA-256 和校验预览 |
 
-不引入 Cloudflare、付费主机、自建 API 服务器。浏览器端不得存放服务端私钥。
+不引入付费主机或自建 API 服务器。浏览器端不得存放服务端私钥。
 
 ## 4. 身份与安全
 
@@ -265,7 +265,7 @@ Windows x64 首阶段目标为 Windows 10 22H2 与 Windows 11，依赖系统 Web
 
 当前 Tauri shell 使用 Tauri 2.13.1 runtime / tauri-build 2.8.1 build helper。第二阶段启用 Tauri Core `invoke` 仅调用 Rust 白名单备份命令，并由 `tauri-plugin-dialog` 打开用户选择的保存路径；不注册 FS / Shell 插件，不授予通用文件访问能力。桌面 CSP 仅允许当前 Supabase API / Storage / Realtime 域名，以及本地 Vite 开发服务所需来源。
 
-CI 使用 Windows runner 构建 x64 EXE，装配 ZIP、说明和 SHA-256，PR 阶段仅上传短期 artifact；正式 GitHub Release 尚未启用。网页工作流、Vite base path（Cloudflare 根路径 / GitHub Pages `/zhi_xing/`）和生产 Supabase 配置维持不变。
+CI 使用 Windows runner 构建 x64 EXE，装配 ZIP、说明和 SHA-256，PR 阶段仅上传短期 artifact；正式 GitHub Release 尚未启用。Web CI 保留质量门禁，Cloudflare Pages 是唯一网页生产托管；Vite base 固定为根路径 `/`，生产 Supabase 配置维持不变。
 
 具体构建步骤、便携数据安全、运行前置条件、验收清单和已知限制见 `WINDOWS_PORTABLE.md`。首阶段不修改 Supabase project、Auth、RLS、Storage policies、数据库 schema 或生产用户数据。
 
