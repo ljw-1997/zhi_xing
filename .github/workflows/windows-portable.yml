@@ -293,6 +293,9 @@ jobs:
             if ($LASTEXITCODE -eq 0) {
               throw "Minisign unexpectedly accepted a tampered executable."
             }
+            # A non-zero exit is expected for tampered input; clear it so the PowerShell
+            # action wrapper does not treat this successful negative test as a step failure.
+            $LASTEXITCODE = 0
 
             "Minisign Ed25519 signing, verification and tamper rejection passed." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           } finally {
