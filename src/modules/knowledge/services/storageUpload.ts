@@ -22,6 +22,8 @@ export type StorageUploadOptions = {
   fileName: string
   cacheControl?: string
   upsert?: boolean
+  /** Compensate by deleting a partially-created object when this upload fails. */
+  cleanupOnFailure?: boolean
   onProgress?: (progress: StorageUploadProgress) => void
 }
 
@@ -49,6 +51,39 @@ function responseStatus(error: Error): number | undefined {
   return response?.getStatus?.()
 }
 
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (error && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message
+    if (typeof message === 'string' && message.trim()) return message
+  }
+  return String(error)
+}
+
+async function cleanupFailedUpload(
+  client: SupabaseClient,
+  bucketName: string,
+  scopePrefix: string,
+  paths: string[],
+): Promise<string | null> {
+  const safePrefix = scopePrefix.replace(/\/+$/, '') + '/'
+  const safePaths = [...new Set(paths.filter((path) => path.startsWith(safePrefix)))]
+  if (safePaths.length === 0) return null
+  try {
+    const { error } = await client.storage.from(bucketName).remove(safePaths)
+    return error ? error.message : null
+  } catch (error) {
+    return errorMessage(error)
+  }
+}
+
+function withCleanupFailure(uploadError: unknown, cleanupError: string | null): Error {
+  const message = errorMessage(uploadError)
+  return cleanupError
+    ? new Error('上传失败，且云端临时文件清理未完成：' + cleanupError + '。原始错误：' + message)
+    : uploadError instanceof Error ? uploadError : new Error(message)
+}
+
 /**
  * Uploads small files through supabase-js and large files with TUS.
  * TUS uses a 6 MiB chunk size, scoped browser fingerprint storage, server-acknowledged
@@ -64,6 +99,7 @@ export async function uploadStorageObject(
 ): Promise<string> {
   const cacheControl = options.cacheControl ?? '3600'
   const upsert = options.upsert ?? false
+  const cleanupOnFailure = options.cleanupOnFailure ?? false
   const report = (uploadedBytes: number, stage: StorageUploadStage) => {
     const totalBytes = file.size
     options.onProgress?.({
@@ -76,12 +112,19 @@ export async function uploadStorageObject(
 
   if (!shouldUseTusUpload(file.size)) {
     report(0, 'uploading')
-    const { error } = await client.storage.from(bucketName).upload(requestedPath, file, {
-      cacheControl, contentType: options.contentType, upsert,
-    })
-    if (error) throw error
-    report(file.size, 'uploading')
-    return requestedPath
+    try {
+      const { error } = await client.storage.from(bucketName).upload(requestedPath, file, {
+        cacheControl, contentType: options.contentType, upsert,
+      })
+      if (error) throw error
+      report(file.size, 'uploading')
+      return requestedPath
+    } catch (uploadError) {
+      const cleanupError = cleanupOnFailure
+        ? await cleanupFailedUpload(client, bucketName, options.scopePrefix, [requestedPath])
+        : null
+      throw withCleanupFailure(uploadError, cleanupError)
+    }
   }
 
   const { data: { session }, error: sessionError } = await client.auth.getSession()
@@ -108,6 +151,29 @@ export async function uploadStorageObject(
     let activePath = requestedPath
     let resumedUpload: PreviousUpload | null = null
     let latestUploadedBytes = 0
+    let settled = false
+
+    async function failUpload(uploadError: unknown): Promise<void> {
+      if (settled) return
+      settled = true
+      const status = uploadError instanceof Error ? responseStatus(uploadError) : undefined
+      if ((status === 404 || status === 410) && resumedUpload && !cleanupOnFailure) {
+        const urlStorage = upload.options.urlStorage
+        if (urlStorage) {
+          await urlStorage.removeUpload(resumedUpload.urlStorageKey).catch(() => undefined)
+        }
+      }
+      const cleanupError = cleanupOnFailure
+        ? await cleanupFailedUpload(client, bucketName, options.scopePrefix, [activePath, requestedPath])
+        : null
+      if (cleanupOnFailure && !cleanupError && resumedUpload) {
+        const urlStorage = upload.options.urlStorage
+        if (urlStorage) {
+          await urlStorage.removeUpload(resumedUpload.urlStorageKey).catch(() => undefined)
+        }
+      }
+      reject(withCleanupFailure(uploadError, cleanupError))
+    }
 
     const upload = new TusUpload(file, {
       endpoint: getTusUploadEndpoint(storageUrl),
@@ -139,21 +205,14 @@ export async function uploadStorageObject(
         return retry
       },
       onError: (error) => {
-        const status = responseStatus(error)
-        // A 24-hour TUS upload URL may have expired. Remove its local fingerprint
-        // so a later user retry starts a fresh session instead of replaying a dead URL.
-        if ((status === 404 || status === 410) && resumedUpload) {
-          const urlStorage = upload.options.urlStorage
-          if (urlStorage) {
-            void urlStorage.removeUpload(resumedUpload.urlStorageKey)
-              .catch(() => undefined)
-              .then(() => reject(error))
-            return
-          }
-        }
-        reject(error)
+        // A server-side object may already exist even when the final client
+        // response fails. Remove both the new path and any resumed path before
+        // reporting failure, so failed large uploads do not leak Storage bytes.
+        void failUpload(error)
       },
       onSuccess: () => {
+        if (settled) return
+        settled = true
         report(file.size, 'uploading')
         resolve(activePath)
       },
@@ -181,6 +240,6 @@ export async function uploadStorageObject(
       }
 
       upload.start()
-    })().catch(reject)
+    })().catch((error: unknown) => { void failUpload(error) })
   })
 }

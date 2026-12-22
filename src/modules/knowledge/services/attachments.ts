@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_SIZE_LABEL } from './attachmentLimits.ts'
 import { encodeStorageFileName, getAttachmentMimeTypeByName, getStoredAttachmentDisplayName, normalizeAttachmentFileName, resolveAttachmentContentType } from './attachmentValidation.ts'
 import { uploadStorageObject, type StorageUploadProgress } from './storageUpload.ts'
+import { collectEmbeddedMediaMetadata } from './embeddedMediaMetadata.ts'
 
 const BUCKET = 'knowledge-attachments'
 const SIGNED_URL_SECONDS = 60 * 60
@@ -17,6 +18,8 @@ export type KnowledgeAttachment = {
   createdAt: string | null
   previewUrl: string
   downloadUrl: string
+  isEmbeddedMedia: boolean
+  canDelete: boolean
 }
 
 export type EmbeddedMediaUpload = {
@@ -42,28 +45,6 @@ function sanitizeFileName(value: string): string {
   const safe = value.replace(/[\\/]/g, '_').replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/[<>:"|?*]/g, '_').trim().slice(-120)
   return safe || 'attachment'
-}
-
-async function listStoredFiles(client: SupabaseClient, userId: string, documentId: string): Promise<StoredFile[]> {
-  const prefix = getDocumentPrefix(userId, documentId)
-  const storage = client.storage.from(BUCKET)
-  const files: StoredFile[] = []
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await storage.list(prefix, { limit: PAGE_SIZE, offset, sortBy: { column: 'created_at', order: 'desc' } })
-    if (error) throw error
-    const entries = (data ?? []) as StorageEntry[]
-    for (const entry of entries) {
-      if (!entry.id && !entry.metadata) continue
-      files.push({
-        path: prefix + '/' + entry.name,
-        name: entry.name,
-        createdAt: entry.created_at ?? null,
-        metadata: (entry.metadata ?? {}) as Record<string, unknown>,
-      })
-    }
-    if (entries.length < PAGE_SIZE) break
-  }
-  return files
 }
 
 async function listAllStoredFiles(client: SupabaseClient, userId: string, documentId: string): Promise<StoredFile[]> {
@@ -130,6 +111,7 @@ export async function uploadEmbeddedMedia(
     contentType,
     scopePrefix: prefix + '/embedded-media',
     fileName: safeName,
+    cleanupOnFailure: true,
     onProgress,
   })
   return { path: storedPath, name: safeName, size: file.size, contentType }
@@ -165,9 +147,17 @@ export async function removeEmbeddedMediaObjects(
   }
 }
 
-export async function listKnowledgeAttachments(client: SupabaseClient, userId: string, documentId: string): Promise<KnowledgeAttachment[]> {
-  const files = await listStoredFiles(client, userId, documentId)
+export async function listKnowledgeAttachments(
+  client: SupabaseClient,
+  userId: string,
+  documentId: string,
+  documentContent?: unknown,
+): Promise<KnowledgeAttachment[]> {
+  // Include media inserted from the editor's toolbar, stored in the nested
+  // embedded-media directory, as well as legacy root-level attachments.
+  const files = await listAllStoredFiles(client, userId, documentId)
   if (files.length === 0) return []
+  const embeddedMetadata = collectEmbeddedMediaMetadata(documentContent)
   const storage = client.storage.from(BUCKET)
   const previewUrls: string[] = []
   const downloadUrls: string[] = []
@@ -193,33 +183,26 @@ export async function listKnowledgeAttachments(client: SupabaseClient, userId: s
     }
   }
   return files.map((file, index) => {
-    const displayFileName = getStoredAttachmentDisplayName(file.name)
-    const contentType = String(file.metadata.mimetype ?? file.metadata.contentType ?? getAttachmentMimeTypeByName(displayFileName) ?? 'application/octet-stream')
+    const storedDisplayName = getStoredAttachmentDisplayName(file.name)
+    const embedded = embeddedMetadata.get(file.path)
+    const displayFileName = embedded?.name || storedDisplayName
+    const storedSize = Math.max(0, Number(file.metadata.size ?? 0) || 0)
+    const size = storedSize > 0 ? storedSize : embedded?.size ?? 0
+    const storedContentType = String(file.metadata.mimetype ?? file.metadata.contentType ?? '')
+    const contentType = storedContentType && storedContentType !== 'application/octet-stream'
+      ? storedContentType
+      : embedded?.contentType ?? getAttachmentMimeTypeByName(displayFileName) ?? 'application/octet-stream'
     return {
       path: file.path,
       name: displayFileName,
-      size: Math.max(0, Number(file.metadata.size ?? 0) || 0),
+      size,
       contentType,
       createdAt: file.createdAt,
       previewUrl: previewUrls[index],
       downloadUrl: downloadUrls[index],
+      isEmbeddedMedia: file.path.startsWith(getDocumentPrefix(userId, documentId) + '/embedded-media/'),
+      canDelete: !file.path.slice(getDocumentPrefix(userId, documentId).length + 1).includes('/'),
     }
-  })
-}
-
-export async function uploadKnowledgeAttachment(client: SupabaseClient, userId: string, documentId: string, file: File, onProgress?: (progress: StorageUploadProgress) => void): Promise<void> {
-  const prefix = getDocumentPrefix(userId, documentId)
-  if (file.size <= 0) throw new Error('不能上传空文件。')
-  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('单个附件不能超过 ' + MAX_ATTACHMENT_SIZE_LABEL + '。')
-  const contentType = resolveContentType(file)
-  const safeName = normalizeAttachmentFileName(file.name)
-  const storagePath = prefix + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + encodeStorageFileName(safeName)
-  await uploadStorageObject(client, BUCKET, storagePath, file, {
-    cacheControl: '3600',
-    contentType,
-    scopePrefix: prefix,
-    fileName: safeName,
-    onProgress,
   })
 }
 

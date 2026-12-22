@@ -1,14 +1,22 @@
-import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ChevronDown, Download, Eye, File, FileArchive, FileText, Paperclip, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { ChevronDown, Download, Eye, File, FileArchive, FileText, Paperclip, RefreshCw, Trash2 } from 'lucide-react'
 import {
-  listKnowledgeAttachments, removeKnowledgeAttachment, uploadKnowledgeAttachment,
+  listKnowledgeAttachments, removeKnowledgeAttachment,
   type KnowledgeAttachment,
 } from '../services/attachments'
-import type { StorageUploadProgress } from '../services/storageUpload'
+import type { TiptapDocument } from '../types'
 
-type Props = { client: SupabaseClient; userId: string; documentId: string; isOnline: boolean; onNotify: (message: string, type: 'success' | 'error') => void }
-const ACCEPT = '.jpg,.jpeg,.png,.webp,.gif,.avif,.pdf,.txt,.md,.csv,.docx,.xlsx,.pptx,.zip,application/zip'
+type Props = {
+  client: SupabaseClient
+  userId: string
+  documentId: string
+  content: TiptapDocument
+  refreshKey: number
+  isOnline: boolean
+  onNotify: (message: string, type: 'success' | 'error') => void
+  onRemoveEmbeddedMedia: (path: string) => void
+}
 
 function formatBytes(value: number): string {
   if (value < 1024) return value + ' B'
@@ -23,18 +31,18 @@ function formatDate(value: string | null): string {
 function displayName(value: string): string { return value }
 function isImage(item: KnowledgeAttachment): boolean { return item.contentType.startsWith('image/') }
 
-export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotify }: Props) {
+export function AttachmentsPanel({ client, userId, documentId, content, refreshKey, isOnline, onNotify, onRemoveEmbeddedMedia }: Props) {
   const [attachments, setAttachments] = useState<KnowledgeAttachment[]>([])
   const [loading, setLoading] = useState(true)
-  const [uploading, setUploading] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState<{ fileName: string; progress: StorageUploadProgress } | null>(null)
   const [busyPath, setBusyPath] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()
+  const contentRef = useRef(content)
+  contentRef.current = content
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    try { setAttachments(await listKnowledgeAttachments(client, userId, documentId)) }
+    try { setAttachments(await listKnowledgeAttachments(client, userId, documentId, contentRef.current)) }
     catch (loadError) { onNotify(loadError instanceof Error ? loadError.message : '附件列表读取失败。', 'error') }
     finally { setLoading(false) }
   }, [client, userId, documentId, onNotify])
@@ -42,43 +50,25 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
   useEffect(() => {
     setAttachments([])
     void refresh()
-  }, [refresh])
-
-  async function handleFilesChange(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.currentTarget.files ?? [])
-    event.currentTarget.value = ''
-    if (!files.length) return
-    if (!isOnline) { onNotify('当前离线，不能上传附件；请联网后重试。', 'error'); return }
-
-    setExpanded(true)
-    setUploading(true)
-    let uploaded = 0
-    const failures: string[] = []
-    for (const [index, file] of files.entries()) {
-      setUploadProgress({ fileName: file.name + '（' + (index + 1) + '/' + files.length + '）', progress: { uploadedBytes: 0, totalBytes: file.size, percent: 0, stage: 'uploading' } })
-      try {
-        await uploadKnowledgeAttachment(client, userId, documentId, file, (progress) => setUploadProgress({ fileName: file.name + '（' + (index + 1) + '/' + files.length + '）', progress }))
-        uploaded += 1
-      }
-      catch (uploadError) {
-        failures.push(file.name + '：' + (uploadError instanceof Error ? uploadError.message : '上传失败'))
-      }
-    }
-    await refresh()
-    setUploading(false)
-    setUploadProgress(null)
-    if (uploaded > 0) onNotify('已上传 ' + uploaded + ' 个附件。', 'success')
-    if (failures.length > 0) onNotify(failures.join('；'), 'error')
-  }
+  }, [refresh, refreshKey])
 
   async function deleteAttachment(item: KnowledgeAttachment) {
     const name = displayName(item.name)
-    if (!window.confirm('永久删除附件「' + name + '」？此操作无法撤销。')) return
+    const confirmMessage = item.isEmbeddedMedia
+      ? '从正文移除「' + name + '」？正文保存成功后，云端文件也会被清理。'
+      : '永久删除附件「' + name + '」？此操作无法撤销。'
+    if (!window.confirm(confirmMessage)) return
     setBusyPath(item.path)
     try {
-      await removeKnowledgeAttachment(client, userId, documentId, item.path)
-      setAttachments((current) => current.filter((entry) => entry.path !== item.path))
-      onNotify('附件已删除。', 'success')
+      if (item.isEmbeddedMedia) {
+        onRemoveEmbeddedMedia(item.path)
+        setAttachments((current) => current.filter((entry) => entry.path !== item.path))
+        onNotify('已从正文移除，云端文件将在正文保存后清理。', 'success')
+      } else {
+        await removeKnowledgeAttachment(client, userId, documentId, item.path)
+        setAttachments((current) => current.filter((entry) => entry.path !== item.path))
+        onNotify('附件已删除。', 'success')
+      }
     } catch (removeError) { onNotify(removeError instanceof Error ? removeError.message : '附件删除失败。', 'error') }
     finally { setBusyPath(null) }
   }
@@ -94,24 +84,11 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
         <span>{attachments.length} 个文件</span>
       </div>
       <div className="attachments-tools">
-        <button type="button" className="attachment-refresh" onClick={() => void refresh()} disabled={loading || uploading || !isOnline} aria-label="刷新附件列表" title="刷新附件列表"><RefreshCw size={14}/></button>
-        <label className={uploading || !isOnline ? 'attachment-upload disabled' : 'attachment-upload'}>
-          <Upload size={14}/>{uploading ? '上传中…' : '添加附件'}
-          <input type="file" multiple accept={ACCEPT} disabled={uploading || !isOnline}
-            onChange={(event) => void handleFilesChange(event)} aria-label="选择要上传的附件"/>
-        </label>
+        <button type="button" className="attachment-refresh" onClick={() => void refresh()} disabled={loading || !isOnline} aria-label="刷新附件列表" title="刷新附件列表"><RefreshCw size={14}/></button>
       </div>
     </div>
     <div id={contentId} className="attachments-content" hidden={!expanded}>
-      <p className="attachments-hint">支持图片、PDF、TXT、Markdown、CSV、DOCX、XLSX、PPTX、ZIP；单个文件最多 50 MB。文件仅对当前账号开放。</p>
-      {uploadProgress && <div className="attachment-upload-progress" role="status" aria-live="polite">
-        <div className="attachment-upload-progress-heading">
-          <span title={uploadProgress.fileName}>{uploadProgress.fileName}</span>
-          <b>{uploadProgress.progress.stage === 'retrying' ? '网络波动，自动重试' : uploadProgress.progress.stage === 'resuming' ? '恢复上传' : uploadProgress.progress.percent + '%'}</b>
-        </div>
-        <div className="attachment-upload-progress-track"><i style={{ width: uploadProgress.progress.percent + '%' }}/></div>
-        <small>{formatBytes(uploadProgress.progress.uploadedBytes)} / {formatBytes(uploadProgress.progress.totalBytes)}</small>
-      </div>}
+      <p className="attachments-hint">编辑工具栏插入的图片和附件也会列在这里。列表中的删除按钮可移除普通附件，或将正文媒体从正文移除并在保存后清理云端文件。</p>
       {loading ? <div className="attachments-empty">正在读取附件…</div> : attachments.length === 0
         ? <div className="attachments-empty">这篇笔记还没有附件。</div>
         : <div className="attachments-list">
@@ -127,11 +104,13 @@ export function AttachmentsPanel({ client, userId, documentId, isOnline, onNotif
               aria-label={'预览 ' + displayName(item.name)} title="预览附件"><Eye size={15}/></a>}
             <a className="attachment-download" href={item.downloadUrl} target="_blank" rel="noreferrer"
               aria-label={'下载 ' + displayName(item.name)} title="下载附件"><Download size={15}/></a>
-            <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
-              disabled={busyPath === item.path || uploading || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title="删除附件"><Trash2 size={14}/></button>
+            {(item.canDelete || item.isEmbeddedMedia)
+              ? <button className="attachment-delete" type="button" onClick={() => void deleteAttachment(item)}
+                  disabled={busyPath === item.path || !isOnline} aria-label={'删除附件 ' + displayName(item.name)} title={item.isEmbeddedMedia ? '从正文移除并清理云端文件' : '删除附件'}><Trash2 size={14}/></button>
+              : null}
           </div>)}
         </div>}
     </div>
-    {!isOnline && <div className="attachments-offline">离线状态下只能查看已加载附件，上传与删除需要联网。</div>}
+    {!isOnline && <div className="attachments-offline">离线状态下只能查看已加载附件，刷新与删除需要联网。</div>}
   </section>
 }

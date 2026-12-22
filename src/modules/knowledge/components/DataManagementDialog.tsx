@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Archive, Database, Download, FileArchive, HardDrive, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
+import { Archive, Database, Download, FileArchive, HardDrive, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
 import {
   createBackupZip, inspectBackup, loadKnowledgeUsage, resetPersonalData, restoreBackup,
   resumeBackupStorageRecovery,
@@ -10,6 +10,12 @@ import {
   readBackupStorageRecovery,
   type BackupStorageRecovery,
 } from '../services/backupRestoreRecovery'
+import {
+  removeScannedGarbageStorageObjects,
+  scanOrphanKnowledgeStorageObjects,
+  type GarbageStorageReason,
+  type GarbageStorageScan,
+} from '../services/attachmentCleanup'
 import { chooseDesktopBackupFile, createDesktopBackupSink, isTauriDesktop } from '../services/desktopBackupFiles'
 
 type Props = {
@@ -46,10 +52,18 @@ function quotaState(bytes: number, quota: number): 'normal' | 'warning' | 'high'
   return 'normal'
 }
 
+function cleanupReasonLabel(reason: GarbageStorageReason): string {
+  switch (reason) {
+    case 'missing-document': return '所属笔记已不存在'
+    case 'unreferenced-embedded-media': return '正文已不再引用'
+  }
+}
+
 export function DataManagementDialog({ client, userId, onClose, onNotify, onRestored }: Props) {
   const [busy, setBusy] = useState(false)
   const [usageLoading, setUsageLoading] = useState(true)
   const [usage, setUsage] = useState<KnowledgeUsage | null>(null)
+  const [cleanupScan, setCleanupScan] = useState<GarbageStorageScan | null>(null)
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null)
   const [fileName, setFileName] = useState('')
   const [restoreProgress, setRestoreProgress] = useState<BackupRestoreProgress | null>(null)
@@ -79,6 +93,65 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
     finally { setUsageLoading(false) }
   }
   useEffect(() => { void refreshUsage() }, [])
+
+  async function scanStorageGarbage() {
+    if (busy || pendingRecovery || recoveryStatusError) return
+    setCleanupScan(null)
+    setBusy(true)
+    try {
+      const result = await scanOrphanKnowledgeStorageObjects(client, userId)
+      setCleanupScan(result)
+      if (result.candidates.length === 0) {
+        onNotify(
+          result.deferredCount > 0
+            ? '扫描完成，未发现可清理文件；已跳过目录结构未知或大小信息异常的对象。'
+            : '扫描完成，未发现可安全清理的垃圾文件。',
+          'success',
+        )
+      }
+    } catch (scanError) {
+      onNotify('扫描附件失败：' + (scanError instanceof Error ? scanError.message : '请检查网络和权限后重试。'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function clearStorageGarbage() {
+    if (busy || pendingRecovery || recoveryStatusError || !cleanupScan?.candidates.length) return
+    const candidates = cleanupScan.candidates
+    const estimatedBytes = candidates.reduce((sum, item) => sum + (item.sizeKnown ? item.size : 0), 0)
+    const sizeHasUnknown = candidates.some((item) => !item.sizeKnown)
+    const message = [
+      '即将永久删除 ' + candidates.length + ' 个已识别为孤立或异常的附件对象。',
+      '估算可释放空间：' + formatBytes(estimatedBytes) + (sizeHasUnknown ? '（部分对象大小未知，实际空间可能不同）' : '') + '。',
+      '正常附件和正文仍引用的图片不会删除。请先确认所有设备上的笔记均已同步保存。',
+      '清理操作无法撤销，是否继续？',
+    ].join('\n')
+    if (!window.confirm(message)) return
+
+    setBusy(true)
+    try {
+      const removed = await removeScannedGarbageStorageObjects(
+        client,
+        userId,
+        candidates.map((item) => item.path),
+      )
+      setCleanupScan(null)
+      await refreshUsage()
+      if (removed.length > 0) {
+        const bytes = removed.reduce((sum, item) => sum + (item.sizeKnown ? item.size : 0), 0)
+        onNotify('已清理 ' + removed.length + ' 个垃圾文件，估算释放 ' + formatBytes(bytes) + '。', 'success')
+      } else {
+        onNotify('清理前复核发现这些文件已不再符合清理条件，未删除任何对象。', 'success')
+      }
+    } catch (cleanupError) {
+      onNotify('清理附件失败：' + (cleanupError instanceof Error ? cleanupError.message : '部分对象可能未删除，请重新扫描后检查。'), 'error')
+      setCleanupScan(null)
+      await refreshUsage()
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function createBackup() {
     if (busy || pendingRecovery || recoveryStatusError) return
@@ -327,9 +400,49 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
                 <div className="usage-track"><i className={'usage-fill ' + storageState} style={{ width: Math.min(100, usage.attachmentBytes / storageQuota * 100) + '%' }}/></div>
                 <p className="usage-footnote">包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记、{usage.dailyRecordCount} 篇日常记录。附件仅统计本账号对象；70% / 85% / 95% 为提醒阈值，实际额度和计费以 Supabase Usage 为准。</p>
               </> : <div className="usage-loading">暂时无法读取用量，请刷新重试。</div>}
+
             </div>
           </div>
         </div>
+
+        <section className="data-manager-section data-manager-cleanup-section" aria-labelledby="data-manager-cleanup-title">
+          <div className="data-manager-cleanup-bar">
+            <div className="data-manager-cleanup-label">
+              <ShieldCheck size={17}/>
+              <div>
+                <b id="data-manager-cleanup-title">存储清理</b>
+                <small>扫描并清理无效文件</small>
+              </div>
+            </div>
+            <button type="button" className="data-manager-cleanup-scan"
+              onClick={() => void scanStorageGarbage()}
+              disabled={busy || Boolean(pendingRecovery) || Boolean(recoveryStatusError)}>
+              <Search size={14}/>{busy ? '正在扫描…' : '扫描文件'}
+            </button>
+          </div>
+          {cleanupScan && <div className="data-manager-cleanup-preview" role="status" aria-live="polite">
+            {cleanupScan.candidates.length === 0
+              ? <b>没有发现可清理文件</b>
+              : <>
+                <div className="data-manager-cleanup-summary">
+                  <b>{cleanupScan.candidates.length} 个可清理文件</b>
+                  <span>预计释放 {formatBytes(cleanupScan.candidates.reduce((sum, item) => sum + (item.sizeKnown ? item.size : 0), 0))}</span>
+                </div>
+                <ul>
+                  {cleanupScan.candidates.slice(0, 3).map((item) => <li key={item.path}>
+                    <span title={item.name}>{item.name}</span>
+                    <small>{cleanupReasonLabel(item.reason)} · {item.sizeKnown ? formatBytes(item.size) : '大小未知'}</small>
+                  </li>)}
+                </ul>
+                {cleanupScan.candidates.length > 3 && <small>另有 {cleanupScan.candidates.length - 3} 个文件。</small>}
+                <div className="data-manager-cleanup-actions">
+                  <button type="button" onClick={() => void clearStorageGarbage()} disabled={busy}><Trash2 size={12}/>确认清理</button>
+                  <button type="button" onClick={() => setCleanupScan(null)} disabled={busy}>取消</button>
+                </div>
+              </>}
+            {cleanupScan.deferredCount > 0 && <small>已跳过 {cleanupScan.deferredCount} 个无法安全识别的对象。</small>}
+          </div>}
+        </section>
 
         <div className="data-manager-danger">
           <div><b>重置个人数据</b><span>永久清空笔记、文件夹、日常记录和当前账号附件；不会删除登录账号。</span></div>

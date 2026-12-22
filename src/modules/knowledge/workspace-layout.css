@@ -967,23 +967,23 @@
 .note-editor>.tiptap-toolbar .tool-button:disabled{color:#b7c2b7;cursor:not-allowed}
 .note-editor>.tiptap-toolbar .tool-button:focus-visible{outline:2px solid #83a588;outline-offset:1px}
 .note-editor>.tiptap-toolbar .tool-divider{display:block;width:1px;height:19px;min-height:19px;flex:0 0 1px;margin:0 3px;border-radius:1px;background:#dce6d9}
-.note-editor>.tiptap-toolbar .tool-color-menu,.note-editor>.tiptap-toolbar .tool-paragraph-spacing{flex:0 0 auto}
+.note-editor>.tiptap-toolbar .tool-color-menu,.note-editor>.tiptap-toolbar .tool-line-height{flex:0 0 auto}
 .note-editor>.tiptap-toolbar .tool-spacer{min-width:12px;flex:1 0 12px}
-.note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:30px}
+.note-editor>.tiptap-toolbar .tool-line-height .tool-button{flex-basis:30px}
 @media(max-width:760px){
  .note-editor{--note-title-row-height:52px;--note-statusbar-height:38px;scroll-padding-top:calc(var(--note-title-row-height) + var(--note-statusbar-height) + 50px)}
  .note-editor>.note-title-row{width:calc(100% + 24px);margin-inline:-12px;padding-inline:14px}
  .note-title-row .note-heading-input{font-size:21px}
  .note-editor>.tiptap-toolbar{height:42px;min-height:42px;flex-basis:42px;margin-bottom:10px;padding:4px 6px;border-radius:9px}
  .note-editor>.tiptap-toolbar .tool-button{width:28px;height:28px;min-height:28px;flex-basis:28px}
- .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:28px}
+ .note-editor>.tiptap-toolbar .tool-line-height .tool-button{flex-basis:28px}
 }
 @media(max-width:420px){
  .note-editor{--note-title-row-height:49px;--note-statusbar-height:36px;scroll-padding-top:calc(var(--note-title-row-height) + var(--note-statusbar-height) + 48px)}
  .note-editor>.note-title-row{width:calc(100% + 18px);margin-inline:-9px;padding-inline:10px}
  .note-title-row .note-heading-input{font-size:20px}
  .note-editor>.tiptap-toolbar .tool-button{width:27px;height:27px;min-height:27px;flex-basis:27px}
- .note-editor>.tiptap-toolbar .tool-paragraph-spacing .tool-button{flex-basis:27px}
+ .note-editor>.tiptap-toolbar .tool-line-height .tool-button{flex-basis:27px}
 }
 
 
@@ -4126,4 +4126,18 @@
   .knowledge-footnote-right .footnote-cloud-state {
     justify-content: flex-end;
   }
+}
+
+
+/* Keep inserted links visibly identifiable and keyboard/mouse discoverable. */
+.note-editor .tiptap-content a[href] {
+  color: #2f6fa0;
+  text-decoration: underline;
+  text-decoration-color: #9fb9cb;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.note-editor .tiptap-content a[href]:hover {
+  color: #1f557f;
+  text-decoration-color: currentColor;
 }

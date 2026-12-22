@@ -103,6 +103,7 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       path: { default: null, parseHTML: (element: HTMLElement) => readDataPath(element), renderHTML: (attrs) => ({ 'data-storage-path': attrs.path }) },
       name: { default: '图片', parseHTML: (element: HTMLElement) => element.getAttribute('data-file-name') ?? '图片', renderHTML: (attrs) => ({ 'data-file-name': attrs.name }) },
       mimeType: { default: 'image/png', parseHTML: (element: HTMLElement) => element.getAttribute('data-mime-type') ?? 'image/png', renderHTML: (attrs) => ({ 'data-mime-type': attrs.mimeType }) },
+      size: { default: 0, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-file-size') ?? 0), renderHTML: (attrs) => ({ 'data-file-size': attrs.size }) },
       alt: { default: '', parseHTML: (element: HTMLElement) => element.querySelector('img')?.getAttribute('alt') ?? '', renderHTML: () => ({}) },
       width: { default: 100, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-width') ?? 100), renderHTML: (attrs) => ({ 'data-width': attrs.width }) },
       height: { default: null, parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-image-height')) || null, renderHTML: (attrs) => attrs.height ? { 'data-image-height': attrs.height } : {} },
@@ -165,7 +166,15 @@ export const EmbeddedImageNode = Node.create<EmbeddedMediaOptions>({
       deleteButton.className = 'embedded-image-native-delete'
       deleteButton.title = '删除图片'
       deleteButton.setAttribute('aria-label', '删除图片')
-      deleteButton.innerHTML = '<span aria-hidden="true">×</span>'
+      const deleteIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      deleteIcon.setAttribute('viewBox', '0 0 24 24')
+      deleteIcon.setAttribute('width', '14')
+      deleteIcon.setAttribute('height', '14')
+      deleteIcon.setAttribute('aria-hidden', 'true')
+      const deleteIconPath = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      deleteIconPath.setAttribute('d', 'M18 6 6 18 M6 6 18 18')
+      deleteIcon.append(deleteIconPath)
+      deleteButton.append(deleteIcon)
       deleteButton.addEventListener('mousedown', (event) => event.preventDefault())
       deleteButton.addEventListener('click', (event) => {
         event.preventDefault()
