@@ -96,7 +96,7 @@ test('full-text filtering waits for the search index and searches title, content
     searchTextById: {
       general: 'some remote PHRASE inside content',
       favorite: '',
-      folder-note: '',
+      'folder-note': '',
       tagged: '',
       archived: 'remote phrase archived',
     },
