@@ -773,9 +773,8 @@ mod tests {
   }
 
   if ($manifest.manifest_signature.algorithm -ne 'minisign-ed25519' -or
-      $manifest.manifest_signature.file_name -ne 'latest.json.minisig' -or
-      $manifest.manifest_signature.download_url -ne $manifestSignatureUrl) {
-    throw '更新清单的签名方案或签名文件地址不匹配。'
+      $manifest.manifest_signature.file_name -ne 'latest.json.minisig') {
+    throw '更新清单的签名方案或签名文件名不匹配。'
   }
 
   $latestVersion = [string]$manifest.version
@@ -934,6 +933,9 @@ mod tests {
   $releaseTag = 'v' + $latestVersion
   if ($manifest.release_tag -ne $releaseTag) { throw '更新标签与版本号不匹配。' }
   $releaseBase = 'https://github.com/ljw-1997/zhi_xing/releases/download/' + $releaseTag
+  if ($manifest.manifest_signature.download_url -ne ($releaseBase + '/latest.json.minisig')) {
+    throw '更新清单的版本化签名地址不匹配。'
+  }
   if ($manifest.release_notes_url -ne ('https://github.com/ljw-1997/zhi_xing/releases/tag/' + $releaseTag)) {
     throw '更新说明地址不属于官方 Release。'
   }
