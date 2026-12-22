@@ -1,6 +1,6 @@
 import { lazy, Suspense, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { FolderPlus, LogOut, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react'
+import { FolderPlus, LogOut, ShieldCheck, Trash2, X } from 'lucide-react'
 import type { KnowledgeDocumentListItem } from '../types'
 
 const DataManagementDialog = lazy(async () => {
@@ -18,7 +18,7 @@ export interface KnowledgeWorkspaceDialogsProps {
   onCloseMobileMore: () => void
   onOpenDataManagerFromMore: () => void
   onSignOut: () => void
-  onCheckForUpdates?: () => void
+  onPrepareDesktopUpdate: () => Promise<boolean>
 
   showDataDialog: boolean
   onCloseDataDialog: () => void
@@ -51,7 +51,7 @@ export function KnowledgeWorkspaceDialogs({
   onCloseMobileMore,
   onOpenDataManagerFromMore,
   onSignOut,
-  onCheckForUpdates,
+  onPrepareDesktopUpdate,
   showDataDialog,
   onCloseDataDialog,
   onNotify,
@@ -80,8 +80,7 @@ export function KnowledgeWorkspaceDialogs({
           <span className="avatar">{(userEmail ?? '知').slice(0, 1).toUpperCase()}</span>
           <div><strong>{userEmail}</strong><small>{isOnline ? '在线同步与实时通知已启用' : '离线编辑 · 本机草稿'}</small></div>
         </div>
-        {onCheckForUpdates && <button type="button" className="mobile-more-action" onClick={() => { onCloseMobileMore(); onCheckForUpdates() }}><RefreshCw size={18}/><span>检查更新</span></button>}
-        <button type="button" className="mobile-more-action" onClick={onOpenDataManagerFromMore}><ShieldCheck size={18}/><span>数据与备份</span></button>
+        <button type="button" className="mobile-more-action" onClick={onOpenDataManagerFromMore}><ShieldCheck size={18}/><span>应用与数据</span></button>
         <button type="button" className="mobile-more-action danger" onClick={onSignOut}><LogOut size={18}/><span>退出账号</span></button>
       </section>
     </div>}
@@ -93,6 +92,7 @@ export function KnowledgeWorkspaceDialogs({
         onNotify={onNotify}
         onClose={onCloseDataDialog}
         onRestored={onDataRestored}
+        onPrepareDesktopUpdate={onPrepareDesktopUpdate}
       />
     </Suspense>}
 
