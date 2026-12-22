@@ -21,7 +21,7 @@ import { useWorkspaceRealtimeSync, type EditableDocumentDraft } from '../hooks/u
 import { useWorkspaceMedia } from '../hooks/useWorkspaceMedia'
 import { getNoteTagDisplay } from '../services/noteTagDisplay'
 import {
-  collectEmbeddedMediaPaths, completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
+  completeEmbeddedMediaCleanup, forgetDocumentMediaTracking, stageDocumentMediaCleanup,
 } from '../services/embeddedMediaState'
 import { getMobileKeyboardInset } from '../services/mobileViewport'
 import { AttachmentsPanel } from './AttachmentsPanel'
