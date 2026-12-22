@@ -253,6 +253,8 @@ test('portable desktop updater verifies signed release assets and replaces only 
   assert.doesNotMatch(rust, /\{error\.error\}/)
   assert.match(rust, /option_env!\("PORTABLE_UPDATE_PUBLIC_KEY"\)/)
   assert.match(rust, /latest\.json\.minisig/)
+  assert.match(rust, /manifest_signature\.download_url -ne \(\$releaseBase \+ '\/latest\.json\.minisig'\)/)
+  assert.doesNotMatch(rust, /manifest_signature\.download_url -ne \$manifestSignatureUrl/)
   assert.match(rust, /-V -m \$manifestPath -x \$manifestSignaturePath -P \$publicKey/)
   assert.match(rust, /-V -m \$downloadPath -x \$signaturePath -P \$publicKey/)
   assert.match(rust, /Get-FileHash -LiteralPath \$downloadPath -Algorithm SHA256/)
