@@ -5,7 +5,6 @@ const DOCUMENT_PAGE_SIZE = 500
 const STORAGE_PAGE_SIZE = 1000
 const MAX_DOCUMENTS = 20_000
 const MAX_STORAGE_OBJECTS = 20_000
-const EMBEDDED_MEDIA_GRACE_MS = 24 * 60 * 60 * 1000
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export type GarbageStorageDocument = {
@@ -16,7 +15,6 @@ export type GarbageStorageDocument = {
 type StorageEntry = {
   name: string
   id: string | null
-  created_at?: string | null
   metadata?: unknown
 }
 
@@ -30,7 +28,6 @@ export type GarbageStorageObject = {
   documentId: string
   size: number
   sizeKnown: boolean
-  createdAt: string | null
   reason: GarbageStorageReason
 }
 
@@ -45,7 +42,6 @@ export type GarbageStorageObjectInput = {
   name: string
   size: number
   sizeKnown: boolean
-  createdAt: string | null
 }
 
 function isSafeUserStoragePath(path: string, userId: string): boolean {
@@ -58,12 +54,6 @@ function isSafeUserStoragePath(path: string, userId: string): boolean {
     segment !== '..' &&
     !/[\\\u0000-\u001f\u007f]/.test(segment),
   )
-}
-
-function isOlderThanGracePeriod(createdAt: string | null, now: number): boolean {
-  if (!createdAt) return false
-  const timestamp = Date.parse(createdAt)
-  return Number.isFinite(timestamp) && timestamp + EMBEDDED_MEDIA_GRACE_MS <= now
 }
 
 function collectEmbeddedMediaReferences(value: unknown, references: Set<string>): void {
@@ -93,7 +83,6 @@ export function findGarbageStorageObjects(
   userId: string,
   documents: GarbageStorageDocument[],
   objects: GarbageStorageObjectInput[],
-  now = Date.now(),
 ): GarbageStorageScan {
   const documentIds = new Set(documents.map((document) => document.id))
   const embeddedReferences = new Set<string>()
@@ -112,7 +101,6 @@ export function findGarbageStorageObjects(
       documentId,
       size: object.size,
       sizeKnown: object.sizeKnown,
-      createdAt: object.createdAt,
     }
 
     // Only a UUID first segment is known to be a note directory in this bucket.
@@ -125,11 +113,10 @@ export function findGarbageStorageObjects(
     if (!documentIds.has(documentId)) {
       const recognizedLegacyLayout = segments.length === 1 ||
         (segments[0] === 'embedded-media' && segments.length === 2)
-      if (recognizedLegacyLayout && isOlderThanGracePeriod(object.createdAt, now)) {
+      if (recognizedLegacyLayout) {
         candidates.push({ ...base, reason: 'missing-document' })
       } else {
-        // Avoid racing an upload or a document deletion still propagating
-        // across devices. Unknown folder layouts are always kept.
+        // Unknown folder layouts are always kept.
         deferredCount += 1
       }
       continue
@@ -145,12 +132,7 @@ export function findGarbageStorageObjects(
 
     if (segments[0] === 'embedded-media' && segments.length === 2) {
       if (embeddedReferences.has(object.path)) continue
-      if (isOlderThanGracePeriod(object.createdAt, now)) {
-        candidates.push({ ...base, reason: 'unreferenced-embedded-media' })
-      } else {
-        // Give autosave/offline drafts and cross-device edits time to settle.
-        deferredCount += 1
-      }
+      candidates.push({ ...base, reason: 'unreferenced-embedded-media' })
       continue
     }
 
@@ -223,7 +205,6 @@ async function listUserStorageObjects(client: SupabaseClient, userId: string): P
           name: entry.name,
           size: sizeKnown ? numericSize : 0,
           sizeKnown,
-          createdAt: typeof entry.created_at === 'string' ? entry.created_at : null,
         })
       }
       if (entries.length < STORAGE_PAGE_SIZE) break
