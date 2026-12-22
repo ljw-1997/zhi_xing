@@ -68,13 +68,25 @@
 这是公开仓库。前端代码、项目 URL 和 Publishable Key 均可能被查看；个人数据必须由 Supabase RLS 保护。不得提交 Secret Key、Service Role Key、数据库密码、个人备份或私密知识库内容。
 
 
-## Windows 便携版（开发/验收阶段）
+## 入口与正式发布
 
-知行已提供 Windows x64 便携桌面开发构建，采用 Tauri 2 + WebView2，复用本仓库 React/Vite 前端与现有 Supabase 云端数据。桌面版不会替换网页版；两个入口分别保存登录会话和本机草稿，成功同步到云端的数据共享。
+- 网页版与手机浏览器版：<https://zhi-xing.pages.dev/>。手机端使用同一响应式网页，不需要单独发布；当前生产代码由 Cloudflare Pages 托管。
+- Windows x64 便携桌面版：**v0.1.1 stable**，采用 Tauri 2 + WebView2，复用 React/Vite 前端和现有 Supabase 云端数据。
+- [GitHub Release v0.1.1](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)：包含独立 EXE、完整便携 ZIP、`latest.json`，以及这三项资产各自的 Minisign 签名和 SHA-256 sidecar。
 
-当前已实现桌面外壳、专用 `app-data`、Windows 原生 ZIP 备份保存/恢复、Supabase 桌面 Origin 连通性检查、版本化 ZIP/manifest/SHA-256，以及跨设备笔记 Realtime 草稿协调。本分支新增了按 `vX.Y.Z` 标签触发的 GitHub Release 发布流程：构建独立 EXE 与完整 ZIP，生成 `latest.json`，并使用免费 Minisign Ed25519 对发布资产签名；合并后仍需配置 Actions 签名 Secret/Variable 才能正式发布。**当前尚无公开 GitHub Release。当前开发分支已实现桌面内手动检查、Minisign 清单/EXE 签名验证、下载和独立辅助进程原子替换/回滚；仍需配置 PORTABLE_UPDATE_PUBLIC_KEY 与签名 Secret，并完成 Windows 10/11 实机验收。** 尚未完成 Windows 10 22H2 / Windows 11 实机验收，也尚未完成真实双端编辑回归。运行要求系统提供 WebView2 Evergreen Runtime；Minisign 签名不等于 Windows Authenticode，SmartScreen 仍可能提示未知发布者。
+### Windows 下载
 
-下载最近一次成功构建：打开 [Windows 便携版 Actions](https://github.com/ljw-1997/zhi_xing/actions/workflows/windows-portable.yml)，进入最新成功的 `main` 构建，在页面底部 **Artifacts** 中下载 `zhi-xing-windows-x64-portable`。Actions artifact 保留 14 天；下载后先解压 Actions 外层包，再解压其中版本化的便携 ZIP，并用同目录 `.sha256` 校验。构建与实机验收状态见 [WINDOWS_PORTABLE.md](WINDOWS_PORTABLE.md)。
+- [下载独立 EXE（v0.1.1）](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.1/zhi-xing-windows-x64-portable-v0.1.1.exe)
+- [下载完整便携 ZIP（v0.1.1）](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.1/zhi-xing-windows-x64-portable-v0.1.1.zip)
+- [查看全部发布资产与说明](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)
+
+首次迁移：v0.1.0 的更新器有缺陷，不能依靠它完成首次升级；请手动下载 v0.1.1。更新时完全退出程序，只替换程序文件，并保留 EXE 同级的 `app-data` 目录。v0.1.1 的“检查更新”入口已在 Windows 测试构建上由用户确认正常；下载、替换、失败回滚及数据目录保留的完整更新生命周期仍需继续实机验收。
+
+运行要求 Windows 10 22H2 x64 / Windows 11 x64 和系统提供的 Microsoft Edge WebView2 Evergreen Runtime。Minisign Ed25519 用于客户端验证发行来源与文件完整性，但不是 Windows Authenticode，SmartScreen 仍可能提示未知发布者。桌面端与浏览器端的登录会话和本机 IndexedDB 草稿相互隔离；成功同步至 Supabase 的云端数据共享。
+
+### 手机端范围
+
+当前手机端是 Cloudflare Pages 上的响应式网页，不是独立 Android / iOS 原生 App；仓库尚未建立 APK / IPA 构建、签名或应用商店发布流程。真实 iOS Safari / Android Chrome 的完整触控、软键盘与视觉回归仍列为待验收项。
 
 ## 工程质量与审计
 
