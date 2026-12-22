@@ -8,7 +8,7 @@ test('storage cleanup is a standalone section in the shared responsive data mana
 
   assert.match(dialog, /data-manager-section data-manager-cleanup-section/)
   assert.doesNotMatch(dialog, /data-manager-cleanup-tool/)
-  assert.match(dialog, /没有等待期|不设置等待期/)
+  assert.match(dialog, /扫描并清理无效文件/)
 
   const mobileLayout = styles.slice(styles.lastIndexOf('@media (max-width: 760px)'))
   const narrowLayout = styles.slice(styles.lastIndexOf('@media (max-width: 420px)'))
