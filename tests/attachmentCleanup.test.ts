@@ -13,12 +13,14 @@ function object(path: string, overrides: Partial<{
   name: string
   size: number
   sizeKnown: boolean
+  createdAt: string | null
 }> = {}) {
   return {
     path,
     name: path.split('/').at(-1) ?? '',
     size: 1234,
     sizeKnown: true,
+    createdAt: null,
     ...overrides,
   }
 }
@@ -29,13 +31,14 @@ test('keeps ordinary attachments under an existing note', () => {
   assert.deepEqual(result.candidates, [])
 })
 
-test('marks recognized objects whose parent note no longer exists immediately', () => {
-  const paths = [
-    userId + '/30000000-0000-4000-8000-000000000001/old-file.pdf',
-    userId + '/30000000-0000-4000-8000-000000000002/recent-file.pdf',
-    userId + '/30000000-0000-4000-8000-000000000003/embedded-media/undated.png',
-  ]
-  const result = findGarbageStorageObjects(userId, [document()], paths.map((path) => object(path)))
+test('marks missing-note objects immediately regardless of their creation timestamp', () => {
+  const recent = userId + '/30000000-0000-4000-8000-000000000001/recent-file.pdf'
+  const undated = userId + '/30000000-0000-4000-8000-000000000002/undated-file.pdf'
+  const paths = [recent, undated]
+  const result = findGarbageStorageObjects(userId, [document()], [
+    object(recent, { createdAt: '2026-12-21T11:59:00.000Z' }),
+    object(undated, { createdAt: null }),
+  ])
   assert.deepEqual(result.candidates.map((item) => item.path), paths)
   assert.ok(result.candidates.every((item) => item.reason === 'missing-document'))
 })
@@ -54,12 +57,14 @@ test('keeps embedded media referenced by the saved document body', () => {
   assert.equal(result.deferredCount, 0)
 })
 
-test('marks unreferenced embedded media immediately, including recent and undated objects', () => {
-  const paths = [
-    userId + '/' + documentId + '/embedded-media/recent.png',
-    userId + '/' + documentId + '/embedded-media/undated.png',
-  ]
-  const result = findGarbageStorageObjects(userId, [document()], paths.map((path) => object(path)))
+test('marks unreferenced embedded media immediately regardless of creation timestamp', () => {
+  const recent = userId + '/' + documentId + '/embedded-media/recent.png'
+  const undated = userId + '/' + documentId + '/embedded-media/undated.png'
+  const paths = [recent, undated]
+  const result = findGarbageStorageObjects(userId, [document()], [
+    object(recent, { createdAt: '2026-12-21T11:59:00.000Z' }),
+    object(undated, { createdAt: null }),
+  ])
   assert.deepEqual(result.candidates.map((item) => item.path), paths)
   assert.ok(result.candidates.every((item) => item.reason === 'unreferenced-embedded-media'))
 })
