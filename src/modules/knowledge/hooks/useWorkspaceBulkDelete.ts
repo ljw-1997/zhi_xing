@@ -1,22 +1,15 @@
-import { useCallback, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
+import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import {
-  removeKnowledgeAttachments,
-  removeKnowledgeDocuments,
-} from '../services/attachments'
+import { removeKnowledgeAttachments } from '../services/attachments'
 import { removeKnowledgeDocuments as removeKnowledgeDocumentRows } from '../services/knowledge'
 import { deleteOfflineDraft } from '../services/offlineDrafts'
 import { forgetDocumentMediaTracking } from '../services/embeddedMediaState'
 import type { KnowledgeDocumentListItem } from '../types'
 import type { OfflineDraft } from '../services/offlineDrafts'
+import type { EditableDocumentDraft } from './useWorkspaceRealtimeSync'
 import { getErrorMessage } from '../services/workspacePresentation'
 
 type Ref<T> = MutableRefObject<T>
-type MediaPathRefs = {
-  uncommittedPaths: Set<string>
-  pendingRemovalPaths: Set<string>
-}
-
 export interface UseWorkspaceBulkDeleteOptions {
   client: SupabaseClient
   userId: string
@@ -35,7 +28,7 @@ export interface UseWorkspaceBulkDeleteOptions {
   setShowBulkDeleteDialog: Dispatch<SetStateAction<boolean>>
   setBulkDeleting: Dispatch<SetStateAction<boolean>>
   setLocalDraftAvailable: Dispatch<SetStateAction<OfflineDraft | null>>
-  setDocumentDrafts: Dispatch<SetStateAction<Record<string, unknown>>>
+  setDocumentDrafts: Dispatch<SetStateAction<Record<string, EditableDocumentDraft>>>
   setConflictsByDocumentId: Dispatch<SetStateAction<Record<string, boolean>>>
   setRecoveryPendingByDocumentId: Dispatch<SetStateAction<Record<string, boolean>>>
   removeDocumentRecords: (documentIds: string[]) => void
@@ -72,8 +65,6 @@ export function useWorkspaceBulkDelete({
   setError,
   setNotice,
 }: UseWorkspaceBulkDeleteOptions) {
-  const [bulkDeleting, setBulkDeletingLocal] = useState(false)
-
   const toggleNoteSelection = useCallback((documentId: string) => {
     setSelectedNoteIds((current) => current.includes(documentId)
       ? current.filter((id) => id !== documentId)
@@ -89,7 +80,7 @@ export function useWorkspaceBulkDelete({
   }, [pagedDocuments, allVisibleNotesSelected, setSelectedNoteIds])
 
   const confirmDeleteSelectedNotes = useCallback(async () => {
-    if (bulkDeleting || bulkDeletingLocal) return
+    if (bulkDeleting) return
     if (mediaUploading) {
       setError('媒体上传完成后再执行批量删除。')
       return
@@ -102,7 +93,6 @@ export function useWorkspaceBulkDelete({
     }
     const targetIds = targets.map((document) => document.id)
     setBulkDeleting(true)
-    setBulkDeletingLocal(true)
     setError('')
     try {
       const activeDocumentId = selectedDocumentIdRef.current
@@ -171,11 +161,9 @@ export function useWorkspaceBulkDelete({
       setError('批量删除失败：' + getErrorMessage(deleteError))
     } finally {
       setBulkDeleting(false)
-      setBulkDeletingLocal(false)
     }
   }, [
     bulkDeleting,
-    bulkDeletingLocal,
     mediaUploading,
     documentsRef,
     selectedNoteIds,
@@ -202,7 +190,7 @@ export function useWorkspaceBulkDelete({
   ])
 
   return {
-    bulkDeleting: bulkDeleting || bulkDeletingLocal,
+    bulkDeleting,
     toggleNoteSelection,
     toggleVisibleNoteSelection,
     confirmDeleteSelectedNotes,
