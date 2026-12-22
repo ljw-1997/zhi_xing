@@ -274,3 +274,19 @@ test('portable desktop updater verifies signed release assets and replaces only 
   assert.match(updateDialog, /app-data/)
   assert.match(updateDialog, /Minisign Ed25519/)
 })
+
+
+test('embedded portable updater PowerShell is self-contained with complete anchored validators', async () => {
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8')
+  const marker = 'const PORTABLE_UPDATE_POWERSHELL: &str = r#"'
+  const start = rust.indexOf(marker)
+  const end = rust.indexOf('\\n"#;', start)
+  assert.ok(start >= 0 && end > start, 'embedded PowerShell updater script must be present')
+  const script = rust.slice(start + marker.length, end).replace(/^\\r?\\n/, '')
+
+  assert.doesNotMatch(script, /tauri::Builder::default|#\\[cfg\\(test\\)\\]|fn completed_export_replaces/)
+  assert.ok(script.includes("$publicKey -notmatch '^[A-Za-z0-9+/]{32,128}={0,2}$'"))
+  assert.ok(script.includes("$currentVersion -notmatch '^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$'"))
+  assert.ok(script.includes("$latestVersion -notmatch '^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$'"))
+  assert.ok(script.includes("([string]$asset.sha256) -notmatch '^[a-fA-F0-9]{64}$'"))
+})
