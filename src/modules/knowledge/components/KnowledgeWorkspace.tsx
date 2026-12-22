@@ -2,8 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Editor } from '@tiptap/core'
 import {
-  AlertCircle, Archive, BookOpenText, Check, ChevronRight, Clock3, Cloud,
-  Folder, List, Maximize2, Minimize2, MoreHorizontal, Plus, Search, ShieldCheck, Star, Trash2, WifiOff, X,
+  AlertCircle, Check, ChevronRight, Clock3, Cloud, List, MoreHorizontal, Search, ShieldCheck, WifiOff, X,
 } from 'lucide-react'
 import {
   createKnowledgeDocument, createKnowledgeFolder, getKnowledgeDocument,
