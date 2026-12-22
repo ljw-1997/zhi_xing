@@ -50,8 +50,8 @@ function parseUpdateResult(value: unknown): UpdateCheckResult {
     throw new Error('更新清单缺少必需字段。')
   }
   const result = parsed as UpdateCheckResult
-  if (!/^\\d+\\.\\d+\\.\\d+$/.test(result.current_version) ||
-      !/^\\d+\\.\\d+\\.\\d+$/.test(result.latest_version) ||
+  if (!/^\d+\.\d+\.\d+$/.test(result.current_version) ||
+      !/^\d+\.\d+\.\d+$/.test(result.latest_version) ||
       result.release_tag !== 'v' + result.latest_version ||
       result.file_name !== 'zhi-xing-windows-x64-portable-v' + result.latest_version + '.exe') {
     throw new Error('更新清单中的版本或文件名不符合预期。')
