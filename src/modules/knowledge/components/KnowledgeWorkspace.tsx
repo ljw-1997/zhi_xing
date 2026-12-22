@@ -1008,6 +1008,31 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     scrollSelectedNoteToTop()
   }
 
+  const removeEmbeddedMediaFromAttachments = useCallback((path: string) => {
+    if (!activeDocument || !activeEditor || activeEditor.isDestroyed ||
+      activeEditor.isEditable === false || conflict || recoveryPending || mediaUploading) {
+      throw new Error('当前笔记暂不可删除正文媒体，请先完成同步或恢复操作。')
+    }
+
+    const matches: Array<{ from: number; to: number }> = []
+    activeEditor.state.doc.descendants((node, position) => {
+      if ((node.type.name === 'embeddedImage' || node.type.name === 'embeddedAttachment') &&
+        node.attrs.path === path) {
+        matches.push({ from: position, to: position + node.nodeSize })
+      }
+    })
+    if (matches.length === 0) {
+      throw new Error('此媒体已不在当前正文中，请刷新附件列表后重试。')
+    }
+
+    let transaction = activeEditor.state.tr
+    for (const match of matches.sort((left, right) => right.from - left.from)) {
+      transaction = transaction.delete(match.from, match.to)
+    }
+    activeEditor.view.dispatch(transaction)
+    activeEditor.view.focus()
+  }, [activeDocument, activeEditor, conflict, recoveryPending, mediaUploading])
+
   async function insertMediaFiles(
     files: File[],
     kind: 'image' | 'attachment',
@@ -1783,6 +1808,7 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
                   refreshKey={attachmentRefreshKey}
                   isOnline={isOnline}
                   onNotify={notify}
+                  onRemoveEmbeddedMedia={removeEmbeddedMediaFromAttachments}
                 />
               </div>
             </> : activeDocumentLoading || selectedDocumentId ? <div className="editor-empty"><div className="empty-orbit"><BookOpenText size={30}/></div><h2>{activeDocumentLoading ? '正在加载笔记正文…' : '暂时无法加载这篇笔记'}</h2><p>{activeDocumentLoading ? '正文会在打开笔记时按需读取。' : '请检查网络连接后重新选择笔记。'}</p></div> : <div className="editor-empty">{!hideEmptyListNavigation && notesCollapsed && <button type="button" className="notes-expand-button" onClick={() => setNotesCollapsed(false)} aria-label="展开笔记列表" title="展开笔记列表"><ChevronRight size={15}/><span>笔记列表</span></button>}<div className="empty-orbit"><BookOpenText size={30}/></div><h2>{filterMode === 'archived' ? '暂无归档笔记' : '给思考一个安放的地方'}</h2><p>{filterMode === 'archived' ? '归档的笔记会在这里集中整理，随时可以恢复。' : '从一篇笔记开始，逐步构建自己的知识体系。'}</p>{filterMode !== 'archived' && <button onClick={() => void createDocument(window.matchMedia('(max-width: 760px)').matches)}><Plus size={16}/>新建笔记</button>}</div>}
