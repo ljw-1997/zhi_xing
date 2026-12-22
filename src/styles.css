@@ -2029,3 +2029,266 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
   font-size: 8px;
   white-space: nowrap;
 }
+
+
+/* Signed Windows portable updater. */
+.sidebar-update-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 34px;
+  margin: 0 0 8px;
+  padding: 0 10px;
+  border: 1px solid #e6ebe4;
+  border-radius: 8px;
+  background: #fff;
+  color: #667468;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.sidebar-update-button:hover {
+  border-color: #d3e2d0;
+  background: #f5f9f3;
+  color: #41634a;
+}
+.sidebar-update-button > svg {
+  flex: 0 0 15px;
+}
+.desktop-update-backdrop {
+  z-index: 1300;
+  align-items: center;
+  padding: 18px;
+}
+.desktop-update-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: min(460px, 100%);
+  max-height: min(680px, calc(100dvh - 36px));
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid #e6ebe4;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(31, 48, 33, .2);
+}
+.desktop-update-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.desktop-update-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #e1eadf;
+  border-radius: 11px;
+  background: #f4f8f1;
+  color: #527557;
+}
+.desktop-update-heading > button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #8a968b;
+  cursor: pointer;
+}
+.desktop-update-heading > button:hover:not(:disabled) {
+  background: #f3f5f1;
+  color: #526255;
+}
+.desktop-update-heading > button:disabled {
+  cursor: wait;
+  opacity: .5;
+}
+.desktop-update-eyebrow {
+  margin: 2px 0 -7px;
+  color: #91a092;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+.desktop-update-dialog h2 {
+  margin: 0;
+  color: #2f3c32;
+  font-size: 19px;
+  font-weight: 720;
+}
+.desktop-update-intro {
+  margin: -4px 0 2px;
+  color: #839086;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.desktop-update-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid #e9eee7;
+  border-radius: 10px;
+  color: #718074;
+  background: #fafcf9;
+  font-size: 11px;
+}
+.desktop-update-spin {
+  animation: desktop-update-rotate 1s linear infinite;
+}
+@keyframes desktop-update-rotate {
+  to { transform: rotate(360deg); }
+}
+.desktop-update-version-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #e7ece4;
+  border-radius: 10px;
+  background: #fbfcfa;
+}
+.desktop-update-version-card > div {
+  display: grid;
+  gap: 5px;
+}
+.desktop-update-version-card > div > span {
+  color: #8c998e;
+  font-size: 9px;
+}
+.desktop-update-version-card > div > strong {
+  color: #3e4f41;
+  font-size: 17px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+.desktop-update-version-card > p {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 7px;
+  margin: 1px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #edf0eb;
+  font-size: 10px;
+  font-weight: 650;
+}
+.desktop-update-available {
+  color: #527653;
+}
+.desktop-update-current {
+  color: #78877b;
+}
+.desktop-update-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid #f0dfda;
+  border-radius: 9px;
+  background: #fff9f7;
+  color: #a65c4f;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.desktop-update-error > svg {
+  flex: 0 0 15px;
+  margin-top: 1px;
+}
+.desktop-update-security {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #e7eee4;
+  border-radius: 9px;
+  background: #f8fbf6;
+  color: #738475;
+}
+.desktop-update-security > svg {
+  flex: 0 0 16px;
+  margin-top: 1px;
+  color: #6d8a6e;
+}
+.desktop-update-security > p {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.desktop-update-security code {
+  color: #536b57;
+  font-size: 9px;
+}
+.desktop-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 2px;
+}
+.desktop-update-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 13px;
+  border: 1px solid #e0e8dd;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 680;
+  cursor: pointer;
+}
+.desktop-update-actions button:disabled {
+  cursor: wait;
+  opacity: .5;
+}
+.desktop-update-secondary {
+  background: #fff;
+  color: #748276;
+}
+.desktop-update-secondary:hover:not(:disabled) {
+  background: #f7faf5;
+}
+.desktop-update-primary {
+  border-color: #557b58 !important;
+  background: #5d845f;
+  color: #fff;
+}
+.desktop-update-primary:hover:not(:disabled) {
+  background: #4f7652;
+}
+.desktop-update-footnote {
+  margin: -2px 0 0;
+  color: #9aa49b;
+  font-size: 8px;
+  line-height: 1.5;
+  text-align: right;
+}
+@media (max-width: 520px) {
+  .desktop-update-backdrop {
+    padding: 9px;
+  }
+  .desktop-update-dialog {
+    gap: 9px;
+    padding: 17px 14px;
+    border-radius: 13px;
+  }
+  .desktop-update-dialog h2 {
+    font-size: 17px;
+  }
+  .desktop-update-actions button {
+    flex: 1;
+    min-height: 38px;
+    padding: 0 8px;
+  }
+}
