@@ -266,6 +266,7 @@ test('portable desktop updater verifies signed release assets and replaces only 
   assert.match(sidebar, /检查更新/)
   assert.match(updateDialog, /check_portable_update/)
   assert.match(updateDialog, /apply_portable_update/)
+  assert.match(updateDialog, /!\/\^\\d\+\\\.\\d\+\\\.\\d\+\$\/\.test/)
   assert.match(updateDialog, /app-data/)
   assert.match(updateDialog, /Minisign Ed25519/)
 })
