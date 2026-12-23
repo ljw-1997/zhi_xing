@@ -10,6 +10,7 @@ test('Cloudflare Pages applies a strict CSP scoped to the configured Supabase pr
   assert.match(csp, /script-src 'self'/)
   assert.match(csp, /object-src 'none'/)
   assert.match(csp, /frame-ancestors 'none'/)
+  assert.match(csp, /media-src 'self' blob: https:\/\/nmaljzkxfaqnmwkdhscg\.supabase\.co/)
   assert.match(csp, /nmaljzkxfaqnmwkdhscg\.supabase\.co/)
   assert.match(csp, /nmaljzkxfaqnmwkdhscg\.storage\.supabase\.co/)
   assert.match(csp, /wss:\/\/nmaljzkxfaqnmwkdhscg\.supabase\.co/)
