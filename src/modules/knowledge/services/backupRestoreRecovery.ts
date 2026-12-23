@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { isSafeRelativePath } from './backupValidation.ts'
 
 export type BackupStorageRecoveryStatus = 'committing' | 'committed' | 'cleanup-only'
@@ -20,6 +21,7 @@ export type BackupStorageRecovery = {
 const RECOVERY_KEY_PREFIX = 'zhi-xing:backup-storage-recovery:v1:'
 const MAX_RECOVERY_FILES = 10000
 const MAX_ORIGINAL_PATHS = 10000
+const RECOVERY_COLUMNS = 'user_id,stage_prefix,files,original_paths,status,created_at'
 
 function isUserOwnedPath(path: unknown, userId: string): path is string {
   if (typeof path !== 'string' || !path.startsWith(userId + '/')) return false
@@ -96,30 +98,96 @@ export function backupStorageRecoveryKey(userId: string): string {
   return RECOVERY_KEY_PREFIX + userId
 }
 
-export function readBackupStorageRecovery(userId: string): BackupStorageRecovery | null {
-  if (typeof localStorage === 'undefined') {
-    throw new Error('当前浏览器无法访问本机存储，不能安全检查待完成的附件恢复任务。')
-  }
+/** Read the local compatibility cache; the remote row is the authoritative journal. */
+export function readCachedBackupStorageRecovery(userId: string): BackupStorageRecovery | null {
+  if (typeof localStorage === 'undefined') return null
   return parseBackupStorageRecovery(localStorage.getItem(backupStorageRecoveryKey(userId)), userId)
 }
 
-export function writeBackupStorageRecovery(recovery: BackupStorageRecovery): void {
-  if (!isBackupStorageRecovery(recovery, recovery.userId)) {
-    throw new Error('备份附件恢复任务记录无效，已中止以保护现有数据。')
-  }
-  if (typeof localStorage === 'undefined') {
-    throw new Error('当前浏览器无法访问本机存储，已中止恢复以避免产生无法重试的暂存附件。')
-  }
+function cacheBackupStorageRecovery(recovery: BackupStorageRecovery | null, userId: string): void {
+  if (typeof localStorage === 'undefined') return
   try {
-    localStorage.setItem(backupStorageRecoveryKey(recovery.userId), JSON.stringify(recovery))
+    if (recovery) localStorage.setItem(backupStorageRecoveryKey(userId), JSON.stringify(recovery))
+    else localStorage.removeItem(backupStorageRecoveryKey(userId))
   } catch {
-    throw new Error('无法保存本机附件恢复任务记录（可能是浏览器存储空间不足）。恢复尚未替换数据库，请检查浏览器存储后重试。')
+    // The cloud journal is authoritative; the local cache is only a fast hint.
   }
 }
 
-export function clearBackupStorageRecovery(userId: string): void {
-  if (typeof localStorage === 'undefined') {
-    throw new Error('附件已处理，但浏览器无法清除本机恢复任务记录。')
+export async function readBackupStorageRecovery(
+  client: SupabaseClient,
+  userId: string,
+): Promise<BackupStorageRecovery | null> {
+  const { data, error } = await client
+    .from('backup_restore_jobs')
+    .select(RECOVERY_COLUMNS)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) {
+    throw new Error('无法读取云端附件恢复任务：' + error.message)
   }
-  localStorage.removeItem(backupStorageRecoveryKey(userId))
+
+  if (!data) {
+    const cached = readCachedBackupStorageRecovery(userId)
+    if (!cached) return null
+    // Migrate an interrupted v0.1.3 local journal into the durable cloud journal.
+    await writeBackupStorageRecovery(client, cached)
+    return cached
+  }
+
+  const row = data as {
+    user_id: string
+    stage_prefix: string
+    files: BackupStorageRecoveryFile[]
+    original_paths: string[]
+    status: BackupStorageRecoveryStatus
+    created_at: string
+  }
+  const createdAt = Date.parse(row.created_at)
+  const recovery: BackupStorageRecovery = {
+    version: 1,
+    userId: row.user_id,
+    stagePrefix: row.stage_prefix,
+    files: row.files,
+    originalPaths: row.original_paths,
+    status: row.status,
+    createdAt,
+  }
+  if (!isBackupStorageRecovery(recovery, userId)) {
+    throw new Error('云端附件恢复任务记录无效或不属于当前账号。为避免误删附件，系统不会自动清理暂存文件。')
+  }
+  cacheBackupStorageRecovery(recovery, userId)
+  return recovery
+}
+
+export async function writeBackupStorageRecovery(
+  client: SupabaseClient,
+  recovery: BackupStorageRecovery,
+): Promise<void> {
+  if (!isBackupStorageRecovery(recovery, recovery.userId)) {
+    throw new Error('备份附件恢复任务记录无效，已中止以保护现有数据。')
+  }
+  const { error } = await client.from('backup_restore_jobs').upsert({
+    user_id: recovery.userId,
+    stage_prefix: recovery.stagePrefix,
+    files: recovery.files,
+    original_paths: recovery.originalPaths,
+    status: recovery.status,
+    created_at: new Date(recovery.createdAt).toISOString(),
+  }, { onConflict: 'user_id' })
+  if (error) {
+    throw new Error('无法将附件恢复任务保存到云端：' + error.message)
+  }
+  cacheBackupStorageRecovery(recovery, recovery.userId)
+}
+
+export async function clearBackupStorageRecovery(
+  client: SupabaseClient,
+  userId: string,
+): Promise<void> {
+  const { error } = await client.from('backup_restore_jobs').delete().eq('user_id', userId)
+  if (error) {
+    throw new Error('附件已处理，但无法清除云端恢复任务记录：' + error.message)
+  }
+  cacheBackupStorageRecovery(null, userId)
 }
