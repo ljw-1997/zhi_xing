@@ -155,6 +155,9 @@ try {
       $env:LOCALAPPDATA = $localAppData
       $helperOutput = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $helperPath -TargetPath $targetPath -StagePath $stagePath -BackupPath $backupPath -ParentProcessId -1 -ReadyPath $readyPath -ReadyToken $readyToken 2>&1)
       $helperExitCode = $LASTEXITCODE
+      # The helper's intentional exit code 1 models rollback; do not leak it to the
+      # parent GitHub Actions PowerShell process after validating the scenario.
+      $global:LASTEXITCODE = 0
     }
     finally {
       if ($null -eq $previousMode) {
