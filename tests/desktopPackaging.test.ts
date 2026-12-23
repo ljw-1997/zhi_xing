@@ -339,7 +339,7 @@ test('portable updater retains rollback until the frontend confirms readiness an
   assert.match(rust, /ZHI_XING_UPDATE_READY_TOKEN/)
   assert.match(rust, /readinessTimeoutSeconds = 90/)
   assert.match(rust, /stabilityWindowSeconds = 10/)
-  assert.match(rust, /Application-level readiness and stability checks passed; rollback image removed/)
+  assert.match(rust, /Application readiness and stability checks passed; rollback image removed/)
   assert.match(rust, /Application-level readiness signal received/)
   assert.match(rust, /Updated application GUI message loop is idle/)
   assert.match(app, /confirm_portable_update_ready/)
