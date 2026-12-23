@@ -2,7 +2,7 @@
 
 本包支持 Windows 10 22H2 x64 / Windows 11 x64，需要系统安装 Microsoft Edge WebView2 Evergreen Runtime。请先完整解压到当前 Windows 用户具有写入权限的目录，再双击 zhi-xing.exe。不要只复制 EXE；每个便携副本都应保留自己的 app-data 文件夹。
 
-截至 2026-12-23，当前正式 stable 版本为 v0.1.3。仍在 v0.1.1 或 v0.1.2 的用户首次升级时，建议从 GitHub Release 手动下载 v0.1.3 独立 EXE，完全退出旧程序后只替换 zhi-xing.exe，并保留原 app-data。旧版更新器曾出现暂存 EXE 留在目录、原程序版本未更新的情况；旧版本没有持久诊断日志，具体失败步骤尚未完全确认。
+正式 stable 版本请以 GitHub Releases 页面标记为 Latest 的版本为准；当前程序版本以文件名和 release-manifest.json 中的 app_version 字段为准。首次迁移或手动恢复前，先备份便携目录（尤其 app-data），完全退出应用后再替换程序文件。更新只应替换 EXE，必须保留原 app-data。
 
 获取后续便携版
 - 打开 GitHub 仓库 Actions → “Build Windows portable application”，选择最新一次针对 main 分支且成功的运行。
@@ -15,7 +15,7 @@
 - ZIP 内使用 ASCII 文件名 `README.txt`、`release-manifest.json` 和 `app-data/`，以避免不同 Windows 解压器/代码页对中文 ZIP 条目名的误解码；`README.txt` 正文保留中文。release-manifest.json 记录应用版本、Windows x64 目标、源分支 commit、实际构建 commit、Actions 运行编号、构建时间、WebView2 前置条件及签名方案。
 - 正式 Release 的 EXE、ZIP 和 latest.json 会各自附带 .minisig。应用内更新器必须使用嵌入应用的 Minisign 公钥验证签名，不能只相信下载 URL 或 SHA-256。Minisign 验证是更新来源校验，不是 Windows Authenticode 发布者签名。
 - ZIP 同目录提供同名 .sha256 文件。发布/转移前可在 PowerShell 中运行：
-  Get-FileHash .\zhi-xing-windows-x64-portable-v0.1.3.zip -Algorithm SHA256
+  Get-FileHash -LiteralPath ".\zhi-xing-windows-x64-portable-v0.1.4.zip" -Algorithm SHA256
   将输出的 Hash 与 .sha256 文件中的值逐字符比对；不一致时不要运行该 ZIP。
 - release-manifest.json 的 release_channel 为 development-artifact 表示临时 CI 构建；stable 表示正式 tag 构建。无论哪种都不代表程序已通过 Windows 10 / 11 实机验收。
 
