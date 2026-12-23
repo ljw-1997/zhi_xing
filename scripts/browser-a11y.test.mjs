@@ -490,7 +490,7 @@ test('workspace sidebar switches between knowledge and daily modules', async () 
 
     await page.getByRole('button', { name: '应用与数据' }).click()
     await page.getByRole('heading', { name: '应用与数据' }).waitFor({ state: 'visible', timeout: 10_000 })
-    await page.getByRole('button', { name: '关闭', exact: true }).click()
+    await page.getByRole('button', { name: '关闭窗口', exact: true }).click()
 
     await knowledgeButton.click()
     await page.waitForFunction(() =>
