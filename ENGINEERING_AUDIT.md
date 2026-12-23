@@ -480,3 +480,38 @@ alter default privileges for role postgres
 - Removed a duplicated Supabase sentence from the root README and normalized adjacent blank-line residue in the desktop backup bridge / Rust tests.
 - PR #45's cross-device note reconciliation is included in main commit `4c26c623aa060deeb43cab65b35bb031046ee91b`. The post-merge Pages and Windows Actions are green, but a real Windows device + browser two-way edit test remains mandatory before declaring the sync defect fully accepted.
 - No Supabase project, Auth settings, database schema/migrations, RLS, Storage/Realtime policies or user data were changed in this review.
+
+
+## 2026-12-23 — 稳定性复审实施记录（阶段 B-D 工作分支）
+
+### 阶段 B — Windows 更新器
+
+- 引入独立 application-ready IPC；marker 路径必须位于当前 EXE 目录，文件名和 32 位十六进制令牌经过验证。
+- helper 的 `WaitForInputIdle(30000)` 仅为 GUI 基础门槛；最终成功要求 90 秒内收到前端 ready，并且进程随后稳定存活 10 秒。
+- ready 超时、令牌不匹配或观察期进程退出会触发旧 EXE 回滚。只有 ready + stable 都通过才删除 rollback 文件。
+- 仍需 Windows 10 22H2 / 11 真机验证辅助进程、env 传递、文件替换、回滚、app-data 保留。
+
+### 阶段 C — 跨设备恢复任务
+
+- 在生产项目新增 `public.backup_restore_jobs`，主键 `user_id`，外键级联到 `auth.users`。RLS 和四条 authenticated owner CRUD policy 已验证；anon 无 CRUD，authenticated 无 TRUNCATE/REFERENCES/TRIGGER/MAINTAIN。
+- 触发器函数 `touch_backup_restore_job()` 为 SECURITY INVOKER、固定 `search_path=pg_catalog`，API 角色无直接 EXECUTE。
+- migration versions：`20261223052437` / `20261223052547`。已执行 `supabase/tests/backup_restore_jobs_security.sql`，断言通过且无数据写入。
+- 前端任务状态机包含 uploading / committing / committed / cleanup-only；初次任务使用唯一用户行 INSERT 防止并发覆盖恢复。跨设备读取云端状态；旧版本 LocalStorage 日志可在原设备首次运行时迁移到云端。
+- 对中断上传的清理必须由用户确认启动上传的原设备已退出；不能自动认为 uploading 状态已失效。
+- 重试时暂存源缺失且目标存在的情况，会按恢复任务中的 SHA-256 校验目标，不再仅依赖同尺寸判断。
+
+### 阶段 D — 同步、CSP 和依赖
+
+- private Broadcast 重新订阅成功、浏览器从 hidden 恢复 visible 时触发列表对账，并刷新日常记录月份。
+- 当前活动笔记存在未保存修改且云端版本已变化时，设置冲突标志，保留本地草稿。
+- Cloudflare Pages `public/_headers` 增加项目域名白名单 CSP；尚未部署，需合并并由 Cloudflare Pages 构建发布后检查实际响应头和功能。
+- Dependabot 增加 Cargo 每周依赖检查。
+- `tests/*` 增加恢复 journal、Realtime 重连、CSP 与 Cargo 配置断言。
+
+### 当前验证状态与剩余缺口
+
+- Supabase migration history 已确认包含两条新 migration；表 RLS、策略、表权限、触发器函数配置均已只读复核；生产 SQL regression assertions 已执行成功。
+- GitHub Web / Windows CI 尚待 PR 检查；不能提前声称 typecheck、Playwright、Rust 测试或打包已通过。
+- 尚未完成 Windows 真机自动更新生命周期、两设备真实 Broadcast、网络中断 TUS 续传和跨设备备份恢复演练。
+- 本轮未修改阶段 A 涉及的外部对象，也未更改既有笔记、日常记录、用户附件或 Auth 设置。
+
