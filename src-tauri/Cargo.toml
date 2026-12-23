@@ -6,7 +6,7 @@ edition = "2021"
 rust-version = "1.94"
 
 [dependencies]
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 tauri = "=2.13.1"
 tauri-plugin-dialog = "=2.9.0"
 tempfile = "=3.27.0"
