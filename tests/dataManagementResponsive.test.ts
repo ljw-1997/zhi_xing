@@ -62,3 +62,14 @@ test('v0.1.2 application versions are synchronized across release manifests', as
   assert.ok(cargoLock.includes('name = "zhi-xing"\nversion = "0.1.2"'))
   assert.equal(tauriConfig.version, '0.1.2')
 })
+
+
+test('app and data dialog adds breathing room and keeps usage summary beside Supabase link', async () => {
+  const dialog = await readFile(new URL('../src/modules/knowledge/components/DataManagementDialog.tsx', import.meta.url), 'utf8')
+  const styles = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8')
+  assert.match(dialog, /data-manager-usage-footnote-copy[^>]*><strong>附件仅统计本账号<\\/strong>/)
+  assert.match(dialog, /data-manager-usage-footnote-copy[\\s\\S]*data-manager-cloud-links[\\s\\S]*查看 Supabase Usage/)
+  assert.doesNotMatch(dialog, /70% \/ 85% \/ 95% 为提醒阈值|实际额度和计费以 Supabase Usage 为准/)
+  assert.match(styles, /\.data-manager-usage-footnote \\{[\\s\\S]*display: flex;[\\s\\S]*flex-wrap: wrap;[\\s\\S]*justify-content: space-between;/)
+  assert.match(styles, /\.data-manager-dialog \.data-manager-body \\{\\s*padding-top: 8px;/)
+})
