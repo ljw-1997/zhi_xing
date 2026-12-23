@@ -2,10 +2,19 @@
 
 ## 当前权威交接摘要（2026-12-23；优先于下方历史快照）
 
+### 正在实施的稳定性改进（工作分支，尚未合并）
+
+- 工作分支：`hardening/stages-b-c-d`，基于 main `58339430fe96ac52515eb2940efd8fb490fa54e2`。
+- 阶段 B：Windows 更新器现在等待前端应用级 ready 信号（工作区初次云端清单加载成功）并通过 10 秒稳定观察后才删除旧 EXE；ready 等待最多 90 秒。真实设备升级/崩溃回滚仍未验收。
+- 阶段 C：生产 Supabase 已应用 `20261223052437_backup_restore_jobs` 与 `20261223052547_allow_uploading_backup_restore_job_status`。新表以 RLS 隔离任务，任务可以从另一设备读取和续接。恢复流程区分上传中、等待提交、已提交和清理待办；上传阶段清理需要确认原设备已退出。
+- 阶段 C 的生产 SQL 回归文件：`supabase/tests/backup_restore_jobs_security.sql`，本轮已只读执行成功。迁移没有改动既有业务数据。
+- 阶段 D：Realtime 重连/标签页前台恢复会触发数据对账；活动笔记若存在未保存修改且远端版本前进，会提示冲突并保留本地编辑。另增加网页 CSP 和 Cargo Dependabot。
+- Web / Windows Actions 尚未对该 PR 出具结果。不要将这些分支代码描述为已发布的 v0.1.3 功能；也不要把 CI 结果等同于真实设备验收。
+
 ### 当前发布、分支与托管
 
 - 仓库：ljw-1997/zhi_xing；生产分支：main。
-- main head / PR #64 merge commit：487e003c7d06554b555fe6ce54219b92150a5562。
+- 当前 main HEAD：58339430fe96ac52515eb2940efd8fb490fa54e2（PR #65 文档提交）；v0.1.3 Release 对应的应用代码基线仍见下文历史发布记录。
 - 最新 Windows 稳定版：[GitHub Release v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)，正式发布，包含 9 个资产。
 - v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建与签名/发布 job 均成功。
 - PR #64 已合并；PR Web CI [51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320)、Windows CI [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310) 均成功。
