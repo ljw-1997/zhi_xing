@@ -1,11 +1,13 @@
 # 知行 Windows 便携版
 
+> **最新更新（2026-12-23）：** PR #66 最近一次代码验证提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7`；后续只追加文档同步提交，尚未合并。最新 [Windows CI #173](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) 和 [Web CI #90](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) 均成功。新增 runner 集成测试已覆盖正常 ready、令牌错误、ready 超时及稳定窗口内退出四种情形，并检查 app-data 哨兵不变；生产 helper 临时脚本现以 UTF-8 BOM 写入以兼容 Windows PowerShell 5.1。该 CI 仍不替代 Windows 10/11 真机更新与回滚验收。PR #66 的正式签名/发布 job 按 pull_request 条件跳过，本轮没有创建新 Release；稳定版仍为 v0.1.3。
+
 > 当前权威状态：2026-12-23。当前 stable 为 v0.1.3；PR #64 已合并。此处优先于下方历史开发快照和旧阶段说明。
 
 ## 当前稳定版本：v0.1.3
 
 - 正式 Release：[知行 Windows 便携版 v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)。
-- main / Release tag commit：487e003c7d06554b555fe6ce54219b92150a5562。
+- 当前 `main` HEAD：`58339430fe96ac52515eb2940efd8fb490fa54e2`；v0.1.3 是此前已发布的正式版本，PR #66 不会改写该 tag 或现有 Release 资产。
 - PR #64：[更新器启动检测与失败恢复修复](https://github.com/ljw-1997/zhi_xing/pull/64)，已合并。
 - v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建和签名/发布 job 均成功。
 - PR Web CI / Windows CI：[51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320) / [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310)，均成功；合并后 main Web CI / Windows 构建：[51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266) / [51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455)，均成功。
@@ -242,3 +244,15 @@ v0.1.3 更新器的父进程等待、GUI readiness、失败恢复与日志已通
 - [x] 已配置 PORTABLE_UPDATE_PUBLIC_KEY 与 PORTABLE_UPDATE_SIGNING_KEY_B64；v0.1.3 正式构建已嵌入公钥并成功发布，Release 签名与公钥验签均通过。
 - [ ] Windows 10 22H2 / Windows 11 实机验证 v0.1.3 正式版更新的签名拒绝、下载中断、目录不可写、父进程退出超时、GUI readiness、日志和旧 EXE 回滚；CI 通过不等于真实设备验收。
 - [ ] 在 Windows 10 22H2 / Windows 11 实机验证升级只替换 EXE，原有 app-data、登录状态、本机草稿和缓存完整保留；另测下载中断、文件占用、权限不足与更新失败回滚。
+
+
+## 下一版本更新器改进（工作分支，尚未合并）
+
+分支 `hardening/stages-b-c-d` 正在将更新成功判据从“GUI 消息循环空闲”提升为两阶段检查：
+
+1. helper 替换 EXE 后等待 `WaitForInputIdle(30000)`，只用于确认 GUI 消息循环已启动。
+2. 新应用通过 Tauri IPC 创建同目录的一次性 ready marker；登录会话已解析且首次云端列表加载后，已选笔记还需完成详情读取并挂载 Tiptap 编辑器（空工作区则列表加载完成）后发送。未登录时登录入口完成挂载后发送。
+3. helper 最多等待 90 秒收取 marker，再观察新进程 10 秒；两项均通过后才删除 rollback EXE。超时或进程提前退出进入回滚。
+4. 仅操作 EXE、stage、rollback 和 ready marker，不读取或修改 `app-data`。
+
+这项改动当前还在工作分支，不是已发布的 v0.1.3 行为。基线 CI 已通过；本 PR 另加了 Windows runner 进程级模拟（正常 ready、错误令牌、ready 超时、稳定窗口内退出及 app-data 保留），最新 Windows CI 结果以 PR checks 为准。即使模拟通过，也仍需按 `WINDOWS_DEVICE_ACCEPTANCE.md` 在 Windows 10 22H2 / Windows 11 真机验证真实 Tauri/WebView2 更新生命周期。

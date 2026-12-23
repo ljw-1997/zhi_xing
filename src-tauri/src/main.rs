@@ -626,7 +626,9 @@ param(
   [Parameter(Mandatory=$true)][string]$TargetPath,
   [Parameter(Mandatory=$true)][string]$StagePath,
   [Parameter(Mandatory=$true)][string]$BackupPath,
-  [Parameter(Mandatory=$true)][int]$ParentProcessId
+  [Parameter(Mandatory=$true)][int]$ParentProcessId,
+  [Parameter(Mandatory=$true)][string]$ReadyPath,
+  [Parameter(Mandatory=$true)][string]$ReadyToken
 )
 $ErrorActionPreference = 'Stop'
 $logRoot = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
@@ -636,6 +638,8 @@ $logRoot = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
 }
 $logPath = Join-Path $logRoot 'portable-update.log'
 $updatedProcess = $null
+$readinessTimeoutSeconds = 90
+$stabilityWindowSeconds = 10
 function Write-UpdateLog {
   param([string]$Message)
   try {
@@ -658,23 +662,60 @@ try {
   if (-not (Test-Path -LiteralPath $TargetPath -PathType Leaf)) { throw '当前 EXE 不存在，已取消更新。' }
   if (-not (Test-Path -LiteralPath $StagePath -PathType Leaf)) { throw '已验证的更新暂存文件不存在。' }
   if (Test-Path -LiteralPath $BackupPath) { throw '更新回滚文件已存在，拒绝覆盖。' }
+  if (Test-Path -LiteralPath $ReadyPath) { throw '更新就绪标记文件已存在，拒绝启动。' }
+  if ($ReadyToken -notmatch '^[a-fA-F0-9]{32}$') { throw '更新就绪令牌格式无效。' }
 
   Write-UpdateLog 'Replacing the portable executable.'
   [System.IO.File]::Replace($StagePath, $TargetPath, $BackupPath, $true)
   $workingDirectory = [IO.Path]::GetDirectoryName($TargetPath)
   Write-UpdateLog 'Launching the updated application and waiting for its Windows GUI message loop.'
+  $env:ZHI_XING_UPDATE_READY_PATH = $ReadyPath
+  $env:ZHI_XING_UPDATE_READY_TOKEN = $ReadyToken
   $updatedProcess = Start-Process -FilePath $TargetPath -WorkingDirectory $workingDirectory -PassThru
   if (-not $updatedProcess.WaitForInputIdle(30000)) {
     throw '新版本未能在 30 秒内完成 Windows 窗口初始化，已触发回滚。'
   }
-  $updatedProcess.Refresh()
-  if ($updatedProcess.HasExited) {
-    throw '新版本在窗口初始化后立即退出，已触发回滚。'
+
+  Write-UpdateLog ('New application GUI message loop is idle. PID=' + $updatedProcess.Id)
+  $readinessDeadline = [DateTime]::UtcNow.AddSeconds($readinessTimeoutSeconds)
+  $applicationReady = $false
+  while ([DateTime]::UtcNow -lt $readinessDeadline) {
+    $updatedProcess.Refresh()
+    if ($updatedProcess.HasExited) {
+      throw '新版本在应用就绪信号发出前退出，已触发回滚。'
+    }
+    if (Test-Path -LiteralPath $ReadyPath -PathType Leaf) {
+      $observedToken = [System.IO.File]::ReadAllText($ReadyPath).Trim()
+      if ($observedToken -ne $ReadyToken) {
+        throw '新版本写入的应用就绪令牌不匹配，已触发回滚。'
+      }
+      $applicationReady = $true
+      break
+    }
+    Start-Sleep -Milliseconds 250
+  }
+  if (-not $applicationReady) {
+    throw '新版本未能在 90 秒内完成前端工作区初始化，已触发回滚。'
   }
 
-  Write-UpdateLog ('Updated application reached GUI readiness. PID=' + $updatedProcess.Id)
+  Write-UpdateLog 'Application-level readiness signal received; checking process stability.'
+  $stabilityDeadline = [DateTime]::UtcNow.AddSeconds($stabilityWindowSeconds)
+  while ([DateTime]::UtcNow -lt $stabilityDeadline) {
+    $updatedProcess.Refresh()
+    if ($updatedProcess.HasExited) {
+      throw '新版本在就绪后稳定观察期内退出，已触发回滚。'
+    }
+    Start-Sleep -Milliseconds 500
+  }
+
+  $updatedProcess.Refresh()
+  if ($updatedProcess.HasExited) {
+    throw '新版本未能通过启动稳定性检查，已触发回滚。'
+  }
+
+  Remove-Item -LiteralPath $ReadyPath -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $BackupPath -Force
-  Write-UpdateLog 'Update completed; rollback image removed.'
+  Write-UpdateLog 'Application readiness and stability checks passed; rollback image removed.'
   exit 0
 }
 catch {
@@ -713,6 +754,11 @@ catch {
   if (Test-Path -LiteralPath $StagePath) {
     Remove-Item -LiteralPath $StagePath -Force -ErrorAction SilentlyContinue
   }
+  if (Test-Path -LiteralPath $ReadyPath) {
+    Remove-Item -LiteralPath $ReadyPath -Force -ErrorAction SilentlyContinue
+  }
+  Remove-Item Env:ZHI_XING_UPDATE_READY_PATH -ErrorAction SilentlyContinue
+  Remove-Item Env:ZHI_XING_UPDATE_READY_TOKEN -ErrorAction SilentlyContinue
 
   $parentStillRunning = Get-Process -Id $ParentProcessId -ErrorAction SilentlyContinue
   if ($canRestartTarget -and $null -eq $parentStillRunning -and (Test-Path -LiteralPath $TargetPath -PathType Leaf)) {
@@ -821,6 +867,71 @@ fn run_portable_update_script(
     Ok(result)
 }
 
+
+fn validate_portable_update_ready_target(executable: &Path, ready_path: &Path) -> Result<(), String> {
+    let executable_directory = executable
+        .parent()
+        .ok_or_else(|| "无法确定当前程序目录。".to_string())?;
+    if ready_path.parent() != Some(executable_directory) {
+        return Err("更新就绪标记必须位于当前程序目录。".to_string());
+    }
+
+    let file_name = ready_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| "更新就绪标记文件名无效。".to_string())?;
+    let nonce = file_name
+        .strip_prefix(".zhi-xing-update-ready-")
+        .and_then(|name| name.strip_suffix(".token"))
+        .ok_or_else(|| "更新就绪标记文件名无效。".to_string())?;
+    if nonce.is_empty()
+        || !nonce.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+    {
+        return Err("更新就绪标记文件名无效。".to_string());
+    }
+    Ok(())
+}
+
+fn validate_portable_update_ready_token(token: &str) -> Result<(), String> {
+    if token.len() != 32 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err("更新就绪令牌格式无效。".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn confirm_portable_update_ready() -> Result<bool, String> {
+    let Some(path_value) = std::env::var_os("ZHI_XING_UPDATE_READY_PATH") else {
+        return Ok(false);
+    };
+    let token = std::env::var("ZHI_XING_UPDATE_READY_TOKEN")
+        .map_err(|_| "更新就绪令牌缺失。".to_string())?;
+    validate_portable_update_ready_token(&token)?;
+
+    let ready_path = PathBuf::from(path_value);
+    let executable = portable_current_executable()?;
+    validate_portable_update_ready_target(&executable, &ready_path)?;
+
+    match fs::OpenOptions::new().write(true).create_new(true).open(&ready_path) {
+        Ok(mut file) => {
+            file.write_all(token.as_bytes())
+                .and_then(|_| file.sync_all())
+                .map_err(|error| format!("无法写入更新就绪标记：{error}"))?;
+            Ok(true)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let existing = fs::read_to_string(&ready_path)
+                .map_err(|read_error| format!("无法核对更新就绪标记：{read_error}"))?;
+            if existing == token {
+                Ok(true)
+            } else {
+                Err("更新就绪标记已存在且内容不匹配。".to_string())
+            }
+        }
+        Err(error) => Err(format!("无法创建更新就绪标记：{error}")),
+    }
+}
+
 #[tauri::command]
 async fn check_portable_update() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -857,7 +968,11 @@ fn apply_portable_update(app: AppHandle, version: String) -> Result<(), String> 
     let backup_path = directory.join(format!(
         ".zhi-xing-update-rollback-{process_id}-{nonce}.exe"
     ));
-    if stage_path.exists() || backup_path.exists() {
+    let ready_path = directory.join(format!(
+        ".zhi-xing-update-ready-{process_id}-{nonce}.token"
+    ));
+    let ready_token = format!("{nonce:032x}");
+    if stage_path.exists() || backup_path.exists() || ready_path.exists() {
         return Err("更新临时文件名冲突，请稍后重试。".to_string());
     }
 
@@ -883,8 +998,10 @@ fn apply_portable_update(app: AppHandle, version: String) -> Result<(), String> 
             let _ = fs::remove_file(&stage_path);
             format!("无法创建安全更新辅助脚本：{error}")
         })?;
+    // Windows PowerShell 5.1 treats BOM-less UTF-8 scripts as the active ANSI code page.
     helper
-        .write_all(PORTABLE_UPDATE_HELPER_POWERSHELL.as_bytes())
+        .write_all(&[0xEF, 0xBB, 0xBF])
+        .and_then(|_| helper.write_all(PORTABLE_UPDATE_HELPER_POWERSHELL.as_bytes()))
         .and_then(|_| helper.as_file().sync_all())
         .map_err(|error| {
             let _ = fs::remove_file(&stage_path);
@@ -909,7 +1026,9 @@ fn apply_portable_update(app: AppHandle, version: String) -> Result<(), String> 
         .arg(&executable)
         .arg(&stage_path)
         .arg(&backup_path)
-        .arg(process_id.to_string());
+        .arg(process_id.to_string())
+        .arg(&ready_path)
+        .arg(&ready_token);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -918,6 +1037,7 @@ fn apply_portable_update(app: AppHandle, version: String) -> Result<(), String> 
 
     if let Err(error) = helper_command.spawn() {
         let _ = fs::remove_file(&stage_path);
+        let _ = fs::remove_file(&ready_path);
         let _ = fs::remove_file(&helper_path);
         return Err(format!("无法启动独立更新辅助程序：{error}"));
     }
@@ -936,6 +1056,7 @@ fn main() {
         .manage(BackupImportState::default())
         .invoke_handler(tauri::generate_handler![
             open_external_url,
+            confirm_portable_update_ready,
             check_portable_update,
             apply_portable_update,
             begin_backup_export,
@@ -965,6 +1086,20 @@ mod tests {
             destination,
             bytes_written: content.len() as u64,
         }
+    }
+
+    #[test]
+    fn updater_readiness_marker_must_be_next_to_the_executable_and_use_a_nonce_name() {
+        let executable = PathBuf::from(r"C:\知行\zhi-xing.exe");
+        let valid = PathBuf::from(r"C:\知行\.zhi-xing-update-ready-123-abcdef0123456789.token");
+        let outside = PathBuf::from(r"C:\Temp\.zhi-xing-update-ready-123-456.token");
+        let malformed = PathBuf::from(r"C:\知行\ready.token");
+
+        assert!(validate_portable_update_ready_target(&executable, &valid).is_ok());
+        assert!(validate_portable_update_ready_target(&executable, &outside).is_err());
+        assert!(validate_portable_update_ready_target(&executable, &malformed).is_err());
+        assert!(validate_portable_update_ready_token("0123456789abcdef0123456789abcdef").is_ok());
+        assert!(validate_portable_update_ready_token("not-a-token").is_err());
     }
 
     #[test]

@@ -1,9 +1,24 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import {
   ArrowRight, CheckCircle2, Cloud, KeyRound, LockKeyhole, Mail,
 } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+
+type UpdateReadyWindow = Window & {
+  __TAURI__?: {
+    core?: {
+      invoke?: (command: string, args?: Record<string, unknown>) => Promise<unknown>
+    }
+  }
+}
+
+async function confirmPortableUpdateReady(): Promise<void> {
+  if (typeof window === 'undefined') return
+  const invoke = (window as UpdateReadyWindow).__TAURI__?.core?.invoke
+  if (typeof invoke !== 'function') return
+  await invoke('confirm_portable_update_ready')
+}
 const KnowledgeWorkspace = lazy(async () => {
   const module = await import('./modules/knowledge/components/KnowledgeWorkspace')
   return { default: module.KnowledgeWorkspace }
@@ -56,6 +71,15 @@ function Login({ client }: { client: SupabaseClient }) {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const signalApplicationReady = useCallback(() => {
+    void confirmPortableUpdateReady().catch((error: unknown) => {
+      console.error('Portable updater readiness signal failed:', error)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!loading && !session) signalApplicationReady()
+  }, [loading, session, signalApplicationReady])
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return }
@@ -77,7 +101,7 @@ export default function App() {
     {loading ? <div className="loading"><span>知</span><p>正在准备你的空间…</p></div> :
       session && supabase
         ? <Suspense fallback={<div className="loading" role="status"><span>知</span><p>正在准备你的空间…</p></div>}>
-            <KnowledgeWorkspace client={supabase} session={session}/>
+            <KnowledgeWorkspace client={supabase} session={session} onReady={signalApplicationReady}/>
           </Suspense> :
       <main className="landing">
         <header className="topbar"><a className="brand" href="#home"><span className="brand-mark">知</span><span><b>知行</b><small>PERSONAL WORKSPACE</small></span></a><span className="private"><i/>PRIVATE BY DESIGN</span></header>

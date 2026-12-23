@@ -41,7 +41,15 @@ const DailyRecordsWorkspace = lazy(async () => {
 
 type FilterMode = WorkspaceFilterMode
 
-export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient; session: Session }) {
+export function KnowledgeWorkspace({
+  client,
+  session,
+  onReady,
+}: {
+  client: SupabaseClient
+  session: Session
+  onReady?: () => void
+}) {
   const userId = session.user.id
   const [activeModule, setActiveModule] = useState<'knowledge' | 'daily'>('knowledge')
   const [dailyReloadKey, setDailyReloadKey] = useState(0)
@@ -65,6 +73,8 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
   const pinningDocumentIdsRef = useRef(new Set<string>())
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
+  const initialReadyReportedRef = useRef(false)
+  const [initialWorkspaceLoadComplete, setInitialWorkspaceLoadComplete] = useState(false)
   const refreshPromiseRef = useRef<Promise<boolean> | null>(null)
   const documentRefreshRequestsRef = useRef(new Map<string, number>())
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
@@ -583,7 +593,35 @@ export function KnowledgeWorkspace({ client, session }: { client: SupabaseClient
     return coordinated
   }, [client, selectDocumentState, invalidateSearchIndex])
 
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    let active = true
+    void refresh().then((loaded) => {
+      if (active && loaded) setInitialWorkspaceLoadComplete(true)
+    })
+    return () => { active = false }
+  }, [refresh])
+
+  useEffect(() => {
+    if (!initialWorkspaceLoadComplete || initialReadyReportedRef.current || loading || activeDocumentLoading) return
+    // An empty workspace is ready once its list is loaded. If a note is selected,
+    // wait until its detail and the stable Tiptap editor instance are mounted.
+    if (selectedDocumentId && (
+      !activeDocument ||
+      editorBinding?.documentId !== selectedDocumentId ||
+      editorBinding.editor.isDestroyed
+    )) return
+
+    initialReadyReportedRef.current = true
+    onReady?.()
+  }, [
+    initialWorkspaceLoadComplete,
+    loading,
+    activeDocumentLoading,
+    selectedDocumentId,
+    activeDocument,
+    editorBinding,
+    onReady,
+  ])
 
   useEffect(() => {
     setShowAllStatusTags(false)

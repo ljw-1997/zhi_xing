@@ -7,7 +7,7 @@ import { uploadStorageObject, type StorageUploadProgress } from './storageUpload
 import { isValidDateKey } from './dailyCalendar'
 import { collectEmbeddedMediaMetadata } from './embeddedMediaMetadata.ts'
 import {
-  clearBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
+  clearBackupStorageRecovery, createBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
   type BackupStorageRecovery,
 } from './backupRestoreRecovery'
 
@@ -490,6 +490,15 @@ async function finalizeCommittedBackupStorage(
         warning: '数据库内容已恢复，但暂存附件与目标文件均不完整。为避免覆盖或删除其他文件，系统保留剩余对象，请检查后重试。',
       }
     }
+    if (file.sha256) {
+      const { data, error } = await storage.download(destination)
+      if (error || !data || await sha256Blob(data) !== file.sha256.toLowerCase()) {
+        return {
+          completed: false,
+          warning: '目标附件校验失败：' + file.relativePath + '。系统保留剩余对象，请重试或检查附件。',
+        }
+      }
+    }
   }
 
   // Only remove objects that existed before this restore began. This prevents
@@ -509,7 +518,7 @@ async function finalizeCommittedBackupStorage(
   }
 
   try {
-    clearBackupStorageRecovery(userId)
+    await clearBackupStorageRecovery(client, userId)
   } catch (error) {
     return {
       completed: false,
@@ -538,7 +547,7 @@ async function cleanupUncommittedBackupStorage(
     }
   }
   try {
-    clearBackupStorageRecovery(userId)
+    await clearBackupStorageRecovery(client, userId)
   } catch (error) {
     return {
       completed: false,
@@ -564,7 +573,7 @@ export type BackupRestoreResult = {
   recoveryPending: boolean
 }
 
-export type BackupRecoveryDecision = 'database-committed' | 'database-not-committed'
+export type BackupRecoveryDecision = 'upload-abandoned' | 'database-committed' | 'database-not-committed'
 export type BackupRecoveryResumeResult = {
   status: 'none' | 'completed' | 'pending' | 'needs-confirmation'
   message?: string
@@ -576,7 +585,7 @@ export async function restoreBackup(
   backup: PreparedBackup,
   onProgress?: (progress: BackupRestoreProgress) => void,
 ): Promise<BackupRestoreResult> {
-  const existingRecovery = readBackupStorageRecovery(userId)
+  const existingRecovery = await readBackupStorageRecovery(client, userId)
   if (existingRecovery) {
     throw new Error('检测到上一次备份的附件整理尚未完成。请先在数据与备份面板完成“继续整理附件”，再开始新的恢复。')
   }
@@ -590,13 +599,27 @@ export async function restoreBackup(
 
   const token = crypto.randomUUID()
   const stagePrefix = userId + '/.zhi-xing-stage-' + token
-  // Include every planned path in cleanup/recovery records. A TUS request can
-  // reach Storage even when the browser loses the final success response.
+  // Include every planned path in the durable journal before the first upload.
+  // A TUS request can reach Storage even when the browser loses its final response.
   const recoveryFiles = backup.attachments.map((attachment) => ({
     relativePath: attachment.relativePath,
     sizeBytes: attachment.sizeBytes,
+    sha256: attachment.sha256.toLowerCase(),
   }))
   const stagePaths = recoveryFiles.map((file) => stagePrefix + '/' + file.relativePath)
+  const recovery: BackupStorageRecovery = {
+    version: 1,
+    userId,
+    stagePrefix,
+    files: recoveryFiles,
+    originalPaths: [],
+    status: 'uploading',
+    createdAt: Date.now(),
+  }
+  // INSERT (rather than upsert) claims the account's single restore slot
+  // atomically, so two devices cannot start destructive restores concurrently.
+  await createBackupStorageRecovery(client, recovery)
+
   const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.sizeBytes, 0)
   let uploadedBeforeFile = 0
   try {
@@ -629,57 +652,44 @@ export async function restoreBackup(
   } catch (error) {
     const cleanupError = await cleanStaged(client, stagePaths)
     if (cleanupError) {
-      const recovery: BackupStorageRecovery = {
-        version: 1,
-        userId,
-        stagePrefix,
-        files: recoveryFiles,
-        originalPaths: [],
-        status: 'cleanup-only',
-        createdAt: Date.now(),
-      }
-      try { writeBackupStorageRecovery(recovery) } catch { /* Preserve the original upload failure. */ }
+      recovery.status = 'cleanup-only'
+      recovery.originalPaths = []
+      await writeBackupStorageRecovery(client, recovery).catch(() => undefined)
       throw new Error(
         (error instanceof Error ? error.message : '附件暂存上传失败。') +
-        '；部分暂存对象清理失败，可在数据与备份面板重试清理：' + cleanupError,
+        '；部分暂存对象清理失败。云端恢复任务已保留，可在数据与备份面板重试清理：' + cleanupError,
+      )
+    }
+    try {
+      await clearBackupStorageRecovery(client, userId)
+    } catch (journalError) {
+      throw new Error(
+        (error instanceof Error ? error.message : '附件暂存上传失败。') +
+        '；暂存对象已清理，但云端恢复任务未能清除：' +
+        (journalError instanceof Error ? journalError.message : '请重新打开数据与备份面板重试。'),
       )
     }
     throw error
   }
 
-  const recovery: BackupStorageRecovery = {
-    version: 1,
-    userId,
-    stagePrefix,
-    files: recoveryFiles,
-    originalPaths,
-    status: 'committing',
-    createdAt: Date.now(),
-  }
+  recovery.originalPaths = originalPaths
+  recovery.status = 'committing'
   try {
-    // Persist the journal before the database replacement. If local browser
-    // storage is unavailable, abort before changing the user's database.
-    writeBackupStorageRecovery(recovery)
+    // The committing state is written remotely before replacing database rows.
+    await writeBackupStorageRecovery(client, recovery)
   } catch (error) {
+    recovery.status = 'cleanup-only'
+    recovery.originalPaths = []
     const cleanupError = await cleanStaged(client, stagePaths)
-    if (cleanupError) {
-      const cleanupRecovery: BackupStorageRecovery = {
-        version: 1,
-        userId,
-        stagePrefix,
-        files: recoveryFiles,
-        originalPaths: [],
-        status: 'cleanup-only',
-        createdAt: Date.now(),
-      }
-      try { writeBackupStorageRecovery(cleanupRecovery) } catch { /* Report the orphan risk below. */ }
-      throw new Error(
-        (error instanceof Error ? error.message : '无法记录备份恢复任务。') +
-        '；暂存附件清理也未完成：' + cleanupError +
-        '。系统已尝试保存清理任务；若本机存储不可用，请保留当前页面并重试。',
-      )
+    if (!cleanupError) {
+      await clearBackupStorageRecovery(client, userId).catch(() => undefined)
     }
-    throw error
+    throw new Error(
+      (error instanceof Error ? error.message : '无法将恢复任务标记为准备提交。') +
+      (cleanupError
+        ? '；暂存附件清理也未完成，云端清理任务已保留：' + cleanupError
+        : '；暂存附件已清理，数据库尚未替换。'),
+    )
   }
 
   let restoreError: { message: string } | null = null
@@ -703,7 +713,7 @@ export async function restoreBackup(
 
   if (restoreError) {
     recovery.status = 'cleanup-only'
-    try { writeBackupStorageRecovery(recovery) } catch { /* The old "committing" journal is still safe. */ }
+    try { await writeBackupStorageRecovery(client, recovery) } catch { /* The old "committing" journal is still safe. */ }
     const cleanup = await cleanupUncommittedBackupStorage(client, userId, recovery)
     throw new Error(
       '数据库恢复失败，原有数据库事务已回滚。' + restoreError.message +
@@ -712,7 +722,7 @@ export async function restoreBackup(
   }
 
   recovery.status = 'committed'
-  try { writeBackupStorageRecovery(recovery) } catch {
+  try { await writeBackupStorageRecovery(client, recovery) } catch {
     // Continue this live attempt using the in-memory journal. If cleanup later
     // fails, the previous "committing" record remains and requires confirmation.
   }
@@ -741,18 +751,28 @@ export async function resumeBackupStorageRecovery(
   userId: string,
   decision?: BackupRecoveryDecision,
 ): Promise<BackupRecoveryResumeResult> {
-  let recovery = readBackupStorageRecovery(userId)
+  let recovery = await readBackupStorageRecovery(client, userId)
   if (!recovery) return { status: 'none' }
 
-  if (recovery.status === 'committing') {
-    if (!decision) {
+  if (recovery.status === 'uploading') {
+    if (decision !== 'upload-abandoned') {
+      return {
+        status: 'needs-confirmation',
+        message: '上次备份附件仍处于上传阶段，数据库尚未开始替换。请先确认启动恢复的设备已退出，再选择清理暂存附件。',
+      }
+    }
+    recovery.status = 'cleanup-only'
+    recovery.originalPaths = []
+    await writeBackupStorageRecovery(client, recovery)
+  } else if (recovery.status === 'committing') {
+    if (!decision || decision === 'upload-abandoned') {
       return {
         status: 'needs-confirmation',
         message: '上次恢复期间页面中断，数据库事务结果不确定。请先确认笔记、文件夹与日常记录是否已替换。',
       }
     }
     recovery.status = decision === 'database-committed' ? 'committed' : 'cleanup-only'
-    writeBackupStorageRecovery(recovery)
+    await writeBackupStorageRecovery(client, recovery)
   }
 
   const result = recovery.status === 'cleanup-only'

@@ -3,6 +3,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://nmaljzkxfaqnmwkdhscg.supabase.co; connect-src 'self' https://nmaljzkxfaqnmwkdhscg.supabase.co https://nmaljzkxfaqnmwkdhscg.storage.supabase.co wss://nmaljzkxfaqnmwkdhscg.supabase.co; frame-src 'self' blob: https://nmaljzkxfaqnmwkdhscg.supabase.co; font-src 'self' data:; media-src 'self' blob: https://nmaljzkxfaqnmwkdhscg.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /
   Cache-Control: no-cache, must-revalidate

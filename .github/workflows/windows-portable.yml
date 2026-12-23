@@ -104,6 +104,10 @@ jobs:
       - name: Run Windows temporary-file replacement tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
 
+      - name: Exercise portable updater process lifecycle and rollback
+        shell: pwsh
+        run: ./scripts/test-portable-updater-integration.ps1
+
       - name: Validate embedded updater PowerShell syntax
         shell: pwsh
         run: |
