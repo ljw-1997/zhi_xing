@@ -1,40 +1,52 @@
 # 开发交接指南
 
-## 当前权威交接摘要（2026-12-22；优先于下方历史快照）
+## 当前权威交接摘要（2026-12-23；优先于下方历史快照）
 
 ### 当前发布、分支与托管
 
-- 仓库：`ljw-1997/zhi_xing`；生产分支：`main`。
-- main / v0.1.1 tag target：`9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`。
-- 最新 Windows 稳定版：[GitHub Release v0.1.1](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)，正式发布，含 9 个资产。
-- Windows Release workflow：[run 51010015481](https://github.com/ljw-1997/zhi_xing/actions/runs/51010015481)，构建 job 与签名/发布 job 均成功。
-- PR #57（PowerShell 更新脚本修复）和 PR #58（注册 Tauri updater commands）均已合并。
-- main Windows CI [51006977148](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977148) 与 Web CI [51006977262](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977262) 均成功。
-- Cloudflare Pages 最新 production deployment `213cc628-0187-41a4-bf72-77768367843b` 已部署相同 main commit，站点为 <https://zhi-xing.pages.dev/>。
+- 仓库：ljw-1997/zhi_xing；生产分支：main。
+- main head / PR #64 merge commit：487e003c7d06554b555fe6ce54219b92150a5562。
+- 最新 Windows 稳定版：[GitHub Release v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)，正式发布，包含 9 个资产。
+- v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建与签名/发布 job 均成功。
+- PR #64 已合并；PR Web CI [51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320)、Windows CI [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310) 均成功。
+- 合并后 main Web CI [51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266)、Windows 构建 [51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455) 均成功。main 上的签名发布 job 按非 tag 构建预期跳过。
+- Cloudflare Pages 网页生产站点：<https://zhi-xing.pages.dev/>。本次 PR 主要修改 Windows Rust 更新器和版本元数据；Web CI 已通过，本摘要不把 Web CI 等同 Cloudflare 新部署。
 - 手机端是同一响应式网页；当前没有独立 Android APK / iOS IPA 发布渠道。
 
 ### 当前功能与已确认验收
 
-- 知识库、日常记录、富文本、附件、ZIP 备份/恢复、IndexedDB 本机草稿及冲突保护均已进入生产前端。
-- Windows Tauri 便携入口复用 React/Vite 和 Supabase；桌面端会话/本机草稿与浏览器隔离，云端已同步数据共享。
-- 用户报告 Windows 测试构建启动、登录和读取既有云端数据正常；v0.1.1 测试构建“检查更新”入口正常。
-- 上述反馈不等同于正式更新文件下载/替换/回滚或完整双端 E2E 已验收。
+- 知识库、日常记录、富文本、附件、ZIP 备份/恢复、IndexedDB 本机草稿及冲突保护已进入生产前端。
+- Windows Tauri 便携入口复用 React/Vite 和 Supabase；桌面端会话/本机草稿与浏览器隔离，成功同步的云端数据共享。
+- 用户确认 v0.1.1 → v0.1.2 的更新尝试生成了 .zhi-xing-update-stage-...exe，但该暂存文件未被消耗；未观察到 rollback EXE，重新打开仍是 v0.1.1。
+- 旧版本暂存 EXE 在 SHA-256 和 Minisign 验证通过后才复制生成；这证明下载与资产校验链路已到达暂存成功位置，但不能证明独立辅助程序成功启动或完成进程交接。
+- PR #64 / v0.1.3 已加入 30 秒父进程退出等待、持久更新日志、Windows GUI readiness 等待、失败进程停止、旧 EXE 回滚和安全条件下的旧版重新启动。CI 全部通过；真实设备端到端更新尚待验收。
 
 ### 当前主要待办
 
-- Windows 10 22H2 / Windows 11 验证正式 EXE 签名清单检查、下载/替换/重启/失败回滚、app-data 保留及原生备份对话框。
+- v0.1.1 / v0.1.2 用户首次迁移到 v0.1.3：推荐手动下载 EXE、完全退出应用、只替换 zhi-xing.exe，并保留原 app-data；启动后核对版本与数据。
+- 在 Windows 10 22H2 / Windows 11 实机验证 v0.1.3 应用内更新下载、替换、GUI readiness、日志、失败回滚与 app-data 保留。
 - Web ↔ Windows 两实例对笔记/日常记录做双向 Realtime、并发草稿冲突、附件上传/TUS 续传和 ZIP 恢复测试。
 - iOS Safari / Android Chrome 实机验收触控、软键盘、窄屏、安全区和横竖屏。
-- 重新核查工程审计历史记录中的外部 `public.keepalive` 表及 `public.cleanup_keepalive()` 函数状态。
+- 重新核查工程审计历史记录中的外部 public.keepalive 表及 public.cleanup_keepalive() 函数状态。
 - Minisign 不是 Authenticode；Windows SmartScreen 可能仍提示未知发布者。便携版要求系统 WebView2 Evergreen Runtime。
+
+### 更新故障记录与日志位置
+
+v0.1.1 / v0.1.2 的旧更新辅助脚本使用无超时 WaitForExit()；用户观察到 v0.1.1 更新 v0.1.2 时暂存 EXE 留在程序目录，且没有 rollback EXE。旧版没有持久日志，因此不能把根因确定为“辅助程序未启动”或“父进程未退出”。v0.1.3 已改为有限等待并记录步骤：
+
+- 默认日志：%LOCALAPPDATA%\ZhiXing\updater\portable-update.log
+- LOCALAPPDATA 不可用时：%TEMP%\ZhiXing\updater\portable-update.log
+
+日志用于诊断 v0.1.3 及之后的更新过程；v0.1.1 / v0.1.2 不会追溯生成这些日志。
 
 ### 更新与数据目录规则
 
-v0.1.0 的应用内更新器有缺陷，首次迁移到 v0.1.1 必须从 Release 页面手动下载。后续使用应用内“检查更新”入口。替换便携程序时完全退出程序，只替换程序文件并保留 EXE 同级 `app-data`；不得删除、覆盖或重建该目录。云端 ZIP 不包含尚未同步的 IndexedDB 本机草稿。
+从 v0.1.1 或 v0.1.2 首次迁移到 v0.1.3，建议不要再使用旧版本的应用内更新器。先从 [v0.1.3 Release](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3) 下载独立 EXE，完全退出知行后替换原 zhi-xing.exe；**保留原 EXE 同级 app-data 文件夹，不要删除、覆盖、重命名或重建该目录**。启动后确认版本号、会话和云端数据。完成首次迁移后，后续版本可使用 v0.1.3 的应用内手动更新入口，但仍应以设备实测结果为准。云端 ZIP 不包含尚未同步的 IndexedDB 本机草稿。
 
 ---
 
 ## 历史项目交接记录
+
 
 ## 历史交接快照（2026-12-18；已被上方 2026-12-22 当前状态取代）
 

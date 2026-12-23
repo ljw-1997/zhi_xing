@@ -70,17 +70,18 @@
 
 ## 入口与正式发布
 
-- 网页版与手机浏览器版：<https://zhi-xing.pages.dev/>。手机端使用同一响应式网页，不需要单独发布；当前生产代码由 Cloudflare Pages 托管。
-- Windows x64 便携桌面版：**v0.1.1 stable**，采用 Tauri 2 + WebView2，复用 React/Vite 前端和现有 Supabase 云端数据。
-- [GitHub Release v0.1.1](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)：包含独立 EXE、完整便携 ZIP、`latest.json`，以及这三项资产各自的 Minisign 签名和 SHA-256 sidecar。
+- 网页版与手机浏览器版：<https://zhi-xing.pages.dev/>。手机端使用同一响应式网页，不需要单独发布；当前网页生产托管为 Cloudflare Pages。
+- Windows x64 便携桌面版：**v0.1.3 stable**，采用 Tauri 2 + WebView2，复用 React/Vite 前端和现有 Supabase 云端数据。
+- [GitHub Release v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)：正式发布，包含独立 EXE、完整便携 ZIP、latest.json，以及各自对应的 Minisign Ed25519 签名和 SHA-256 sidecar（共 9 项资产）。
+- [PR #64 更新器修复](https://github.com/ljw-1997/zhi_xing/pull/64) 已合并至 main；Web CI、Windows CI 和正式 Release 签名/发布流程均成功。
 
 ### Windows 下载
 
-- [下载独立 EXE（v0.1.1）](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.1/zhi-xing-windows-x64-portable-v0.1.1.exe)
-- [下载完整便携 ZIP（v0.1.1）](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.1/zhi-xing-windows-x64-portable-v0.1.1.zip)
-- [查看全部发布资产与说明](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)
+- [下载独立 EXE（v0.1.3）](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.exe)
+- [下载完整便携 ZIP（v0.1.3）](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.zip)
+- [查看全部发布资产与说明](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)
 
-首次迁移：v0.1.0 的更新器有缺陷，不能依靠它完成首次升级；请手动下载 v0.1.1。更新时完全退出程序，只替换程序文件，并保留 EXE 同级的 `app-data` 目录。v0.1.1 的“检查更新”入口已在 Windows 测试构建上由用户确认正常；下载、替换、失败回滚及数据目录保留的完整更新生命周期仍需继续实机验收。
+**从 v0.1.1 / v0.1.2 首次迁移到 v0.1.3：建议手动替换 EXE。** 旧版本更新器曾出现暂存文件留在目录、替换未完成的情况；具体根因尚未被旧版日志证实。请先完全退出应用，只替换 zhi-xing.exe，务必保留原有 app-data 文件夹。启动后确认版本号、登录状态和云端数据。v0.1.3 已修复更新辅助进程的有限等待、GUI readiness、持久日志和失败回滚逻辑，但完整应用内升级仍需真实 Windows 设备验收。
 
 运行要求 Windows 10 22H2 x64 / Windows 11 x64 和系统提供的 Microsoft Edge WebView2 Evergreen Runtime。Minisign Ed25519 用于客户端验证发行来源与文件完整性，但不是 Windows Authenticode，SmartScreen 仍可能提示未知发布者。桌面端与浏览器端的登录会话和本机 IndexedDB 草稿相互隔离；成功同步至 Supabase 的云端数据共享。
 
