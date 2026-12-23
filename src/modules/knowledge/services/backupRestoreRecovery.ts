@@ -116,6 +116,32 @@ function cacheBackupStorageRecovery(recovery: BackupStorageRecovery | null, user
   }
 }
 
+function parseRemoteBackupStorageRecovery(
+  row: {
+    user_id: string
+    stage_prefix: string
+    files: BackupStorageRecoveryFile[]
+    original_paths: string[]
+    status: BackupStorageRecoveryStatus
+    created_at: string
+  },
+  userId: string,
+): BackupStorageRecovery {
+  const recovery: BackupStorageRecovery = {
+    version: 1,
+    userId: row.user_id,
+    stagePrefix: row.stage_prefix,
+    files: row.files,
+    originalPaths: row.original_paths,
+    status: row.status,
+    createdAt: Date.parse(row.created_at),
+  }
+  if (!isBackupStorageRecovery(recovery, userId)) {
+    throw new Error('云端附件恢复任务记录无效或不属于当前账号。为避免误删附件，系统不会自动清理暂存文件。')
+  }
+  return recovery
+}
+
 export async function readBackupStorageRecovery(
   client: SupabaseClient,
   userId: string,
@@ -132,32 +158,32 @@ export async function readBackupStorageRecovery(
   if (!data) {
     const cached = readCachedBackupStorageRecovery(userId)
     if (!cached) return null
-    // Migrate an interrupted v0.1.3 local journal into the durable cloud journal.
-    await writeBackupStorageRecovery(client, cached)
-    return cached
+    // Migrate old device-local journals with INSERT so a concurrent new task
+    // cannot be overwritten by an upsert from a second device.
+    try {
+      await createBackupStorageRecovery(client, cached)
+      return cached
+    } catch (migrationError) {
+      const latest = await client
+        .from('backup_restore_jobs')
+        .select(RECOVERY_COLUMNS)
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (latest.error) throw migrationError
+      if (!latest.data) throw migrationError
+      const recovery = parseRemoteBackupStorageRecovery(
+        latest.data as Parameters<typeof parseRemoteBackupStorageRecovery>[0],
+        userId,
+      )
+      cacheBackupStorageRecovery(recovery, userId)
+      return recovery
+    }
   }
 
-  const row = data as {
-    user_id: string
-    stage_prefix: string
-    files: BackupStorageRecoveryFile[]
-    original_paths: string[]
-    status: BackupStorageRecoveryStatus
-    created_at: string
-  }
-  const createdAt = Date.parse(row.created_at)
-  const recovery: BackupStorageRecovery = {
-    version: 1,
-    userId: row.user_id,
-    stagePrefix: row.stage_prefix,
-    files: row.files,
-    originalPaths: row.original_paths,
-    status: row.status,
-    createdAt,
-  }
-  if (!isBackupStorageRecovery(recovery, userId)) {
-    throw new Error('云端附件恢复任务记录无效或不属于当前账号。为避免误删附件，系统不会自动清理暂存文件。')
-  }
+  const recovery = parseRemoteBackupStorageRecovery(
+    data as Parameters<typeof parseRemoteBackupStorageRecovery>[0],
+    userId,
+  )
   cacheBackupStorageRecovery(recovery, userId)
   return recovery
 }
