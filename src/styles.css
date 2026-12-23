@@ -3253,3 +3253,9 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
     font-size: 11px;
   }
 }
+
+
+/* App/data manager v6: consistent action button typography */
+.data-manager-dialog .data-manager-body :is(button, .data-manager-file) {
+  font-size: 13px;
+}
