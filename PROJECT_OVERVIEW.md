@@ -265,7 +265,7 @@ Windows x64 首阶段目标为 Windows 10 22H2 与 Windows 11，依赖系统 Web
 
 当前 Tauri shell 使用 Tauri 2.13.1 runtime / tauri-build 2.8.1 build helper。第二阶段启用 Tauri Core `invoke` 仅调用 Rust 白名单备份命令，并由 `tauri-plugin-dialog` 打开用户选择的保存路径；不注册 FS / Shell 插件，不授予通用文件访问能力。桌面 CSP 仅允许当前 Supabase API / Storage / Realtime 域名，以及本地 Vite 开发服务所需来源。
 
-截至 2026-12-21 的历史快照：CI 使用 Windows runner 构建 x64 EXE，装配 ZIP、说明和 SHA-256，PR 阶段仅上传短期 artifact；当时正式 GitHub Release 尚未启用。当前 v0.1.1 发布状态见下方 2026-12-22 基线。Web CI 保留质量门禁，Cloudflare Pages 是唯一网页生产托管；Vite base 固定为根路径 `/`，生产 Supabase 配置维持不变。
+截至 2026-12-21 的历史快照：CI 使用 Windows runner 构建 x64 EXE，装配 ZIP、说明和 SHA-256，PR 阶段仅上传短期 artifact；当时正式 GitHub Release 尚未启用。截至该历史快照的当前版本为 v0.1.1；当前正式状态以文末 2026-12-23 发布基线为准。Web CI 保留质量门禁，Cloudflare Pages 是唯一网页生产托管；Vite base 固定为根路径 `/`，生产 Supabase 配置维持不变。
 
 具体构建步骤、便携数据安全、运行前置条件、验收清单和已知限制见 `WINDOWS_PORTABLE.md`。首阶段不修改 Supabase project、Auth、RLS、Storage policies、数据库 schema 或生产用户数据。
 
@@ -276,7 +276,7 @@ Windows x64 便携入口使用 Tauri 2 + 系统 WebView2 Evergreen Runtime，加
 
 活动笔记的跨端 Realtime 更新遵循一个关键不变量：远端事件刷新云端基线时，必须同时协调当前可编辑草稿。仅当本机草稿相对旧基线没有变化时，才可用远端正文替换草稿；若远端异步读取期间用户继续编辑，则必须保留本地内容并进入冲突流程。该逻辑在 PR #45 合入（main commit `4c26c623aa060deeb43cab65b35bb031046ee91b`），对应测试位于 `tests/documentDraftState.test.ts`。
 
-截至 2026-12-21 的历史快照：便携构建仍处开发/验收阶段，GitHub Actions 生成 14 天开发 artifact，不等同于正式 Release。当前 v0.1.1 稳定版已发布，详见下方 2026-12-22 基线。Windows 实机真实登录、私有 Realtime topic、反向双端编辑、附件/TUS、原生文件对话框和 app-data 生命周期仍须验收。下载路径与发布边界见 `WINDOWS_PORTABLE.md`。
+截至 2026-12-21 的历史快照：便携构建仍处开发/验收阶段，GitHub Actions 生成 14 天开发 artifact，不等同于正式 Release。截至该历史快照的稳定版为 v0.1.1；当前正式状态以文末 2026-12-23 发布基线为准。Windows 实机真实登录、私有 Realtime topic、反向双端编辑、附件/TUS、原生文件对话框和 app-data 生命周期仍须验收。下载路径与发布边界见 `WINDOWS_PORTABLE.md`。
 
 
 ## 当前发布与部署基线（2026-12-23）
@@ -289,6 +289,7 @@ Windows x64 便携入口使用 Tauri 2 + 系统 WebView2 Evergreen Runtime，加
 - v0.1.3 正式 Release 包含独立 EXE、完整便携 ZIP、latest.json，以及各自的 Minisign Ed25519 签名与 SHA-256 sidecar（共 9 项资产）。
 - v0.1.1 用户实测升级到 v0.1.2 时，暂存 EXE 留在程序目录，未观察到 rollback EXE，重启后仍为 v0.1.1。由于旧更新器没有持久日志，当前只能确认下载/签名校验后的暂存步骤已到达，无法确认辅助程序未启动或等待旧进程退出中的具体原因。
 - 从 v0.1.1 / v0.1.2 首次迁移到 v0.1.3，建议手动替换 EXE，保留现有 app-data；v0.1.3 应用内更新器的完整 Windows 实机验收仍待完成。
+- docs/windows-portable/README.txt 的本轮源文档修订将在下一次便携包构建时进入 ZIP；已发布的 v0.1.3 Release 资产保持不变。
 - 网页生产环境使用 Cloudflare Pages：<https://zhi-xing.pages.dev/>。本次 PR #64 未更改网页前端代码；Web CI 成功不等同于 Cloudflare Pages 新部署。
 - 手机端是同一 React/Vite 前端的响应式网页布局，不是独立原生 Android / iOS 应用；真实设备验收未完成。
 - Minisign 用于客户端发行文件来源及完整性验证，不等同 Windows Authenticode；Windows 仍依赖系统 WebView2 Evergreen Runtime。
