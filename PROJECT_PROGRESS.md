@@ -35,7 +35,8 @@
 ### 验证边界与费用
 
 - 两条 Supabase migration 已在现有项目应用并核对 migration history、列、RLS、策略、表权限和触发器属性；没有修改既有笔记、日常记录或 Storage 对象。
-- 当前 PR 的 Web / Windows Actions 尚待触发并检查结果；CI 通过后仍需真实 Windows、跨设备同步和备份恢复故障演练。
+- 基线 head `e493bbd160b4ff23d4a8c0fdbe6f72b13492accd` 的 Web CI #81 与 Windows build #164 均已通过。随后新增 Windows updater process-level integration test；该测试提取生产 helper，仅缩短测试超时，并模拟正常 ready、错误令牌、ready 超时、稳定窗口内退出四种情形，同时断言 app-data 哨兵不变。最新 PR 验证 run #84 / #167 正在重跑，必须以这轮新结果确认集成测试。
+- `WINDOWS_DEVICE_ACCEPTANCE.md` 记录 runner 模拟覆盖范围及仍待 Windows 10/11 真机、Web ↔ Windows 双设备、TUS/ZIP 恢复和移动设备验收的步骤。runner 模拟不替代真实设备 E2E。
 - 本阶段不引入新托管服务、付费测试平台、付费监控或代码签名证书。Supabase 恢复任务只占用现有项目的少量行和 API 请求，仍受当前套餐既有配额约束。
 
 ### 总体结论
