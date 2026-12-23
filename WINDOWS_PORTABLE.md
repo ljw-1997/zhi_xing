@@ -1,23 +1,52 @@
 # 知行 Windows 便携版
 
-> 当前权威状态：2026-12-22。v0.1.1 已作为正式 stable GitHub Release 发布；本节优先于下方历史开发快照和旧阶段说明。
+> 当前权威状态：2026-12-23。当前 stable 为 v0.1.3；PR #64 已合并。此处优先于下方历史开发快照和旧阶段说明。
 
-## 当前稳定版本：v0.1.1
+## 当前稳定版本：v0.1.3
 
-- 正式 Release：[知行 Windows 便携版 v0.1.1](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)。
-- Release tag `v0.1.1` 指向 main commit `9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`。
-- 正式发布 workflow：[Windows run 51010015481](https://github.com/ljw-1997/zhi_xing/actions/runs/51010015481)，构建、PowerShell AST 语法检查、Minisign 签名/验签和 Release 发布均成功。
-- Release 资产共 9 项：`latest.json`、EXE、ZIP，以及上述三项各自的 `.minisig` 与 `.sha256` sidecar。
-- [独立 EXE 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.1/zhi-xing-windows-x64-portable-v0.1.1.exe)；[完整便携 ZIP 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.1/zhi-xing-windows-x64-portable-v0.1.1.zip)。
-- Minisign Ed25519 对 `latest.json`、EXE 和 ZIP 签名，并在发布 job 中使用公钥逐项验证；它不是 Authenticode，SmartScreen 仍可能显示未知发布者。
-- v0.1.0 的更新器存在缺陷，首次升级到 v0.1.1 必须手动下载，不要依赖 v0.1.0 的“检查更新”。用户已确认 v0.1.1 测试构建的“检查更新”入口工作正常。
-- 用户已报告 Windows 测试构建可启动、登录、读取既有云端数据。正式更新下载/替换/重启/回滚及 `app-data` 保留还没有完整的设备端到端验收。
+- 正式 Release：[知行 Windows 便携版 v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)。
+- main / Release tag commit：487e003c7d06554b555fe6ce54219b92150a5562。
+- PR #64：[更新器启动检测与失败恢复修复](https://github.com/ljw-1997/zhi_xing/pull/64)，已合并。
+- v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建和签名/发布 job 均成功。
+- PR Web CI / Windows CI：[51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320) / [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310)，均成功；合并后 main Web CI / Windows 构建：[51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266) / [51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455)，均成功。
+- Release 共 9 项资产：latest.json、独立 EXE、完整 ZIP，以及三者各自的 .minisig 和 .sha256 sidecar。
+- [独立 EXE 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.exe)；[完整便携 ZIP 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.zip)。
+- Minisign Ed25519 对 latest.json、EXE 和 ZIP 签名并在发布 job 中逐项验证；它不是 Authenticode，SmartScreen 仍可能显示未知发布者。
 
-## 更新器修复记录
+## v0.1.1 → v0.1.2 更新故障记录
 
-- PR #57 合并：修复 `PORTABLE_UPDATE_POWERSHELL` 字符串内混入 Rust 代码和损坏的 PowerShell 正则，同时改进前端显示 Tauri 错误。
-- PR #58 合并：将 `check_portable_update`、`apply_portable_update` 注册到 `tauri::generate_handler!`，并增加 handler 注册回归测试。
-- main commit：`9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`；main Windows CI run `51006977148` 与 Web CI run `51006977262` 均成功。
+- 用户从 v0.1.1 点击“下载更新”后，观察到程序目录生成了 v0.1.2 对应的 .zhi-xing-update-stage-...exe；再次打开仍是 v0.1.1，该暂存文件仍存在，未观察到 .zhi-xing-update-rollback-...exe。
+- 根据 v0.1.1 源码，暂存 EXE 是在 SHA-256 和 Minisign 签名校验通过后复制生成的；下载和资产验证链路因此已走通至暂存阶段。
+- 旧辅助脚本使用无超时的 WaitForExit() 等待旧进程退出，随后才执行 File.Replace()；旧版没有持久更新日志。
+- 以上文件状态说明没有证据表明替换已完成，但不能区分辅助进程没有启动、等待旧进程未结束或其他早期辅助流程失败。根因尚未被旧版本日志证实。
+
+## PR #64 / v0.1.3 更新器修复
+
+- 父进程退出等待改为最多 30 秒；超时记录错误并取消替换。
+- 替换 EXE 后启动新版本，通过 WaitForInputIdle(30000) 等待 Windows GUI message loop 就绪，并检查进程是否立即退出。该信号比“进程必须持续存活 20 秒”更贴近 GUI 初始化，但不等价于业务功能自检。
+- 更新辅助过程写入持久日志：%LOCALAPPDATA%\ZhiXing\updater\portable-update.log；LOCALAPPDATA 不可用时回退到 %TEMP%\ZhiXing\updater\portable-update.log。
+- 新版本启动失败时，尝试停止失败进程、恢复旧 EXE，并在安全条件下重新启动可用的旧版本。
+- 更新过程只操作 EXE、暂存文件和回滚文件，不访问 app-data。
+- CI 已对两个内嵌 PowerShell 脚本执行 AST 语法解析，并通过相关回归测试；尚不能替代真实 Windows 设备上的完整更新验收。
+
+## 首次迁移建议
+
+从 v0.1.1 或 v0.1.2 升级到 v0.1.3 时，建议采用手动替换方式，不再依赖旧版本的应用内更新器：
+
+1. 从 [v0.1.3 Release](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3) 下载独立 EXE。
+2. 完全退出知行，确认任务栏通知区域没有仍运行的知行进程。
+3. 用下载的新版 EXE 替换原来的 zhi-xing.exe。
+4. **保留 EXE 同级原有 app-data 文件夹，不要删除、覆盖、重命名或重建。**
+5. 启动后确认显示 v0.1.3、登录状态和云端数据正常。
+
+完成首次迁移后，后续版本可以使用 v0.1.3 的应用内手动更新入口；该路径仍应通过真实设备更新与失败恢复测试。
+
+## 更新器修复记录（历史）
+
+- PR #57 合并：修复 PORTABLE_UPDATE_POWERSHELL 字符串内混入 Rust 代码和损坏的 PowerShell 正则，同时改进前端显示 Tauri string / object.message 错误。
+- PR #58 合并：将 check_portable_update 与 apply_portable_update 注册到 tauri::generate_handler!，并增加 handler 注册回归测试。
+- PR #64 合并：修复旧版本更新后的 GUI 启动观察逻辑，增加辅助日志、有限进程等待和失败恢复。
+- v0.1.1 → v0.1.2 的现场故障根因尚未完全确认；v0.1.3 提供了新日志以便后续实机复现和诊断。
 
 ## 每次下载最新 main 开发便携包（仅供开发/回归，不是正式 Release）
 
@@ -143,7 +172,7 @@ $secretBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\zhi-xing-up
 - Repository secret：PORTABLE_UPDATE_SIGNING_KEY_B64，值为上面的 $secretBase64。
 - Repository variable：PORTABLE_UPDATE_PUBLIC_KEY，值为上面的 $publicKey（只放公钥的 Base64 行）。
 
-私钥只放入 GitHub Secret，并在本地离线安全备份；绝不能提交到仓库、Artifact、Release 或聊天。不要把私钥交给任何客户端。公钥可以公开；当前 v0.1.1 客户端已在构建时嵌入公钥，用于验证下载的 latest.json 和 EXE。签名私钥仅用于 GitHub Release workflow，绝不进入客户端。
+私钥只放入 GitHub Secret，并在本地离线安全备份；绝不能提交到仓库、Artifact、Release 或聊天。不要把私钥交给任何客户端。公钥可以公开；当前 v0.1.3 客户端已在构建时嵌入公钥，用于验证下载的 latest.json 和 EXE。签名私钥仅用于 GitHub Release workflow，绝不进入客户端。
 
 ### 与 Windows 发布者签名的区别
 
@@ -155,23 +184,27 @@ v0.1.0 已于 2026-12-22 发布，但其内置更新检查脚本有运行时缺�
 
 ## 应用内便携更新（Phase 2）
 
-当前分支在 Windows 桌面侧栏及移动布局“更多”菜单提供“检查更新”入口。此入口只在 Tauri 桌面环境显示，网页版不受影响。
+当前 Windows 桌面版提供由用户主动触发的手动更新入口；网页版不显示该入口，也不执行后台静默检查或静默安装。
 
 更新流程和信任边界：
 
 1. 客户端从固定 GitHub Releases 地址获取 latest.json 及其 .minisig；先使用构建时嵌入的 PORTABLE_UPDATE_PUBLIC_KEY 和固定 SHA-256 校验的 Minisign 2.0.1 工具验证清单签名，验证前不会信任清单中的下载地址。
 2. 清单必须匹配知行产品、stable 发布通道、Windows x64 / x86_64、严格 vX.Y.Z 标签和版本化 EXE 文件名；下载地址和签名地址必须与仓库 Release 固定路径完全一致。
 3. 安装前先保存当前笔记或日常记录。客户端下载 EXE 与 .minisig，分别验证 SHA-256 和 Minisign 签名；验证通过后只将 EXE 暂存到当前程序目录。
-4. 独立 PowerShell 辅助进程等待主程序退出，再通过同目录的 .NET File.Replace 原子替换 zhi-xing.exe，并保留旧 EXE。新版本启动后观察 20 秒；若进程提前退出则自动还原旧 EXE。
-5. 更新器不打开、不删除、不重命名、不复制、不覆盖 app-data。程序目录不可写、签名无效、下载中断或更新辅助进程启动失败时，不会主动替换当前 EXE。
+4. 独立 PowerShell 辅助进程等待旧主程序退出，最长 30 秒；之后通过同目录的 .NET File.Replace 原子替换 zhi-xing.exe，并保留旧 EXE。启动新版本后，使用 WaitForInputIdle(30000) 等待 Windows GUI message loop 就绪，并检查进程是否立即退出。
+5. 更新辅助进程将步骤、错误和回滚结果记录在 %LOCALAPPDATA%\ZhiXing\updater\portable-update.log；LOCALAPPDATA 不可用时写入 %TEMP%\ZhiXing\updater\portable-update.log。
+6. 若等待旧进程、替换或新版本 GUI 初始化失败，更新器会尝试停止失败的新进程、恢复旧 EXE，并在安全条件下重新启动旧版本；若回滚本身失败，日志会保留故障信息供诊断。
+7. 更新器不打开、不删除、不重命名、不复制、不覆盖 app-data。程序目录不可写、签名无效、下载中断或辅助进程启动失败时，不应主动覆盖当前 EXE。
 
-发布签名所需的 GitHub Actions 配置（当前已完成；仅在轮换密钥时调整）：
+发布签名所需的 GitHub Actions 配置已经完成（只在轮换密钥时调整）：
 
 - Repository variable：PORTABLE_UPDATE_PUBLIC_KEY，填写 Minisign 公钥文件最后一行的裸 Base64 值。它在构建时嵌入客户端，不是秘密。
 - Repository secret：PORTABLE_UPDATE_SIGNING_KEY_B64，供发布 job 对 latest.json、EXE 和 ZIP 签名；私钥不得进入客户端、仓库或聊天。
 - 设置变量后须重新构建桌面版，旧二进制不会自动获得新公钥。没有配置公钥的构建会明确禁用更新检查。
 
-当前更新入口由用户主动触发，不执行后台静默下载或后台静默安装。v0.1.1 已是正式签名 Release；用户已确认测试构建的更新检查入口正常。仍需在 Windows 10 22H2 / Windows 11 上完成实际资产下载、签名拒绝、下载中断、文件占用、原子替换、启动观察、回滚和 app-data 保留测试。
+v0.1.1 / v0.1.2 的旧辅助脚本无超时等待旧进程，且没有持久日志。用户实际反馈 v0.1.1 更新 v0.1.2 时暂存文件留在目录、未观察到 rollback 文件，重新启动仍是旧版本；现有证据不能确认旧辅助程序未启动还是卡在进程交接阶段。首次从这两个版本迁移至 v0.1.3 时应手动替换 EXE 并保留 app-data。
+
+v0.1.3 更新器的父进程等待、GUI readiness、失败恢复与日志已通过 PR / main / Release CI；尚未在 Windows 10 22H2 / Windows 11 真实用户设备完成整个下载、替换、启动、回滚和数据保留验收。WaitForInputIdle 表示 Windows GUI 输入队列已进入 idle，不代表笔记、日常记录、Supabase 会话或附件功能已经完成端到端自检。
 
 ## 与网页版互不影响的验收要求
 
@@ -187,7 +220,7 @@ v0.1.0 已于 2026-12-22 发布，但其内置更新检查脚本有运行时缺�
 
 - 桌面端 ZIP 备份的保存与恢复均已接入原生文件对话框；恢复读取由 Rust 分块执行，前端仍使用原有 `File` / ZIP inspector 与恢复引擎。尚未进行 Windows 10 真实设备验收。
 - 当前离线机制主要保护本机草稿，并不代表完整的离线知识库。
-- 当前分支包含应用内手动更新入口和独立辅助进程回滚流程；后台静默检查/下载未启用，公钥配置与真实 Windows 实机验收仍未完成，也未包含 WebView2 固定版本运行时。
+- 当前 stable v0.1.3 包含应用内手动更新入口、有限进程等待、GUI readiness、持久日志和失败回滚；后台静默检查/下载未启用。真实 Windows 实机更新与功能验收仍未完成，也未包含 WebView2 固定版本运行时。
 - Release 工作流的 Minisign Ed25519 验证不等于 Authenticode；EXE 本身仍未获得 Windows 发布者签名，可能触发 Windows SmartScreen 提示。SHA-256 只证明文件一致性，Minisign 才用于验证发行来源。
 - GitHub Actions 构建成功不等于已完成真实 Windows 10 设备验收。
 
@@ -205,7 +238,7 @@ v0.1.0 已于 2026-12-22 发布，但其内置更新检查脚本有运行时缺�
 - [x] 在独立 PR 中实现按 vX.Y.Z 标签触发的 GitHub Release 流水线、EXE/ZIP/latest.json 版本清单、SHA-256 sidecar、Minisign Ed25519 签名与发布前公钥回验；尚待 PR 合并及仓库配置签名 Secret/Variable。
 - [x] 已配置 PORTABLE_UPDATE_SIGNING_KEY_B64 Secret 和 PORTABLE_UPDATE_PUBLIC_KEY Variable；发布 job 已对正式资产签名并验签。私钥必须继续安全离线备份。
 - [x] 在便携 ZIP 使用说明中标出 `app-data` 的会话/未加密草稿敏感性，提供先备份、确认同步、时间戳改名回滚的本机重置流程，并说明文件删除不等于安全擦除。
-- [x] 当前分支实现桌面端手动更新检查、latest.json/EXE 的 Minisign 验证、SHA-256 校验、同目录暂存、独立 PowerShell 辅助进程、EXE 原子替换及 20 秒启动失败回滚；更新过程不访问 app-data。
+- [x] v0.1.1 / v0.1.2 曾实现桌面端手动更新检查、latest.json/EXE 的 Minisign 验证、SHA-256 校验、同目录暂存、独立 PowerShell 辅助进程和 EXE 原子替换；旧版采用无超时父进程等待及固定 20 秒进程存活观察，已由 v0.1.3 改进。更新过程不访问 app-data。
 - [x] 已配置 PORTABLE_UPDATE_PUBLIC_KEY 与 PORTABLE_UPDATE_SIGNING_KEY_B64；v0.1.1 已重新构建并发布，公钥嵌入客户端。
-- [ ] Windows 10 22H2 / Windows 11 实机验证正式版更新的签名拒绝、下载中断、目录不可写、更新进程退出和旧 EXE 回滚；v0.1.1 已正式发布，但完整更新生命周期尚未完成设备验收。
+- [ ] Windows 10 22H2 / Windows 11 实机验证 v0.1.3 正式版更新的签名拒绝、下载中断、目录不可写、父进程退出超时、GUI readiness、日志和旧 EXE 回滚；CI 通过不等于真实设备验收。
 - [ ] 在 Windows 10 22H2 / Windows 11 实机验证升级只替换 EXE，原有 app-data、登录状态、本机草稿和缓存完整保留；另测下载中断、文件占用、权限不足与更新失败回滚。
