@@ -11,6 +11,12 @@ type UpdateCheckResult = {
   file_name: string
 }
 
+type CachedUpdateCheck = {
+  checkedAt: number | null
+  attemptedAt: number
+  result: UpdateCheckResult | null
+}
+
 type UpdateWindow = Window & {
   __TAURI__?: {
     core?: {
@@ -18,6 +24,12 @@ type UpdateWindow = Window & {
     }
   }
 }
+
+const UPDATE_CACHE_KEY = 'zhi-xing:portable-update-check:v1'
+const UPDATE_CACHE_TTL_MS = 6 * 60 * 60 * 1000
+const UPDATE_RETRY_COOLDOWN_MS = 10 * 60 * 1000
+let memoryUpdateCache: CachedUpdateCheck | null = null
+let updateCheckInFlight: Promise<UpdateCheckResult> | null = null
 
 function getInvoke(): DesktopInvoke {
   const invoke = (window as UpdateWindow).__TAURI__?.core?.invoke
@@ -69,23 +81,100 @@ function parseUpdateResult(value: unknown): UpdateCheckResult {
   return result
 }
 
+function readCachedUpdateCheck(): CachedUpdateCheck | null {
+  let raw: string | null = null
+  try {
+    raw = window.localStorage.getItem(UPDATE_CACHE_KEY)
+  } catch {
+    // Fall back to the in-memory cache when browser storage is unavailable.
+  }
+  const source = raw ? (() => {
+    try { return JSON.parse(raw) as Partial<CachedUpdateCheck> } catch { return null }
+  })() : memoryUpdateCache
+  if (!source) return memoryUpdateCache
+
+  const attemptedAt = typeof source.attemptedAt === 'number'
+    ? source.attemptedAt
+    : typeof source.checkedAt === 'number' ? source.checkedAt : 0
+  if (!Number.isFinite(attemptedAt) || attemptedAt > Date.now() + 60_000) return null
+
+  const checkedAt = source.checkedAt === null
+    ? null
+    : typeof source.checkedAt === 'number' && Number.isFinite(source.checkedAt)
+      ? source.checkedAt
+      : null
+  if (checkedAt !== null && checkedAt > Date.now() + 60_000) return null
+
+  let result: UpdateCheckResult | null = null
+  if (source.result && typeof source.result === 'object') {
+    try {
+      result = parseUpdateResult(JSON.stringify(source.result))
+    } catch {
+      return null
+    }
+  } else if (source.result !== null && source.result !== undefined) {
+    return null
+  }
+  if (checkedAt !== null && !result) return null
+
+  const cache = { checkedAt, attemptedAt, result }
+  memoryUpdateCache = cache
+  return cache
+}
+
+function writeCachedUpdateCheck(cache: CachedUpdateCheck): void {
+  memoryUpdateCache = cache
+  try {
+    window.localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify(cache))
+  } catch {
+    // In-memory caching remains available for the current app session.
+  }
+}
+
+function requestUpdateCheck(): Promise<UpdateCheckResult> {
+  if (!updateCheckInFlight) {
+    updateCheckInFlight = (async () => {
+      const raw = await getInvoke()('check_portable_update')
+      return parseUpdateResult(raw)
+    })().finally(() => {
+      updateCheckInFlight = null
+    })
+  }
+  return updateCheckInFlight
+}
+
+function formatCheckedAt(timestamp: number): string {
+  return new Date(timestamp).toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
 export function DesktopUpdatePanel({
   onPrepareUpdate,
 }: {
   onPrepareUpdate: () => Promise<boolean>
 }) {
-  const [checking, setChecking] = useState(true)
+  const [initialCache] = useState(() => readCachedUpdateCheck())
+  const [checking, setChecking] = useState(false)
   const [applying, setApplying] = useState(false)
-  const [result, setResult] = useState<UpdateCheckResult | null>(null)
+  const [result, setResult] = useState<UpdateCheckResult | null>(initialCache?.result ?? null)
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(initialCache?.checkedAt ?? null)
   const [error, setError] = useState('')
 
   async function checkForUpdates() {
+    if (applying) return
     setChecking(true)
     setError('')
-    setResult(null)
+    writeCachedUpdateCheck({ checkedAt: lastCheckedAt, attemptedAt: Date.now(), result })
     try {
-      const raw = await getInvoke()('check_portable_update')
-      setResult(parseUpdateResult(raw))
+      const nextResult = await requestUpdateCheck()
+      const checkedAt = Date.now()
+      setResult(nextResult)
+      setLastCheckedAt(checkedAt)
+      writeCachedUpdateCheck({ checkedAt, attemptedAt: checkedAt, result: nextResult })
     } catch (checkError) {
       setError(getErrorMessage(checkError, '检查更新失败，请检查网络后重试。'))
     } finally {
@@ -94,7 +183,10 @@ export function DesktopUpdatePanel({
   }
 
   useEffect(() => {
-    void checkForUpdates()
+    const now = Date.now()
+    const cacheIsFresh = initialCache?.checkedAt !== null && initialCache?.checkedAt !== undefined && now - initialCache.checkedAt < UPDATE_CACHE_TTL_MS
+    const attemptedRecently = initialCache !== null && now - initialCache.attemptedAt < UPDATE_RETRY_COOLDOWN_MS
+    if (!cacheIsFresh && !attemptedRecently) void checkForUpdates()
   }, [])
 
   async function installUpdate() {
@@ -133,23 +225,24 @@ export function DesktopUpdatePanel({
       </div>
 
       <div className="desktop-update-panel-content">
-        {checking
-          ? <div className="desktop-update-status" role="status"><RefreshCw size={15} className="desktop-update-spin"/>正在验证官方更新清单…</div>
-          : result
-            ? <div className="desktop-update-panel-version">
-                <div className="desktop-update-panel-version-item"><span>当前版本</span><strong>{result.current_version}</strong></div>
-                <div className="desktop-update-panel-version-item"><span>最新版本</span><strong>{result.latest_version}</strong></div>
-                <p className={result.update_available ? 'desktop-update-available' : 'desktop-update-current'} role="status">
-                  {result.update_available
-                    ? <><Download size={14}/>发现新版本 {result.release_tag}</>
-                    : <><CheckCircle2 size={14}/>当前已是最新版本</>}
-                </p>
-              </div>
-            : <div className="desktop-update-status" role="status">暂时无法读取版本信息，请重新检查。</div>}
+        {result
+          ? <div className="desktop-update-panel-version">
+              <div className="desktop-update-panel-version-item"><span>当前版本</span><strong>{result.current_version}</strong></div>
+              <div className="desktop-update-panel-version-item"><span>最新版本</span><strong>{result.latest_version}</strong></div>
+              <p className={result.update_available ? 'desktop-update-available' : 'desktop-update-current'} role="status">
+                {result.update_available
+                  ? <><Download size={14}/>发现新版本 {result.release_tag}</>
+                  : <><CheckCircle2 size={14}/>当前已是最新版本</>}
+              </p>
+            </div>
+          : <div className="desktop-update-status" role="status">
+              <RefreshCw size={15} className={checking ? 'desktop-update-spin' : ''}/>
+              {checking ? '首次检查正在后台进行，其他功能可以继续使用。' : '尚未取得版本信息，可手动检查更新。'}
+            </div>}
 
         <div className="desktop-update-actions">
           <button type="button" className="desktop-update-secondary" onClick={() => void checkForUpdates()} disabled={busy}>
-            <RefreshCw size={13}/>重新检查
+            <RefreshCw size={13} className={checking ? 'desktop-update-spin' : ''}/>{checking ? '正在检查…' : lastCheckedAt ? '重新检查' : '检查更新'}
           </button>
           {result?.update_available && <button type="button" className="desktop-update-primary" onClick={() => void installUpdate()} disabled={busy}>
             <Download size={14}/>{applying ? '正在准备更新…' : '下载并安装'}
@@ -158,6 +251,10 @@ export function DesktopUpdatePanel({
       </div>
     </div>
 
+    <div className="desktop-update-panel-meta">
+      {lastCheckedAt && <span>上次成功检查：{formatCheckedAt(lastCheckedAt)}</span>}
+      {checking && result && <span><RefreshCw size={11} className="desktop-update-spin"/>正在后台刷新</span>}
+    </div>
     {error && <p className="desktop-update-error" role="alert"><AlertCircle size={14}/><span>{error}</span></p>}
 
     <div className="desktop-update-security">
