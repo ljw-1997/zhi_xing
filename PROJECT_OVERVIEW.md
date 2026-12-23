@@ -279,13 +279,16 @@ Windows x64 便携入口使用 Tauri 2 + 系统 WebView2 Evergreen Runtime，加
 截至 2026-12-21 的历史快照：便携构建仍处开发/验收阶段，GitHub Actions 生成 14 天开发 artifact，不等同于正式 Release。当前 v0.1.1 稳定版已发布，详见下方 2026-12-22 基线。Windows 实机真实登录、私有 Realtime topic、反向双端编辑、附件/TUS、原生文件对话框和 app-data 生命周期仍须验收。下载路径与发布边界见 `WINDOWS_PORTABLE.md`。
 
 
-## 当前发布与部署基线（2026-12-22）
+## 当前发布与部署基线（2026-12-23）
 
-本节记录当前正式发布基线，优先于文档中 2026-12-21 及更早的开发快照：
+本节记录当前正式发布基线，优先于文档中 2026-12-21 / 2026-12-22 及更早的开发快照：
 
-- Windows x64 便携版当前稳定版本为 [v0.1.1](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)，tag 指向 main commit `9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`。
-- v0.1.1 正式 Release 包含 EXE、完整便携 ZIP、`latest.json`，以及每项对应的 Minisign Ed25519 签名与 SHA-256 sidecar。发布 workflow 已在 GitHub Actions 中完成签名和公钥验证。
-- PR #57 修复内嵌 PowerShell 更新脚本；PR #58 注册 Tauri `check_portable_update` 和 `apply_portable_update` invoke 命令。用户已确认 v0.1.1 测试构建的“检查更新”入口正常；实际下载/替换/回滚和数据目录保留仍需 Windows 实机验收。
-- 网页生产环境使用 Cloudflare Pages：<https://zhi-xing.pages.dev/>。最新 production deployment `213cc628-0187-41a4-bf72-77768367843b` 成功部署 main / v0.1.1 commit。
-- 手机端是同一 React/Vite 前端的响应式网页布局，不是独立原生 Android / iOS 应用；真实 iOS Safari / Android Chrome 设备验收未完成。
+- Windows x64 便携版当前稳定版本为 [v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)，已正式公开发布；tag 对应 main commit 487e003c7d06554b555fe6ce54219b92150a5562。
+- PR #64 已合并，更新器新增父进程退出超时、更新日志、Windows GUI readiness 检测、失败进程停止、EXE 回滚及安全条件下的旧版本重启。
+- PR #64 的 Web CI / Windows CI、合并后 main Web CI / Windows 构建、v0.1.3 Release 构建与签名/发布均成功。具体 run IDs 见 PROJECT_PROGRESS.md。
+- v0.1.3 正式 Release 包含独立 EXE、完整便携 ZIP、latest.json，以及各自的 Minisign Ed25519 签名与 SHA-256 sidecar（共 9 项资产）。
+- v0.1.1 用户实测升级到 v0.1.2 时，暂存 EXE 留在程序目录，未观察到 rollback EXE，重启后仍为 v0.1.1。由于旧更新器没有持久日志，当前只能确认下载/签名校验后的暂存步骤已到达，无法确认辅助程序未启动或等待旧进程退出中的具体原因。
+- 从 v0.1.1 / v0.1.2 首次迁移到 v0.1.3，建议手动替换 EXE，保留现有 app-data；v0.1.3 应用内更新器的完整 Windows 实机验收仍待完成。
+- 网页生产环境使用 Cloudflare Pages：<https://zhi-xing.pages.dev/>。本次 PR #64 未更改网页前端代码；Web CI 成功不等同于 Cloudflare Pages 新部署。
+- 手机端是同一 React/Vite 前端的响应式网页布局，不是独立原生 Android / iOS 应用；真实设备验收未完成。
 - Minisign 用于客户端发行文件来源及完整性验证，不等同 Windows Authenticode；Windows 仍依赖系统 WebView2 Evergreen Runtime。
