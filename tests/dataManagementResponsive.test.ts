@@ -76,7 +76,7 @@ test('app and data dialog adds breathing room and keeps usage summary beside Sup
   assert.ok(usageSummary.includes('data-manager-usage-footnote-copy'))
   assert.doesNotMatch(usageSummary, /70% \/ 85% \/ 95% 为提醒阈值|实际额度和计费以 Supabase Usage 为准/)
 
-  const footnoteStart = styles.lastIndexOf('.data-manager-usage-footnote {')
+  const footnoteStart = styles.indexOf('.data-manager-usage-footnote {')
   const footnoteStyles = styles.slice(footnoteStart, styles.indexOf('}', footnoteStart))
   assert.ok(footnoteStyles.includes('display: flex;'))
   assert.ok(footnoteStyles.includes('flex-wrap: wrap;'))
