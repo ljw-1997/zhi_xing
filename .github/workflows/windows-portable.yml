@@ -108,21 +108,32 @@ jobs:
         shell: pwsh
         run: |
           $source = Get-Content -LiteralPath "src-tauri/src/main.rs" -Raw
-          $pattern = 'const PORTABLE_UPDATE_POWERSHELL: &str = r#"\r?\n(?<script>[\s\S]*?)\r?\n"#;'
-          $match = [regex]::Match($source, $pattern)
-          if (-not $match.Success) {
-            throw "Unable to locate the embedded portable updater PowerShell script."
+          $scriptDefinitions = @(
+            @{
+              Name = "portable-updater-validation.ps1"
+              Pattern = 'const PORTABLE_UPDATE_POWERSHELL: &str = r#"\r?\n(?<script>[\s\S]*?)\r?\n"#;'
+            },
+            @{
+              Name = "portable-update-helper-validation.ps1"
+              Pattern = 'const PORTABLE_UPDATE_HELPER_POWERSHELL: &str = r#"\r?\n(?<script>[\s\S]*?)\r?\n"#;'
+            }
+          )
+          foreach ($definition in $scriptDefinitions) {
+            $match = [regex]::Match($source, $definition.Pattern)
+            if (-not $match.Success) {
+              throw "Unable to locate embedded PowerShell script: $($definition.Name)"
+            }
+            $scriptPath = Join-Path $env:RUNNER_TEMP $definition.Name
+            [System.IO.File]::WriteAllText($scriptPath, $match.Groups["script"].Value, [System.Text.UTF8Encoding]::new($false))
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) {
+              $messages = $parseErrors | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }
+              throw "Embedded PowerShell syntax error(s) in $($definition.Name): $($messages -join '; ')"
+            }
           }
-          $scriptPath = Join-Path $env:RUNNER_TEMP "portable-updater-validation.ps1"
-          [System.IO.File]::WriteAllText($scriptPath, $match.Groups["script"].Value, [System.Text.UTF8Encoding]::new($false))
-          $tokens = $null
-          $parseErrors = $null
-          [void][System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
-          if ($parseErrors.Count -gt 0) {
-            $messages = $parseErrors | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }
-            throw "Embedded updater PowerShell syntax error(s): $($messages -join '; ')"
-          }
-          "Embedded updater PowerShell syntax check passed." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "Both embedded portable updater PowerShell scripts passed syntax validation." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
 
       - name: Assemble portable ZIP, standalone updater executable and checksums
