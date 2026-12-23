@@ -67,7 +67,7 @@ v0.1.3 正式 Release 使用 Minisign Ed25519 对清单、EXE 和 ZIP 签名，�
 
 ### 当前限制与待完成事项
 
-- **首次迁移建议**：仍在 v0.1.1 或 v0.1.2 的用户，应手动下载 v0.1.3 EXE；完全退出程序后只替换 zhi-xing.exe，保留原有 app-data。完成后启动并确认版本号、登录状态和云端数据。
+- **首次迁移建议**：仍在 v0.1.1 或 v0.1.2 的用户，应手动下载 v0.1.3 EXE；完全退出程序后只替换 zhi-xing.exe，保留原有 app-data。完成后启动并确认版本号、登录状态和云端数据。用户最近一次明确反馈的本机实例仍启动为 v0.1.1；目前尚无手动安装 v0.1.3 已完成的确认。
 - **v0.1.3 更新器真实设备验收**：CI 已解析两个内嵌 PowerShell 脚本并通过回归测试，但尚未在真实 Windows 10 22H2 / Windows 11 用户设备完整验证下载、替换、GUI readiness、失败回滚、旧版恢复和 app-data 保留。WaitForInputIdle 是 GUI 消息循环就绪信号，不等于业务功能 E2E。
 - Windows WebView 真实会话、跨端 Realtime、笔记/日常记录同步、附件标准上传、TUS 中断续传、原生 ZIP 备份恢复、中文/空格路径、非系统盘/可移动盘和长时间运行仍待设备端验收。
 - iOS Safari / Android Chrome 的触控、软键盘、窄屏、安全区和横竖屏仍待真实设备验收。
@@ -1042,5 +1042,6 @@ v0.1.3 正式 Release 使用 Minisign Ed25519 对清单、EXE 和 ZIP 签名，�
 
 ### 项目状态文档维护
 
-- [x] 更新 PROJECT_PROGRESS.md、HANDOFF.md、PROJECT_OVERVIEW.md、WINDOWS_PORTABLE.md、README.md 和 docs/windows-portable/README.txt 的当前版本、发布状态、更新器说明和待验收事项。
+- [x] 在文档分支更新 PROJECT_PROGRESS.md、HANDOFF.md、PROJECT_OVERVIEW.md、WINDOWS_PORTABLE.md、README.md 和 docs/windows-portable/README.txt 的当前版本、发布状态、更新器说明和待验收事项。
+- [x] 已说明 docs/windows-portable/README.txt 的本轮修订只会进入下一次便携包构建，不会改写已发布的 v0.1.3 ZIP。
 - [ ] 文档更新 PR 合并后，后续每次 Release 需同步维护根 README、项目进度与便携包内 README。
