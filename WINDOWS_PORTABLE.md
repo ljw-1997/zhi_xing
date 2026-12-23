@@ -242,3 +242,15 @@ v0.1.3 更新器的父进程等待、GUI readiness、失败恢复与日志已通
 - [x] 已配置 PORTABLE_UPDATE_PUBLIC_KEY 与 PORTABLE_UPDATE_SIGNING_KEY_B64；v0.1.3 正式构建已嵌入公钥并成功发布，Release 签名与公钥验签均通过。
 - [ ] Windows 10 22H2 / Windows 11 实机验证 v0.1.3 正式版更新的签名拒绝、下载中断、目录不可写、父进程退出超时、GUI readiness、日志和旧 EXE 回滚；CI 通过不等于真实设备验收。
 - [ ] 在 Windows 10 22H2 / Windows 11 实机验证升级只替换 EXE，原有 app-data、登录状态、本机草稿和缓存完整保留；另测下载中断、文件占用、权限不足与更新失败回滚。
+
+
+## 下一版本更新器改进（工作分支，尚未合并）
+
+分支 `hardening/stages-b-c-d` 正在将更新成功判据从“GUI 消息循环空闲”提升为两阶段检查：
+
+1. helper 替换 EXE 后等待 `WaitForInputIdle(30000)`，只用于确认 GUI 消息循环已启动。
+2. 新应用通过 Tauri IPC 创建同目录的一次性 ready marker；登录会话已解析且工作区首次云端列表加载成功后发送。未登录时登录入口完成挂载后发送。
+3. helper 最多等待 90 秒收取 marker，再观察新进程 10 秒；两项均通过后才删除 rollback EXE。超时或进程提前退出进入回滚。
+4. 仅操作 EXE、stage、rollback 和 ready marker，不读取或修改 `app-data`。
+
+这项改动当前还在工作分支，不是已发布的 v0.1.3 行为。PR CI 和 Windows 10 22H2 / Windows 11 真机验收完成前，不应把该版本描述为已通过完整自动更新验证。
