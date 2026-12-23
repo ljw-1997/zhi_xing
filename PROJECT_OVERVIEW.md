@@ -293,3 +293,22 @@ Windows x64 便携入口使用 Tauri 2 + 系统 WebView2 Evergreen Runtime，加
 - 网页生产环境使用 Cloudflare Pages：<https://zhi-xing.pages.dev/>。本次 PR #64 未更改网页前端代码；Web CI 成功不等同于 Cloudflare Pages 新部署。
 - 手机端是同一 React/Vite 前端的响应式网页布局，不是独立原生 Android / iOS 应用；真实设备验收未完成。
 - Minisign 用于客户端发行文件来源及完整性验证，不等同 Windows Authenticode；Windows 仍依赖系统 WebView2 Evergreen Runtime。
+
+
+## 2026-12-23 — 稳定性改进设计补充（工作分支，尚未合并）
+
+### Windows portable update readiness
+
+更新成功分为 GUI message-loop ready 与 application ready 两层。Tauri 前端通过受限 IPC 创建与当前 EXE 同目录、名称/令牌均经过校验的一次性 marker；辅助进程在 90 秒内等待 marker，再观察进程稳定 10 秒。只有全部满足才清除 rollback EXE；失败路径继续保留回滚机制。应用就绪信号不触碰 portable `app-data`。
+
+### Cloud backup restore journal
+
+新增 `backup_restore_jobs` 作为每用户唯一恢复任务。任务从附件上传开始写入云端，状态由 `uploading` 推进到 `committing`、`committed` 或 `cleanup-only`。所有路径仍限定在当前用户的 Storage 前缀；云端任务由相同用户 JWT 经 RLS 访问。上传中断需明确确认原设备已停止后再清理；数据库已提交状态可以在另一个客户端续接 Storage 拷贝/清理。重试遇到目标文件已存在时，优先校验已记录的 SHA-256。
+
+生产迁移：`20261223052437_backup_restore_jobs`、`20261223052547_allow_uploading_backup_restore_job_status`。这两条迁移只增加恢复任务元数据和 RLS，不改变知识库/日常记录结构或现有附件对象。
+
+### Realtime reconnect and web hardening
+
+private Broadcast 重新订阅成功及页面从后台恢复到前台时，前端进行笔记列表和日常记录对账；若活动笔记有未保存编辑且云端版本已变化，保留本地快照并提示冲突。Cloudflare Pages `_headers` 增加仅允许当前 Supabase 项目的 CSP，Dependabot 增加 Cargo 周期更新。
+
+以上修改位于 `hardening/stages-b-c-d`，尚未合并 main；Web/Windows CI 与真实端到端验收状态须以 PR 的实际检查结果更新。
