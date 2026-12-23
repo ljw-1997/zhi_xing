@@ -16,7 +16,7 @@
 - **范围与费用：** 按要求跳过阶段 A，未触碰此前审计提到的外部对象。没有新增付费 SaaS、付费测试平台、代码签名证书或监控服务；继续使用现有 GitHub、Cloudflare Pages 和 Supabase，实际用量仍受各自现有套餐配额/限制约束。阶段 D 的大型组件拆分、ZIP 流式内存优化等 P2 工作尚未实施。
 
 
-## 当前权威状态（2026-12-23；优先于下方历史阶段快照）
+## 阶段 B-D 实施详情（历史摘要；当前验证状态以上方权威状态为准）
 
 ## 2026-12-23 — 稳定性改进工作分支（尚未合并）
 
@@ -49,7 +49,7 @@
 ### 验证边界与费用
 
 - 两条 Supabase migration 已在现有项目应用并核对 migration history、列、RLS、策略、表权限和触发器属性；没有修改既有笔记、日常记录或 Storage 对象。
-- 最新 head `5361d04b446b2a61538ae776314a729a6b37481a` 的 Web CI #90（ID `51263080247`）和 Windows CI #173（ID `51263080269`）均已成功；Windows runner 四种 updater 进程级生命周期模拟、PowerShell 语法、便携打包及签名 smoke test 均通过。完整日志与设备验收边界见 `WINDOWS_DEVICE_ACCEPTANCE.md`。
+- 最新 head `5361d04b8ccef2524c29ea9db3c86329232e52a7` 的 Web CI #90（ID `51263080247`）和 Windows CI #173（ID `51263080269`）均已成功；Windows runner 四种 updater 进程级生命周期模拟、PowerShell 语法、便携打包及签名 smoke test 均通过。完整日志与设备验收边界见 `WINDOWS_DEVICE_ACCEPTANCE.md`。
 - `WINDOWS_DEVICE_ACCEPTANCE.md` 记录 runner 模拟覆盖范围及仍待 Windows 10/11 真机、Web ↔ Windows 双设备、TUS/ZIP 恢复和移动设备验收的步骤。runner 模拟不替代真实设备 E2E。
 - 本阶段不引入新托管服务、付费测试平台、付费监控或代码签名证书。Supabase 恢复任务只占用现有项目的少量行和 API 请求，仍受当前套餐既有配额约束。
 
