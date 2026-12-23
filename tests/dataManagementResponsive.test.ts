@@ -32,3 +32,33 @@ test('app and data dialog presents vertical cards with right-aligned actions', a
   assert.ok(mobileLayout.includes('grid-template-columns: 36px minmax(0, 1fr)'))
   assert.ok(mobileLayout.includes('justify-self: end'))
 })
+
+
+test('all app and data dialog action buttons use one readable font size', async () => {
+  const styles = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8')
+  const dialog = await readFile(new URL('../src/modules/knowledge/components/DataManagementDialog.tsx', import.meta.url), 'utf8')
+  const updatePanel = await readFile(new URL('../src/modules/knowledge/components/DesktopUpdateDialog.tsx', import.meta.url), 'utf8')
+  const typographyRule = styles.lastIndexOf('/* App/data manager v6: consistent action button typography */')
+  const responsiveOverride = styles.lastIndexOf('@media (max-width: 520px)')
+  assert.ok(typographyRule > responsiveOverride, 'shared button typography must override mobile-specific button sizes')
+  assert.match(styles.slice(typographyRule), /\\.data-manager-dialog \\.data-manager-body :is\\(button, \\.data-manager-file\\) \\{\\s*font-size: 13px;/)
+  assert.match(dialog, /data-manager-danger-button/)
+  assert.match(dialog, /data-manager-cleanup-actions/)
+  assert.match(updatePanel, /desktop-update-actions/)
+})
+
+test('v0.1.2 application versions are synchronized across release manifests', async () => {
+  const [packageJson, packageLock, cargoToml, cargoLock, tauriConfig] = await Promise.all([
+    readFile(new URL('../package.json', import.meta.url), 'utf8').then(JSON.parse),
+    readFile(new URL('../package-lock.json', import.meta.url), 'utf8').then(JSON.parse),
+    readFile(new URL('../src-tauri/Cargo.toml', import.meta.url), 'utf8'),
+    readFile(new URL('../src-tauri/Cargo.lock', import.meta.url), 'utf8'),
+    readFile(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8').then(JSON.parse),
+  ])
+  assert.equal(packageJson.version, '0.1.2')
+  assert.equal(packageLock.version, '0.1.2')
+  assert.equal(packageLock.packages[''].version, '0.1.2')
+  assert.match(cargoToml, /^version = "0\\.1\\.2"$/m)
+  assert.match(cargoLock, /name = "zhi-xing"\\nversion = "0\\.1\\.2"/)
+  assert.equal(tauriConfig.version, '0.1.2')
+})
