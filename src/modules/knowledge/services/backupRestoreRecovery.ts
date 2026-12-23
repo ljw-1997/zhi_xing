@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isSafeRelativePath } from './backupValidation.ts'
 
-export type BackupStorageRecoveryStatus = 'committing' | 'committed' | 'cleanup-only'
+export type BackupStorageRecoveryStatus = 'uploading' | 'committing' | 'committed' | 'cleanup-only'
 
 export type BackupStorageRecoveryFile = {
   relativePath: string
   sizeBytes: number
+  sha256?: string
 }
 
 export type BackupStorageRecovery = {
@@ -41,7 +42,7 @@ export function isBackupStorageRecovery(
     typeof recovery.stagePrefix !== 'string' ||
     !recovery.stagePrefix.startsWith(expectedUserId + '/.zhi-xing-stage-') ||
     !/^[0-9a-f-]{36}$/i.test(recovery.stagePrefix.slice((expectedUserId + '/.zhi-xing-stage-').length)) ||
-    !['committing', 'committed', 'cleanup-only'].includes(String(recovery.status)) ||
+    !['uploading', 'committing', 'committed', 'cleanup-only'].includes(String(recovery.status)) ||
     !Number.isSafeInteger(recovery.createdAt) ||
     !Array.isArray(recovery.files) ||
     recovery.files.length > MAX_RECOVERY_FILES ||
@@ -58,6 +59,7 @@ export function isBackupStorageRecovery(
       !isSafeRelativePath(file.relativePath) ||
       !Number.isSafeInteger(file.sizeBytes) ||
       file.sizeBytes <= 0 ||
+      (file.sha256 !== undefined && (typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256))) ||
       relativePaths.has(file.relativePath)
     ) return false
     relativePaths.add(file.relativePath)
@@ -158,6 +160,30 @@ export async function readBackupStorageRecovery(
   }
   cacheBackupStorageRecovery(recovery, userId)
   return recovery
+}
+
+export async function createBackupStorageRecovery(
+  client: SupabaseClient,
+  recovery: BackupStorageRecovery,
+): Promise<void> {
+  if (!isBackupStorageRecovery(recovery, recovery.userId)) {
+    throw new Error('备份附件恢复任务记录无效，已中止以保护现有数据。')
+  }
+  const { error } = await client.from('backup_restore_jobs').insert({
+    user_id: recovery.userId,
+    stage_prefix: recovery.stagePrefix,
+    files: recovery.files,
+    original_paths: recovery.originalPaths,
+    status: recovery.status,
+    created_at: new Date(recovery.createdAt).toISOString(),
+  })
+  if (error?.code === '23505') {
+    throw new Error('该账号已有一项备份恢复任务，可能正在另一台设备上运行。请先检查并处理现有任务。')
+  }
+  if (error) {
+    throw new Error('无法在云端创建附件恢复任务：' + error.message)
+  }
+  cacheBackupStorageRecovery(recovery, recovery.userId)
 }
 
 export async function writeBackupStorageRecovery(
