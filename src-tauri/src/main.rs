@@ -885,7 +885,7 @@ fn validate_portable_update_ready_target(executable: &Path, ready_path: &Path) -
         .and_then(|name| name.strip_suffix(".token"))
         .ok_or_else(|| "更新就绪标记文件名无效。".to_string())?;
     if nonce.is_empty()
-        || !nonce.bytes().all(|byte| byte.is_ascii_digit() || byte == b'-')
+        || !nonce.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
     {
         return Err("更新就绪标记文件名无效。".to_string());
     }
@@ -1089,7 +1089,7 @@ mod tests {
     #[test]
     fn updater_readiness_marker_must_be_next_to_the_executable_and_use_a_nonce_name() {
         let executable = PathBuf::from(r"C:\知行\zhi-xing.exe");
-        let valid = PathBuf::from(r"C:\知行\.zhi-xing-update-ready-123-456.token");
+        let valid = PathBuf::from(r"C:\知行\.zhi-xing-update-ready-123-abcdef0123456789.token");
         let outside = PathBuf::from(r"C:\Temp\.zhi-xing-update-ready-123-456.token");
         let malformed = PathBuf::from(r"C:\知行\ready.token");
 
