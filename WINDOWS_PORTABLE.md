@@ -253,4 +253,4 @@ v0.1.3 更新器的父进程等待、GUI readiness、失败恢复与日志已通
 3. helper 最多等待 90 秒收取 marker，再观察新进程 10 秒；两项均通过后才删除 rollback EXE。超时或进程提前退出进入回滚。
 4. 仅操作 EXE、stage、rollback 和 ready marker，不读取或修改 `app-data`。
 
-这项改动当前还在工作分支，不是已发布的 v0.1.3 行为。PR CI 和 Windows 10 22H2 / Windows 11 真机验收完成前，不应把该版本描述为已通过完整自动更新验证。
+这项改动当前还在工作分支，不是已发布的 v0.1.3 行为。基线 CI 已通过；本 PR 另加了 Windows runner 进程级模拟（正常 ready、错误令牌、ready 超时、稳定窗口内退出及 app-data 保留），最新 Windows CI 结果以 PR checks 为准。即使模拟通过，也仍需按 `WINDOWS_DEVICE_ACCEPTANCE.md` 在 Windows 10 22H2 / Windows 11 真机验证真实 Tauri/WebView2 更新生命周期。
