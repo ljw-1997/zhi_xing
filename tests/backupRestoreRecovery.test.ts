@@ -54,3 +54,14 @@ test('refuses malformed persisted recovery data rather than discarding it', () =
   assert.throws(() => parseBackupStorageRecovery(JSON.stringify({ ...validRecovery(), userId: 'wrong' }), userId), /记录无效/)
   assert.equal(parseBackupStorageRecovery(null, userId), null)
 })
+
+
+test('accepts interrupted upload recovery and validates optional SHA-256 descriptors', () => {
+  const uploading = { ...validRecovery(), status: 'uploading' as const }
+  uploading.files[0].sha256 = 'a'.repeat(64)
+  assert.equal(isBackupStorageRecovery(uploading, userId), true)
+  assert.equal(parseBackupStorageRecovery(JSON.stringify(uploading), userId)?.status, 'uploading')
+
+  const invalidHash = { ...uploading, files: [{ ...uploading.files[0], sha256: 'not-a-hash' }] }
+  assert.equal(isBackupStorageRecovery(invalidHash, userId), false)
+})
