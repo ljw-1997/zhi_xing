@@ -1,13 +1,14 @@
 # 设备级验收计划（PR #66）
 
-> **CI 状态已更新（2026-12-23）：** 最近一次代码验证提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7` 的 Web CI #90 和 Windows CI #173 均成功。Windows runner 四种 updater 模拟、PowerShell AST、打包、校验和与 Minisign smoke test 均通过。当前下方真实设备 E2E 检查仍未执行；不要将 runner 模拟当成真实 Tauri/WebView2 或两设备验收。
+> **合并后 CI 状态（2026-12-23）：** PR #66 已合并，main commit `45cd081255aa94dfa8682f510f5cc3a51a4e4a76` 的 [Web CI](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639924) 与 [Windows CI](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639927) 均成功。Windows runner 四种 updater 模拟、PowerShell AST、打包、SHA-256 与 Minisign smoke test 均通过。下方真实设备 E2E 仍未执行；不要将 runner 模拟当成真实 Tauri/WebView2 或两设备验收。
 
 本文将 CI、Windows runner 进程级集成测试与真实用户设备 E2E 分开记录。CI 通过不自动表示真实 WebView2、Supabase 会话或两台设备已验收。
 
 ## 当前范围
 
-- 工作分支：`hardening/stages-b-c-d`
-- PR：[ #66 — hardening: improve updater, restore recovery and realtime resilience ](https://github.com/ljw-1997/zhi_xing/pull/66)
+- 当前生产分支：`main`
+- PR：[ #66 — hardening: improve updater, restore recovery and realtime resilience ](https://github.com/ljw-1997/zhi_xing/pull/66)（已合并）
+- 合并提交：`45cd081255aa94dfa8682f510f5cc3a51a4e4a76`
 - 本轮新增的 Windows runner 集成测试：`scripts/test-portable-updater-integration.ps1`
 - 新测试执行真实 Windows PowerShell、`System.IO.File.Replace`、Windows GUI message loop 和子进程启动；通过临时 WinForms 程序模拟新 EXE，不使用生产 EXE、生产更新清单或真实用户目录。
 
@@ -70,8 +71,8 @@
 
 | 环境 / 项目 | 状态 | 记录 |
 |---|---|---|
-| Web CI | 通过，head `5361d04`，run #90 | [run 51263080247](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) |
-| Windows build / package | 通过，代码验证 SHA `5361d04`，run #173 | [run 51263080269](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) |
+| Web CI（合并后） | 通过，head `45cd081` | [run 51268639924](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639924) |
+| Windows build / package（合并后） | 通过，head `45cd081` | [run 51268639927](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639927) |
 | Windows runner updater simulation | 已通过（4 种场景；app-data 哨兵保留） | Windows #173 的生命周期集成步骤成功 |
 | Windows 10 22H2 真机 | 待设备验收 | 真实 Tauri/WebView2 |
 | Windows 11 真机 | 待设备验收 | 真实 Tauri/WebView2 |
@@ -79,4 +80,4 @@
 | TUS / ZIP 跨设备恢复 | 待设备验收 | 使用测试账号和测试对象 |
 | iOS Safari / Android Chrome | 待设备验收 | 真实移动设备 |
 
-阶段 A 仍按要求跳过。本文件不会触发 Release、不会合并 PR，也不会创建新的 Supabase 项目或外部付费服务。
+阶段 A 仍按要求跳过。本文件记录设备验收，不代表真实设备 E2E 已完成；Release 发布须由通过审查的 v0.1.4 版本提交和正式 tag 工作流完成。

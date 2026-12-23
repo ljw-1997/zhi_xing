@@ -71,9 +71,9 @@
 ## 入口与正式发布
 
 - 网页版与手机浏览器版：<https://zhi-xing.pages.dev/>。手机端使用同一响应式网页，不需要单独发布；当前网页生产托管为 Cloudflare Pages。
-- Windows x64 便携桌面版：**v0.1.3 stable**，采用 Tauri 2 + WebView2，复用 React/Vite 前端和现有 Supabase 云端数据。
+- Windows x64 便携桌面版：当前已公开 stable 仍为 **v0.1.3**。PR #66 已合并；`release/v0.1.4-version-bump` 正在准备 v0.1.4 版本元数据，正式 Release 尚未发布。
 - [GitHub Release v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)：正式发布，包含独立 EXE、完整便携 ZIP、latest.json，以及各自对应的 Minisign Ed25519 签名和 SHA-256 sidecar（共 9 项资产）。
-- [PR #64 更新器修复](https://github.com/ljw-1997/zhi_xing/pull/64) 已合并至 main；Web CI、Windows CI 和正式 Release 签名/发布流程均成功。
+- [PR #66 稳定性改进](https://github.com/ljw-1997/zhi_xing/pull/66) 已合并至 main（合并提交 `45cd081255aa94dfa8682f510f5cc3a51a4e4a76`）；合并后的 [Web CI](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639924) 与 [Windows CI](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639927) 均成功。Windows 10/11 真机更新与回滚 E2E 仍待验收。
 
 ### Windows 下载
 

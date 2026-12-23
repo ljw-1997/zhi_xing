@@ -1,19 +1,12 @@
-# 知行 Windows 便携版
-
-> **最新更新（2026-12-23）：** PR #66 最近一次代码验证提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7`；后续只追加文档同步提交，尚未合并。最新 [Windows CI #173](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) 和 [Web CI #90](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) 均成功。新增 runner 集成测试已覆盖正常 ready、令牌错误、ready 超时及稳定窗口内退出四种情形，并检查 app-data 哨兵不变；生产 helper 临时脚本现以 UTF-8 BOM 写入以兼容 Windows PowerShell 5.1。该 CI 仍不替代 Windows 10/11 真机更新与回滚验收。PR #66 的正式签名/发布 job 按 pull_request 条件跳过，本轮没有创建新 Release；稳定版仍为 v0.1.3。
-
-> 当前权威状态：2026-12-23。当前 stable 为 v0.1.3；PR #64 已合并。此处优先于下方历史开发快照和旧阶段说明。
+> **最新更新（2026-12-23）：** PR #66 已合并至 main，合并提交为 `45cd081255aa94dfa8682f510f5cc3a51a4e4a76`。合并后的 [Web CI](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639924) 和 [Windows CI](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639927) 均成功。阶段 B-D 稳定性改进已进入 main；真实 Windows 10/11 更新与回滚、双设备同步和恢复场景仍待实机验收。当前已公开 stable 仍为 v0.1.3；v0.1.4 版本号升级正在独立分支准备，尚未创建正式 Release。
 
 ## 当前稳定版本：v0.1.3
 
-- 正式 Release：[知行 Windows 便携版 v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)。
-- 当前 `main` HEAD：`58339430fe96ac52515eb2940efd8fb490fa54e2`；v0.1.3 是此前已发布的正式版本，PR #66 不会改写该 tag 或现有 Release 资产。
-- PR #64：[更新器启动检测与失败恢复修复](https://github.com/ljw-1997/zhi_xing/pull/64)，已合并。
-- v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建和签名/发布 job 均成功。
-- PR Web CI / Windows CI：[51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320) / [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310)，均成功；合并后 main Web CI / Windows 构建：[51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266) / [51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455)，均成功。
-- Release 共 9 项资产：latest.json、独立 EXE、完整 ZIP，以及三者各自的 .minisig 和 .sha256 sidecar。docs/windows-portable/README.txt 的本轮源文档更新将在后续便携包构建时进入 ZIP；不会改写已发布的 v0.1.3 资产。
+- 正式 Release：[知行 Windows 便携版 v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)；v0.1.3 资产不会被覆盖。
+- PR #66 合并提交：[`45cd081`](https://github.com/ljw-1997/zhi_xing/commit/45cd081255aa94dfa8682f510f5cc3a51a4e4a76)。
+- 合并后 Web CI：[run 51268639924](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639924)；Windows 构建与 updater 集成测试：[run 51268639927](https://github.com/ljw-1997/zhi_xing/actions/runs/51268639927)；两者均成功。
+- v0.1.3 Release 包含 latest.json、独立 EXE、完整 ZIP，以及三者各自的 .minisig 与 .sha256 sidecar。正式更新使用 Minisign Ed25519 验证来源；这不是 Windows Authenticode。
 - [独立 EXE 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.exe)；[完整便携 ZIP 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.zip)。
-- Minisign Ed25519 对 latest.json、EXE 和 ZIP 签名并在发布 job 中逐项验证；它不是 Authenticode，SmartScreen 仍可能显示未知发布者。
 
 ## v0.1.1 → v0.1.2 更新故障记录
 
