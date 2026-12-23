@@ -1,78 +1,85 @@
 # 项目实施进度
 
-最后更新：2026-12-22（Asia/Singapore）
+最后更新：2026-12-23（Asia/Singapore）
 
-## 当前权威状态（2026-12-22，优先于下方历史阶段快照）
+## 当前权威状态（2026-12-23；优先于下方历史阶段快照）
 
 ### 总体结论
 
-知行已从最初的单用户知识库原型发展为包含知识库、日常记录、云端同步/冲突保护、离线草稿、附件与备份恢复、响应式手机网页，以及 Windows 便携桌面入口的个人信息管理应用。当前正式 Windows 版本为 **v0.1.1**；网页生产环境已部署到与该版本相同的 main 提交。
+知行已具备知识库、日常记录、云端同步与冲突保护、离线草稿、附件、ZIP 备份/恢复、响应式手机网页，以及 Windows x64 Tauri 便携桌面入口。当前 Windows 正式稳定版为 **v0.1.3**。PR #64 已合并，更新器的启动检测、失败恢复和诊断能力已改进；但 v0.1.3 的真实 Windows 设备端到端更新验收仍未完成，不能把 CI 通过等同于用户设备上的完整更新成功。
 
-- 仓库：[`ljw-1997/zhi_xing`](https://github.com/ljw-1997/zhi_xing)，生产分支 `main`。
-- 当前 main / v0.1.1 tag target：`9c90a3ec897b6b85f99bbcacc749b45fda29bc7f`。
-- 正式 Windows Release：[`v0.1.1`](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1)，已公开发布，不是开发 Artifact。
-- 网页生产站点：<https://zhi-xing.pages.dev/>，由 Cloudflare Pages 托管。
-- 手机入口：同一生产网址的响应式网页，与桌面浏览器共用前端代码；没有独立 Android APK / iOS IPA 或应用商店发布流水线。
-- 后端：继续使用现有 Supabase 项目，承担 Auth、PostgreSQL、Storage 和 Realtime；未因 v0.1.1 更新器修复而变更生产数据库或用户数据。
+- 仓库：ljw-1997/zhi_xing，生产分支 main。
+- 当前 main：[487e003c7d06554b555fe6ce54219b92150a5562](https://github.com/ljw-1997/zhi_xing/commit/487e003c7d06554b555fe6ce54219b92150a5562)。
+- 更新器修复 [PR #64](https://github.com/ljw-1997/zhi_xing/pull/64) 已于 2026-12-23 squash merge；合并提交即当前 main head。
+- 最新 Windows 正式 Release：[v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)，已公开发布，包含 9 个资产。
+- v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建与签名/发布两个 job 均成功。
+- PR #64 CI：[Web 51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320) 与 [Windows 51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310) 均成功。
+- 合并后 main CI：[Web 51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266) 与 [Windows 51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455) 均成功；main 的签名发布 job 按非 tag 构建预期跳过。
+- 网页生产站点：<https://zhi-xing.pages.dev/>，由 Cloudflare Pages 托管。本次核验确认 Web CI 成功，不据此声称 Cloudflare Pages 已执行新的生产部署。
+- 手机入口：同一生产网址的响应式网页，没有独立 Android APK / iOS IPA 发布流水线。
+- 后端：继续使用现有 Supabase 项目；PR #64 / v0.1.3 未新增 Supabase migration，也没有修改生产数据库、RLS、Storage policy、Realtime policy 或用户数据。
 
 ### 从工程启动至今的主要里程碑
 
-1. **基础工程与身份接入（2026-12-17 起）**：建立 React + TypeScript + Vite 工程、Supabase Auth、个人账号模式、初始 profiles / RLS / 私有附件桶和 GitHub Actions 自动构建。早期网页曾使用 GitHub Pages，随后迁移为 Cloudflare Pages；当前唯一生产网页托管是 Cloudflare Pages。
-2. **知识库核心**：建立文件夹与笔记数据模型及 owner-scoped RLS；完成 CRUD、搜索、收藏、标签、归档/恢复、文件夹重命名、Tiptap 富文本、自动保存、版本号乐观锁和冲突提示。
-3. **离线、附件与数据安全**：加入按用户/笔记隔离的 IndexedDB 本机草稿；私有附件和正文内嵌图片/文件；50 MiB 单文件限制；大于 6 MiB 使用 TUS 分块续传；ZIP 备份、SHA-256 校验、恢复预览、覆盖恢复、数据重置与容量统计。
-4. **工作台与移动体验**：经过多个 Stage 的编辑器生命周期、单实例 toolbar/contenteditable、滚动/吸顶、状态栏、弹窗式大屏编辑和窄屏布局迭代；手机端采用单视图、文件抽屉、列表/搜索/更多入口，桌面端保留双栏工作台。
-5. **日常记录和生产权限加固（2026-12-20）**：新增每日一条的日常记录模块，支持月历、自动保存、版本冲突保护、IndexedDB 草稿及 ZIP v2 备份兼容；生产数据库收紧 API 表权限，并使用按用户授权的私有 Realtime Broadcast，事件只携带元数据。
-6. **Windows 便携桌面版（2026-12-21 起）**：新增 Tauri 2 + WebView2 外壳，共用 React/Vite 前端和 Supabase 云端数据；桌面会话、缓存和草稿与浏览器隔离；增加专用 `app-data`、受限 Rust IPC、原生 ZIP 保存/恢复、版本化便携包、manifest、SHA-256 和独立 Windows CI。
-7. **正式发布和更新器修复（2026-12-22）**：先发布 v0.1.0，随后发现内嵌 PowerShell 更新脚本运行时损坏，以及 Tauri 更新命令未注册。PR #57 修复脚本/错误呈现，PR #58 将 `check_portable_update` 与 `apply_portable_update` 注册到 Tauri invoke handler 并增加回归测试。最终发布 v0.1.1，修复后的“检查更新”已由用户在 Windows 测试构建上确认可正常运行。
+1. **基础工程与身份接入（2026-12-17 起）**：建立 React + TypeScript + Vite、Supabase Auth、个人账号模式、初始 profiles / RLS / 私有附件桶和 GitHub Actions。网页生产托管从早期 GitHub Pages 迁移为 Cloudflare Pages。
+2. **知识库核心**：完成文件夹、笔记 CRUD、搜索、收藏、标签、归档/恢复、Tiptap 富文本、自动保存、版本号乐观锁和冲突提示。
+3. **离线、附件与数据安全**：加入按用户/笔记隔离的 IndexedDB 草稿、私有附件及正文媒体、50 MiB 单文件限制、大于 6 MiB 的 TUS 分块续传、ZIP 备份/恢复、SHA-256 校验、恢复预览、覆盖恢复、数据重置与容量统计。
+4. **工作台与移动体验**：完成编辑器生命周期、单实例 toolbar/contenteditable、滚动/吸顶、状态栏、弹窗式大屏编辑和窄屏布局迭代；手机端采用单视图、文件抽屉、列表/搜索/更多入口，桌面端保留双栏工作台。
+5. **日常记录和生产权限加固（2026-12-20）**：增加每日一条的日常记录、月历、自动保存、冲突保护、IndexedDB 草稿及 ZIP v2 兼容；收紧生产数据库 API 权限，并使用按用户授权的私有 Realtime Broadcast。
+6. **Windows 便携桌面版（2026-12-21 起）**：增加 Tauri 2 + WebView2 外壳，共用 React/Vite 前端和 Supabase 云端数据；桌面会话、缓存和草稿与浏览器隔离；增加专用 app-data、受限 Rust IPC、原生 ZIP 保存/恢复、版本化便携包、manifest、SHA-256、Minisign Ed25519 签名和独立 Windows CI。
+7. **v0.1.1 / v0.1.2 发布与旧更新器问题（2026-12-22 至 2026-12-23）**：v0.1.1 与 v0.1.2 均已正式发布。用户实际从 v0.1.1 触发 v0.1.2 更新时，确认程序目录产生了 .zhi-xing-update-stage-...exe；该文件之后仍留在目录，未观察到对应 rollback 文件，重新打开应用仍为 v0.1.1。旧源码是在 SHA-256 与 Minisign 验证通过后才复制生成暂存文件，因此下载/校验阶段已经走通；但旧更新器没有持久日志，现有证据不足以区分辅助进程未启动、等待旧进程退出或其他早期辅助流程失败。
+8. **PR #64 与 v0.1.3（2026-12-23）**：增加父进程退出超时、持久日志、Windows GUI message-loop readiness 检测、失败后停止新进程、恢复旧 EXE，并在安全条件下重新启动旧版本。版本元数据统一为 0.1.3；PR #64 合并后 main / Web CI / Windows CI 成功；v0.1.3 正式 Release 已发布并完成签名验签。
 
 ### 当前发布与部署核验
 
 | 项目 | 已核实结果 |
 |---|---|
-| v0.1.1 tag | 指向 main 提交 `9c90a3ec897b6b85f99bbcacc749b45fda29bc7f` |
-| PR #57 | 已合并；修复嵌入 PowerShell 脚本、校验正则及前端错误信息 |
-| PR #58 | 已合并；注册两个便携更新命令并增加 handler 回归断言 |
-| main Windows CI | [run 51006977148](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977148)，成功 |
-| main Web CI | [run 51006977262](https://github.com/ljw-1997/zhi_xing/actions/runs/51006977262)，成功 |
-| v0.1.1 Windows Release workflow | [run 51010015481](https://github.com/ljw-1997/zhi_xing/actions/runs/51010015481)，成功 |
-| 正式签名/发布 job | `Sign and verify release assets` 与 `Publish verified GitHub Release` 均成功 |
-| Release 资产 | 9 项：latest.json、EXE、ZIP，以及三者各自的 Minisign 签名和 SHA-256 sidecar |
-| Cloudflare Pages | production deployment `213cc628-0187-41a4-bf72-77768367843b`，状态 success，source commit 与 main / v0.1.1 一致 |
+| main | 487e003c7d06554b555fe6ce54219b92150a5562 |
+| PR #64 | 已合并；[PR 页面](https://github.com/ljw-1997/zhi_xing/pull/64) |
+| PR Web CI / Windows CI | [51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320) / [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310)，均成功 |
+| main Web CI / Windows 构建 | [51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266) / [51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455)，均成功 |
+| v0.1.3 Release | [Release 页面](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)；[workflow 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，构建和签名/发布 job 均成功 |
+| Release 资产 | 9 项：latest.json、EXE、ZIP，以及三者对应的 Minisign 签名和 SHA-256 sidecar |
+| 网页入口 | [zhi-xing.pages.dev](https://zhi-xing.pages.dev/)，Cloudflare Pages |
 
-v0.1.1 正式 Release 使用 Minisign Ed25519 对 `latest.json`、EXE 和 ZIP 签名，并在发布 job 中逐项验签。该签名不是 Windows Authenticode；EXE 仍可能触发 SmartScreen 未知发布者提示。
+v0.1.3 正式 Release 使用 Minisign Ed25519 对清单、EXE 和 ZIP 签名，并在发布流程中逐项验签。该签名不是 Windows Authenticode；EXE 仍可能触发 SmartScreen 未知发布者提示。
 
 ### 已实现的产品能力
 
-- 个人账号登录；公开注册关闭；云端笔记/文件夹及日常记录。
+- 个人账号登录；关闭公开注册；云端笔记、文件夹和日常记录。
 - Tiptap 富文本、颜色/高亮/链接/对齐/列表/引用/代码/分隔线、正文图片与附件。
 - 自动保存、手动保存、快捷键、乐观锁、冲突保护、私有 Realtime 通知。
 - IndexedDB 本机离线草稿和人工确认恢复；本机草稿不跨设备同步，也未由应用加密。
 - 私有附件、签名 URL、ZIP/TXT/Office 等格式支持、TUS 大文件续传。
 - 完整 ZIP 备份、manifest/SHA-256 校验、恢复预览、覆盖恢复、双重确认重置和空间用量提示。
-- PC / 手机响应式工作台；另有 Windows x64 Tauri 便携桌面版与应用内手动更新检查。
-- Windows 便携目录包含独立 `app-data`；升级时应保留该目录。桌面版依赖系统 WebView2 Evergreen Runtime，不随包内置。
+- PC / 手机响应式网页，以及 Windows x64 Tauri 便携桌面版。
+- Windows 应用内手动更新：签名清单校验、EXE SHA-256 / Minisign 验证、同目录暂存、独立 PowerShell 辅助进程、原子替换、启动检测和失败恢复。
+- Windows 便携目录包含独立 app-data；升级时必须保留该目录。桌面版依赖系统 WebView2 Evergreen Runtime，不随包内置。
 
-### 已确认的用户验收与边界
+### v0.1.1 → v0.1.2 更新故障：观察事实与判断边界
 
-- 用户报告 Windows 便携测试构建可以启动、登录并检查既有云端数据。
-- 用户随后报告 v0.1.1 测试构建打开“检查更新”已正常；该反馈证明检查/清单读取链路可用，但**不等同于已完成正式 EXE 下载、替换、重启、失败回滚及 app-data 保留的全流程实机验收**。
-- 网页生产部署已由 Cloudflare Pages API 核验到当前 main 提交。手机端是同一网页的响应式布局；部署成功不等于 iOS Safari / Android Chrome 的触控、软键盘和视觉回归已全部完成。
+- 用户从 v0.1.1 点击“下载更新”后，在程序目录观察到对应 v0.1.2 的 .zhi-xing-update-stage-...exe。
+- 暂存文件仍存在；同一目录未观察到 .zhi-xing-update-rollback-...exe；重新启动后仍运行 v0.1.1。
+- 根据 v0.1.1 源码，暂存文件是在下载 EXE 后完成 SHA-256 校验和 Minisign 签名验证后才复制生成。因此，至少下载和资产完整性验证步骤已完成。
+- 旧更新辅助脚本先调用无超时的 WaitForExit() 等待主进程退出，之后才执行 File.Replace()。暂存文件仍在且未观察到 rollback 文件，说明没有证据表明 EXE 替换已成功完成。
+- **根因尚未被旧版本日志证实。** 可能涉及辅助进程启动/交接或等待旧进程退出；不能仅凭文件状态断言具体是哪一个。
+- v0.1.1 / v0.1.2 未提供持久化更新辅助日志，无法事后恢复失败步骤。不要让旧版本继续重试应用内更新。
 
-### 尚未完成的验收与限制
+### 当前限制与待完成事项
 
-- [ ] Windows 10 22H2 / Windows 11 实机完整验收：v0.1.1 正式签名资产下载、签名拒绝/篡改测试、EXE 原位替换、重启、20 秒启动观察、回滚及 `app-data` / 会话保留。
-- [ ] Windows WebView 与浏览器双端实时编辑验收：两个活动客户端互相修改笔记/日常记录、删除广播、并发编辑和本地草稿冲突处理。
-- [ ] Windows 原生 ZIP Open/Save 在中文/空格路径、非系统盘/可移动磁盘、同名覆盖、磁盘空间不足及 300 MiB 边界下的实机测试。
-- [ ] 在真实浏览器/设备完成附件标准上传、TUS 中断续传、图片预览与缩放、删除后 Storage 清理；完成 ZIP 备份/恢复故障演练。
-- [ ] iOS Safari 与 Android Chrome 的 320/360/390/430px 布局、软键盘、抽屉、弹窗、安全区、横竖屏和长文编辑验收。
-- [ ] 真实浏览器登录会话恢复、离线草稿恢复、弱网/冲突、日常记录、RLS 与私有 Realtime 的端到端验收。现有 CI / SQL 断言不能完全替代设备与真实会话验收。
-- [ ] 重新核查工程审计记录中提到的外部 `public.keepalive` 表和 `public.cleanup_keepalive()` 函数风险，确认其用途与后续处置；此前记录为项目外对象，未在审计时擅自修改。
-- [ ] 若未来需要原生手机 App，需单独规划 Android / iOS 构建、签名、分发与设备验收；当前没有 APK / IPA 发布链路。
+- **首次迁移建议**：仍在 v0.1.1 或 v0.1.2 的用户，应手动下载 v0.1.3 EXE；完全退出程序后只替换 zhi-xing.exe，保留原有 app-data。完成后启动并确认版本号、登录状态和云端数据。
+- **v0.1.3 更新器真实设备验收**：CI 已解析两个内嵌 PowerShell 脚本并通过回归测试，但尚未在真实 Windows 10 22H2 / Windows 11 用户设备完整验证下载、替换、GUI readiness、失败回滚、旧版恢复和 app-data 保留。WaitForInputIdle 是 GUI 消息循环就绪信号，不等于业务功能 E2E。
+- Windows WebView 真实会话、跨端 Realtime、笔记/日常记录同步、附件标准上传、TUS 中断续传、原生 ZIP 备份恢复、中文/空格路径、非系统盘/可移动盘和长时间运行仍待设备端验收。
+- iOS Safari / Android Chrome 的触控、软键盘、窄屏、安全区和横竖屏仍待真实设备验收。
+- 需重新核查工程审计历史记录中的外部 public.keepalive 表和 public.cleanup_keepalive() 函数状态；未在本次更新器修复中擅自修改项目外对象。
+- 若未来需要原生手机 App，需单独规划 Android / iOS 构建、签名、分发和设备验收；当前没有 APK / IPA 流水线。
 
-v0.1.0 内置更新器存在缺陷，旧版用户的首次迁移需手动从 [v0.1.1 Release](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.1) 下载新版；更新便携程序时先完全退出应用，只替换程序文件并保留既有 `app-data`。之后版本再使用修复后的应用内检查/更新机制。应用内更新由用户主动触发，不是后台静默更新。
+### 数据与发布边界
 
----
-
+- v0.1.3 更新器只替换程序 EXE；不打开、不删除、不重命名、不复制、不覆盖 app-data。
+- 网页端和 Windows 桌面端共享 Supabase 已同步数据；浏览器与桌面 WebView 的登录会话、IndexedDB 草稿和缓存隔离。
+- PR #64 / v0.1.3 未新增 Supabase migration，也未更改 Auth、RLS、Storage policy、Realtime policy 或生产用户数据。
+- 应用内更新由用户主动触发，不执行后台静默安装。
 
 ## 已确认决策
 
@@ -1003,3 +1010,37 @@ v0.1.0 内置更新器存在缺陷，旧版用户的首次迁移需手动从 [v0
 
 - [x] 本阶段更新器修复及发布没有新增 Supabase migration，没有更改 Auth、RLS、Storage policy、Realtime policy 或个人数据。
 - [x] 继续保留桌面端专用 `app-data` 和最小 Tauri IPC 边界；禁止更新时删除或覆盖 `app-data`。
+
+
+## Stage 72 — v0.1.3 更新器修复、正式发布与项目状态文档更新（2026-12-23）
+
+### 更新器问题实测反馈
+
+- [x] 用户从 v0.1.1 点击“下载更新”升级到 v0.1.2 时，观察到程序目录生成了 .zhi-xing-update-stage-...exe。
+- [x] 用户再次打开程序后仍是 v0.1.1；暂存文件仍在，未观察到 .zhi-xing-update-rollback-...exe。
+- [x] 根据 v0.1.1 源码，暂存文件在 EXE SHA-256 与 Minisign 签名验证通过后才复制生成；因此下载与资产验证链路至少已完成。
+- [x] 旧辅助脚本使用无超时的 WaitForExit() 等待主程序退出，替换前没有持久日志。当前证据只能将故障范围缩小到暂存后、替换完成前/交接阶段，不能确认具体失败原因。
+- [x] 因旧版本没有诊断日志，不对具体根因作确定性断言。
+
+### PR #64：更新器修复与回归验证
+
+- [x] PR #64 已 squash merge，提交 487e003c7d06554b555fe6ce54219b92150a5562。
+- [x] 辅助进程等待父进程最多 30 秒，超时会报错并记录日志；新增 Windows GUI message-loop readiness 检测，等待最多 30 秒。
+- [x] 更新失败时尝试停止失败的新进程、恢复旧 EXE，并在满足安全条件时重新启动可用版本。
+- [x] 更新辅助日志写入 %LOCALAPPDATA%\ZhiXing\updater\portable-update.log；LOCALAPPDATA 不可用时使用 TEMP 下的 ZhiXing/updater/portable-update.log。
+- [x] Windows CI 用 PowerShell AST parser 检查两个内嵌脚本，并增加更新器行为回归断言。
+- [x] PR Web CI 51236664320、Windows CI 51236664310、main Web CI 51238044266、main Windows 构建 51238044455 均成功。
+
+### v0.1.3 正式发布
+
+- [x] 所有版本元数据统一为 0.1.3（npm、lockfile、Tauri、Cargo）。
+- [x] v0.1.3 Release workflow 51238315756 的 Windows 构建与签名/发布 job 均成功。
+- [x] 正式 Release 发布 9 个资产：latest.json、EXE、ZIP，以及各自的 Minisign 签名和 SHA-256 sidecar。
+- [x] 更新器修复未更改 Supabase schema、migration、RLS、Storage policy、Realtime policy 或 app-data 生命周期。
+- [ ] 用户侧手动安装 v0.1.3 后确认版本、登录、云端数据及原有 app-data 保留。
+- [ ] 在真实 Windows 10 22H2 / Windows 11 设备验证 v0.1.3 应用内更新完整生命周期、失败回滚和日志内容；CI 不替代实机验收。
+
+### 项目状态文档维护
+
+- [x] 更新 PROJECT_PROGRESS.md、HANDOFF.md、PROJECT_OVERVIEW.md、WINDOWS_PORTABLE.md、README.md 和 docs/windows-portable/README.txt 的当前版本、发布状态、更新器说明和待验收事项。
+- [ ] 文档更新 PR 合并后，后续每次 Release 需同步维护根 README、项目进度与便携包内 README。
