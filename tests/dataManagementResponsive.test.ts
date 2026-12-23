@@ -59,12 +59,12 @@ test('v0.1.3 application versions are synchronized across release manifests', as
     readFile(new URL('../src-tauri/Cargo.lock', import.meta.url), 'utf8'),
     readFile(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8').then(JSON.parse),
   ])
-  assert.equal(packageJson.version, '0.1.3')
-  assert.equal(packageLock.version, '0.1.3')
-  assert.equal(packageLock.packages[''].version, '0.1.3')
-  assert.ok(cargoToml.replace(/\r\n/g, '\n').split('\n').includes('version = "0.1.3"'))
-  assert.ok(cargoLock.replace(/\r\n/g, '\n').includes('name = "zhi-xing"\nversion = "0.1.3"'))
-  assert.equal(tauriConfig.version, '0.1.3')
+  assert.equal(packageJson.version, '0.1.4')
+  assert.equal(packageLock.version, '0.1.4')
+  assert.equal(packageLock.packages[''].version, '0.1.4')
+  assert.ok(cargoToml.replace(/\r\n/g, '\n').split('\n').includes('version = "0.1.4"'))
+  assert.ok(cargoLock.replace(/\r\n/g, '\n').includes('name = "zhi-xing"\nversion = "0.1.4"'))
+  assert.equal(tauriConfig.version, '0.1.4')
 })
 
 
