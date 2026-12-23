@@ -14,6 +14,10 @@ import type {
 } from '../types'
 import { getErrorMessage } from '../services/workspacePresentation'
 import { getWorkspaceRealtimeDocumentAction } from '../services/workspaceRealtimePolicy'
+import {
+  hasReconnectVersionConflict,
+  shouldReconcileAfterRealtimeSubscription,
+} from '../services/realtimeReconnectPolicy'
 
 export type EditableDocumentDraft = {
   documentId: string
@@ -96,6 +100,40 @@ export function useWorkspaceRealtimeSync({
 
   useEffect(() => {
     client.realtime.setAuth(accessToken)
+    let hasSubscribedBefore = false
+
+    const reconcileAfterReconnect = async () => {
+      const activeDocumentId = draft.current.documentId
+      const activeBaseVersion = draft.current.version
+      const activeHasLocalChanges = Boolean(activeDocumentId) && (
+        draft.current.hasChanges ||
+        savingDocumentIds.current.has(activeDocumentId as string)
+      )
+
+      const refreshed = await refresh(true)
+      setDailyRealtimeReloadToken((current) => current + 1)
+      if (!refreshed || !activeDocumentId || !activeHasLocalChanges) return
+
+      const remoteDocument = documents.current.find((item) => item.id === activeDocumentId)
+      if (hasReconnectVersionConflict(activeHasLocalChanges, activeBaseVersion, remoteDocument?.version ?? null)) {
+        setDocumentConflict(activeDocumentId, true)
+        setError('网络恢复后发现云端笔记版本已变化。本地未保存内容已保留，请先处理版本冲突。')
+      }
+    }
+
+    let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        wasHidden = true
+        return
+      }
+      if (wasHidden) {
+        wasHidden = false
+        void reconcileAfterReconnect()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
     const channel = client
       .channel(getPrivateRealtimeTopic(userId), { config: { private: true } })
       .on('broadcast', { event: 'table_change' }, (message) => {
@@ -207,9 +245,21 @@ export function useWorkspaceRealtimeSync({
           setError('同步另一笔记的远端变更失败：' + getErrorMessage(syncError))
         })
       })
-      .subscribe()
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          if (shouldReconcileAfterRealtimeSubscription(status, hasSubscribedBefore)) {
+            void reconcileAfterReconnect()
+          }
+          hasSubscribedBefore = true
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('跨设备实时连接暂时中断，网络恢复后会重新核对云端数据。')
+        }
+      })
 
-    return () => { void client.removeChannel(channel) }
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      void client.removeChannel(channel)
+    }
   }, [
     client,
     accessToken,
