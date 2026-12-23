@@ -999,7 +999,9 @@ fn apply_portable_update(app: AppHandle, version: String) -> Result<(), String> 
             format!("无法创建安全更新辅助脚本：{error}")
         })?;
     helper
-        .write_all(PORTABLE_UPDATE_HELPER_POWERSHELL.as_bytes())
+        // Windows PowerShell 5.1 treats BOM-less UTF-8 scripts as the active ANSI code page.
+        .write_all(&[0xEF, 0xBB, 0xBF])
+        .and_then(|_| helper.write_all(PORTABLE_UPDATE_HELPER_POWERSHELL.as_bytes()))
         .and_then(|_| helper.as_file().sync_all())
         .map_err(|error| {
             let _ = fs::remove_file(&stage_path);
