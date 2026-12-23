@@ -273,7 +273,11 @@ test('portable desktop updater verifies signed release assets and replaces only 
   assert.match(rust, /Get-FileHash -LiteralPath \$downloadPath -Algorithm SHA256/)
   assert.match(rust, /\[System\.IO\.File\]::Replace\(\$StagePath, \$TargetPath, \$BackupPath, \$true\)/)
   assert.match(rust, /\[System\.IO\.File\]::Replace\(\$BackupPath, \$TargetPath, \$failedExecutable, \$true\)/)
-  assert.match(rust, /WaitForExit\(20000\)/)
+  assert.match(rust, /WaitForInputIdle\(30000\)/)
+  assert.match(rust, /portable-update\.log/)
+  assert.match(rust, /Write-UpdateLog/)
+  assert.match(rust, /Start-Process -FilePath \$TargetPath -WorkingDirectory \$workingDirectory/)
+  assert.match(rust, /Restarted the available application after update failure/)
   assert.doesNotMatch(rust, /app-data/)
 
   assert.match(workflow, /PORTABLE_UPDATE_PUBLIC_KEY: \$\{\{ vars\.PORTABLE_UPDATE_PUBLIC_KEY \}\}/)
