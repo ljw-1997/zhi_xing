@@ -1,6 +1,6 @@
 # 知行项目设计总览
 
-> **实现与发布状态（2026-12-23）：** 当前生产 main 为 `58339430fe96ac52515eb2940efd8fb490fa54e2`，正式 Windows 稳定版为 v0.1.3。阶段 B-D 的本轮改进位于 [PR #66](https://github.com/ljw-1997/zhi_xing/pull/66)，head `5361d04b446b2a61538ae776314a729a6b37481a`，尚未合并。该 head 的 [Windows CI #173](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) 与 [Web CI #90](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) 均通过。生产 Supabase 已先行应用两条 additive migration：`20261223052437_backup_restore_jobs`、`20261223052547_allow_uploading_backup_restore_job_status`；生产 migration history 暂时领先 main，合并 PR 时需对齐迁移文件。当前更新器 runner 模拟通过，但 Windows 10/11 真机、双设备 Realtime、TUS/ZIP 恢复及移动浏览器验收仍待执行。阶段 A 按项目所有者要求跳过；没有引入新的付费服务。
+> **实现与发布状态（2026-12-23）：** 当前生产 main 为 `58339430fe96ac52515eb2940efd8fb490fa54e2`，正式 Windows 稳定版为 v0.1.3。阶段 B-D 的本轮改进位于 [PR #66](https://github.com/ljw-1997/zhi_xing/pull/66)，head `5361d04b8ccef2524c29ea9db3c86329232e52a7`，尚未合并。该 head 的 [Windows CI #173](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) 与 [Web CI #90](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) 均通过。生产 Supabase 已先行应用两条 additive migration：`20261223052437_backup_restore_jobs`、`20261223052547_allow_uploading_backup_restore_job_status`；生产 migration history 暂时领先 main，合并 PR 时需对齐迁移文件。当前更新器 runner 模拟通过，但 Windows 10/11 真机、双设备 Realtime、TUS/ZIP 恢复及移动浏览器验收仍待执行。阶段 A 按项目所有者要求跳过；没有引入新的付费服务。
 
 - 项目：知行（zhi_xing），单用户个人知识与信息管理网站
 - 基线日期：2026-12-17
