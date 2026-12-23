@@ -698,7 +698,7 @@ export async function restoreBackup(
 
   if (restoreError) {
     recovery.status = 'cleanup-only'
-    try { writeBackupStorageRecovery(client, recovery) } catch { /* The old "committing" journal is still safe. */ }
+    try { await writeBackupStorageRecovery(client, recovery) } catch { /* The old "committing" journal is still safe. */ }
     const cleanup = await cleanupUncommittedBackupStorage(client, userId, recovery)
     throw new Error(
       '数据库恢复失败，原有数据库事务已回滚。' + restoreError.message +
@@ -707,7 +707,7 @@ export async function restoreBackup(
   }
 
   recovery.status = 'committed'
-  try { writeBackupStorageRecovery(client, recovery) } catch {
+  try { await writeBackupStorageRecovery(client, recovery) } catch {
     // Continue this live attempt using the in-memory journal. If cleanup later
     // fails, the previous "committing" record remains and requires confirmation.
   }
@@ -747,7 +747,7 @@ export async function resumeBackupStorageRecovery(
       }
     }
     recovery.status = decision === 'database-committed' ? 'committed' : 'cleanup-only'
-    writeBackupStorageRecovery(client, recovery)
+    await writeBackupStorageRecovery(client, recovery)
   }
 
   const result = recovery.status === 'cleanup-only'
