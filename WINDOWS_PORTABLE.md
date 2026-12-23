@@ -9,7 +9,7 @@
 - PR #64：[更新器启动检测与失败恢复修复](https://github.com/ljw-1997/zhi_xing/pull/64)，已合并。
 - v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建和签名/发布 job 均成功。
 - PR Web CI / Windows CI：[51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320) / [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310)，均成功；合并后 main Web CI / Windows 构建：[51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266) / [51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455)，均成功。
-- Release 共 9 项资产：latest.json、独立 EXE、完整 ZIP，以及三者各自的 .minisig 和 .sha256 sidecar。
+- Release 共 9 项资产：latest.json、独立 EXE、完整 ZIP，以及三者各自的 .minisig 和 .sha256 sidecar。docs/windows-portable/README.txt 的本轮源文档更新将在后续便携包构建时进入 ZIP；不会改写已发布的 v0.1.3 资产。
 - [独立 EXE 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.exe)；[完整便携 ZIP 下载](https://github.com/ljw-1997/zhi_xing/releases/download/v0.1.3/zhi-xing-windows-x64-portable-v0.1.3.zip)。
 - Minisign Ed25519 对 latest.json、EXE 和 ZIP 签名并在发布 job 中逐项验证；它不是 Authenticode，SmartScreen 仍可能显示未知发布者。
 
@@ -235,10 +235,10 @@ v0.1.3 更新器的父进程等待、GUI readiness、失败恢复与日志已通
 - [ ] 在 Windows 实机验证 WebView2 中编辑器样式、媒体、签名 URL、真实 Auth 会话、Storage 策略、TUS 上传/续传和 Realtime 频道事件；CI 只验证服务端允许该 Origin 建立预检和 WebSocket 握手，不能代替端到端验收。
 - [ ] Windows 10 22H2 x64 实机完成完整功能、数据迁移和长时间运行验收。
 - [x] Windows CI 生成版本化开发 artifact：`zhi-xing-windows-x64-portable-v0.1.0.zip`，含 `release-manifest.json`、ASCII ZIP 条目名和匹配 `.sha256` sidecar；main run `50725435369` 成功，artifact ID `17406376355`，14 天保留。
-- [x] 在独立 PR 中实现按 vX.Y.Z 标签触发的 GitHub Release 流水线、EXE/ZIP/latest.json 版本清单、SHA-256 sidecar、Minisign Ed25519 签名与发布前公钥回验；尚待 PR 合并及仓库配置签名 Secret/Variable。
+- [x] 按 vX.Y.Z 标签触发的 GitHub Release 流水线、EXE/ZIP/latest.json 版本清单、SHA-256 sidecar、Minisign Ed25519 签名与发布前公钥回验已合并并投入使用；v0.1.3 正式 Release 已成功发布。
 - [x] 已配置 PORTABLE_UPDATE_SIGNING_KEY_B64 Secret 和 PORTABLE_UPDATE_PUBLIC_KEY Variable；发布 job 已对正式资产签名并验签。私钥必须继续安全离线备份。
 - [x] 在便携 ZIP 使用说明中标出 `app-data` 的会话/未加密草稿敏感性，提供先备份、确认同步、时间戳改名回滚的本机重置流程，并说明文件删除不等于安全擦除。
 - [x] v0.1.1 / v0.1.2 曾实现桌面端手动更新检查、latest.json/EXE 的 Minisign 验证、SHA-256 校验、同目录暂存、独立 PowerShell 辅助进程和 EXE 原子替换；旧版采用无超时父进程等待及固定 20 秒进程存活观察，已由 v0.1.3 改进。更新过程不访问 app-data。
-- [x] 已配置 PORTABLE_UPDATE_PUBLIC_KEY 与 PORTABLE_UPDATE_SIGNING_KEY_B64；v0.1.1 已重新构建并发布，公钥嵌入客户端。
+- [x] 已配置 PORTABLE_UPDATE_PUBLIC_KEY 与 PORTABLE_UPDATE_SIGNING_KEY_B64；v0.1.3 正式构建已嵌入公钥并成功发布，Release 签名与公钥验签均通过。
 - [ ] Windows 10 22H2 / Windows 11 实机验证 v0.1.3 正式版更新的签名拒绝、下载中断、目录不可写、父进程退出超时、GUI readiness、日志和旧 EXE 回滚；CI 通过不等于真实设备验收。
 - [ ] 在 Windows 10 22H2 / Windows 11 实机验证升级只替换 EXE，原有 app-data、登录状态、本机草稿和缓存完整保留；另测下载中断、文件占用、权限不足与更新失败回滚。
