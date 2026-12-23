@@ -14,7 +14,7 @@
 - **范围与费用：** 按要求跳过阶段 A，未触碰此前审计提到的外部对象。没有新增付费 SaaS、付费测试平台、代码签名证书或监控服务；继续使用现有 GitHub、Cloudflare Pages 和 Supabase，实际用量仍受各自现有套餐配额/限制约束。阶段 D 的大型组件拆分、ZIP 流式内存优化等 P2 工作尚未实施。
 
 
-## 当前权威交接摘要（2026-12-23；优先于下方历史快照）
+## 历史交接快照（2026-12-23；最新状态以上方摘要为准）
 
 ### 正在实施的稳定性改进（工作分支，尚未合并）
 
@@ -23,7 +23,7 @@
 - 阶段 C：生产 Supabase 已应用 `20261223052437_backup_restore_jobs` 与 `20261223052547_allow_uploading_backup_restore_job_status`。新表以 RLS 隔离任务，任务可以从另一设备读取和续接。恢复流程区分上传中、等待提交、已提交和清理待办；上传阶段清理需要确认原设备已退出。
 - 阶段 C 的生产 SQL 回归文件：`supabase/tests/backup_restore_jobs_security.sql`，本轮已只读执行成功。迁移没有改动既有业务数据。
 - 阶段 D：Realtime 重连/标签页前台恢复会触发数据对账；活动笔记若存在未保存修改且远端版本前进，会提示冲突并保留本地编辑。另增加网页 CSP 和 Cargo Dependabot。
-- 基线 head `e493bbd` 的 Web CI #81 与 Windows build #164 已成功。后续加入 Windows helper 进程级生命周期模拟后，PR 最新 Web CI #84 / Windows CI #167 正在重跑；新测试未完成前不要记为通过。`WINDOWS_DEVICE_ACCEPTANCE.md` 汇总了模拟覆盖和实机验收步骤。不要将分支功能描述为已发布的 v0.1.3，也不要把 CI 结果等同于真实设备验收。
+- 最新代码验证提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7` 的 Web CI #90 与 Windows CI #173 均成功；其后仅追加了文档同步提交，未改动已验证的应用代码。真实设备 E2E 仍未完成，步骤见 `WINDOWS_DEVICE_ACCEPTANCE.md`。不要将分支功能描述为已发布的 v0.1.3，也不要把 CI 结果等同于真实设备验收。
 
 ### 当前发布、分支与托管
 
