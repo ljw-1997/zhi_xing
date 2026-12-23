@@ -74,6 +74,7 @@ export function KnowledgeWorkspace({
   const selectionRequestRef = useRef(0)
   const refreshRequestRef = useRef(0)
   const initialReadyReportedRef = useRef(false)
+  const [initialWorkspaceLoadComplete, setInitialWorkspaceLoadComplete] = useState(false)
   const refreshPromiseRef = useRef<Promise<boolean> | null>(null)
   const documentRefreshRequestsRef = useRef(new Map<string, number>())
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, EditableDocumentDraft>>({})
@@ -595,12 +596,32 @@ export function KnowledgeWorkspace({
   useEffect(() => {
     let active = true
     void refresh().then((loaded) => {
-      if (!active || !loaded || initialReadyReportedRef.current) return
-      initialReadyReportedRef.current = true
-      onReady?.()
+      if (active && loaded) setInitialWorkspaceLoadComplete(true)
     })
     return () => { active = false }
-  }, [refresh, onReady])
+  }, [refresh])
+
+  useEffect(() => {
+    if (!initialWorkspaceLoadComplete || initialReadyReportedRef.current || loading || activeDocumentLoading) return
+    // An empty workspace is ready once its list is loaded. If a note is selected,
+    // wait until its detail and the stable Tiptap editor instance are mounted.
+    if (selectedDocumentId && (
+      !activeDocument ||
+      editorBinding?.documentId !== selectedDocumentId ||
+      editorBinding.editor.isDestroyed
+    )) return
+
+    initialReadyReportedRef.current = true
+    onReady?.()
+  }, [
+    initialWorkspaceLoadComplete,
+    loading,
+    activeDocumentLoading,
+    selectedDocumentId,
+    activeDocument,
+    editorBinding,
+    onReady,
+  ])
 
   useEffect(() => {
     setShowAllStatusTags(false)
