@@ -249,7 +249,7 @@ v0.1.3 更新器的父进程等待、GUI readiness、失败恢复与日志已通
 分支 `hardening/stages-b-c-d` 正在将更新成功判据从“GUI 消息循环空闲”提升为两阶段检查：
 
 1. helper 替换 EXE 后等待 `WaitForInputIdle(30000)`，只用于确认 GUI 消息循环已启动。
-2. 新应用通过 Tauri IPC 创建同目录的一次性 ready marker；登录会话已解析且工作区首次云端列表加载成功后发送。未登录时登录入口完成挂载后发送。
+2. 新应用通过 Tauri IPC 创建同目录的一次性 ready marker；登录会话已解析且首次云端列表加载后，已选笔记还需完成详情读取并挂载 Tiptap 编辑器（空工作区则列表加载完成）后发送。未登录时登录入口完成挂载后发送。
 3. helper 最多等待 90 秒收取 marker，再观察新进程 10 秒；两项均通过后才删除 rollback EXE。超时或进程提前退出进入回滚。
 4. 仅操作 EXE、stage、rollback 和 ready marker，不读取或修改 `app-data`。
 
