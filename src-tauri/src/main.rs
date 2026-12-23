@@ -629,43 +629,107 @@ param(
   [Parameter(Mandatory=$true)][int]$ParentProcessId
 )
 $ErrorActionPreference = 'Stop'
+$logRoot = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+  Join-Path $env:LOCALAPPDATA 'ZhiXing/updater'
+} else {
+  Join-Path $env:TEMP 'ZhiXing/updater'
+}
+$logPath = Join-Path $logRoot 'portable-update.log'
+$updatedProcess = $null
+function Write-UpdateLog {
+  param([string]$Message)
+  try {
+    $null = New-Item -ItemType Directory -Path $logRoot -Force
+    $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+    Add-Content -LiteralPath $logPath -Value "[$timestamp] $Message" -Encoding UTF8
+  } catch {
+    # Diagnostics must never block a safe update or rollback.
+  }
+}
 try {
+  Write-UpdateLog 'Updater helper started.'
   $parent = Get-Process -Id $ParentProcessId -ErrorAction SilentlyContinue
-  if ($null -ne $parent) { $parent.WaitForExit() }
+  if ($null -ne $parent) {
+    Write-UpdateLog 'Waiting for the previous application process to exit.'
+    if (-not $parent.WaitForExit(30000)) {
+      throw '旧程序未能正常退出，已取消替换。'
+    }
+  }
   if (-not (Test-Path -LiteralPath $TargetPath -PathType Leaf)) { throw '当前 EXE 不存在，已取消更新。' }
   if (-not (Test-Path -LiteralPath $StagePath -PathType Leaf)) { throw '已验证的更新暂存文件不存在。' }
   if (Test-Path -LiteralPath $BackupPath) { throw '更新回滚文件已存在，拒绝覆盖。' }
 
+  Write-UpdateLog 'Replacing the portable executable.'
   [System.IO.File]::Replace($StagePath, $TargetPath, $BackupPath, $true)
   $workingDirectory = [IO.Path]::GetDirectoryName($TargetPath)
+  Write-UpdateLog 'Launching the updated application and waiting for its Windows GUI message loop.'
   $updatedProcess = Start-Process -FilePath $TargetPath -WorkingDirectory $workingDirectory -PassThru
-  if ($updatedProcess.WaitForExit(20000)) {
-    throw '新版本未能在启动观察期内保持运行，已触发回滚。'
+  if (-not $updatedProcess.WaitForInputIdle(30000)) {
+    throw '新版本未能在 30 秒内完成 Windows 窗口初始化，已触发回滚。'
+  }
+  $updatedProcess.Refresh()
+  if ($updatedProcess.HasExited) {
+    throw '新版本在窗口初始化后立即退出，已触发回滚。'
   }
 
-  Remove-Item -LiteralPath $BackupPath -Force -ErrorAction SilentlyContinue
+  Write-UpdateLog ('Updated application reached GUI readiness. PID=' + $updatedProcess.Id)
+  Remove-Item -LiteralPath $BackupPath -Force
+  Write-UpdateLog 'Update completed; rollback image removed.'
   exit 0
 }
 catch {
   $failureMessage = $_.Exception.Message
+  Write-UpdateLog ('Update failed: ' + $failureMessage)
+
+  if ($null -ne $updatedProcess) {
+    try {
+      $updatedProcess.Refresh()
+      if (-not $updatedProcess.HasExited) {
+        Stop-Process -Id $updatedProcess.Id -Force -ErrorAction Stop
+        $updatedProcess.WaitForExit(10000)
+        Write-UpdateLog 'Stopped the failed new application process.'
+      }
+    } catch {
+      Write-UpdateLog ('Could not stop the new application process: ' + $_.Exception.Message)
+    }
+  }
+
+  $canRestartTarget = -not (Test-Path -LiteralPath $BackupPath)
   if (Test-Path -LiteralPath $BackupPath) {
     try {
       $failedExecutable = $TargetPath + '.failed-' + [guid]::NewGuid().ToString('N') + '.exe'
       [System.IO.File]::Replace($BackupPath, $TargetPath, $failedExecutable, $true)
       Remove-Item -LiteralPath $failedExecutable -Force -ErrorAction SilentlyContinue
+      $canRestartTarget = $true
+      Write-UpdateLog 'Previous application executable restored successfully.'
     }
     catch {
-      [Console]::Error.WriteLine('自动回滚失败：' + $_.Exception.Message)
+      Write-UpdateLog ('Automatic rollback failed: ' + $_.Exception.Message)
+      [Console]::Error.WriteLine('自动回滚失败：' + $_.Exception.Message + '；日志：' + $logPath)
       exit 2
     }
   }
+
   if (Test-Path -LiteralPath $StagePath) {
     Remove-Item -LiteralPath $StagePath -Force -ErrorAction SilentlyContinue
   }
-  [Console]::Error.WriteLine($failureMessage)
+
+  $parentStillRunning = Get-Process -Id $ParentProcessId -ErrorAction SilentlyContinue
+  if ($canRestartTarget -and $null -eq $parentStillRunning -and (Test-Path -LiteralPath $TargetPath -PathType Leaf)) {
+    try {
+      $workingDirectory = [IO.Path]::GetDirectoryName($TargetPath)
+      $restoredProcess = Start-Process -FilePath $TargetPath -WorkingDirectory $workingDirectory -PassThru
+      Write-UpdateLog ('Restarted the available application after update failure. PID=' + $restoredProcess.Id)
+    } catch {
+      Write-UpdateLog ('Could not restart the available application: ' + $_.Exception.Message)
+    }
+  }
+
+  [Console]::Error.WriteLine($failureMessage + '；更新日志：' + $logPath)
   exit 1
 }
 finally {
+  Write-UpdateLog 'Updater helper finished.'
   if (Test-Path -LiteralPath $PSCommandPath) {
     Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
   }
