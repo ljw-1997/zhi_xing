@@ -104,15 +104,17 @@ export function useWorkspaceRealtimeSync({
 
     const reconcileAfterReconnect = async () => {
       const activeDocumentId = draft.current.documentId
-      const activeBaseVersion = draft.current.version
-      const activeHasLocalChanges = Boolean(activeDocumentId) && (
-        draft.current.hasChanges ||
-        savingDocumentIds.current.has(activeDocumentId as string)
-      )
 
       const refreshed = await refresh(true)
       setDailyRealtimeReloadToken((current) => current + 1)
-      if (!refreshed || !activeDocumentId || !activeHasLocalChanges) return
+      if (!refreshed || !activeDocumentId || draft.current.documentId !== activeDocumentId) return
+
+      // Re-read the live draft baseline after the network request. A save that
+      // completed while the refresh was in flight may have advanced our own
+      // version; comparing against the pre-refresh version would be a false conflict.
+      const activeBaseVersion = draft.current.version
+      const activeHasLocalChanges = draft.current.hasChanges
+      if (!activeHasLocalChanges) return
 
       const remoteDocument = documents.current.find((item) => item.id === activeDocumentId)
       if (hasReconnectVersionConflict(activeHasLocalChanges, activeBaseVersion, remoteDocument?.version ?? null)) {
