@@ -461,7 +461,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
               </div>
 
               <div className="data-manager-usage-footnote">
-                包含 {usage.folderCount} 个文件夹、{usage.documentCount} 篇笔记、{usage.dailyRecordCount} 篇日常记录。附件仅统计本账号对象；70% / 85% / 95% 为提醒阈值，实际额度和计费以 Supabase Usage 为准。
+                <span className="data-manager-usage-footnote-copy"><strong>附件仅统计本账号</strong> · {usage.folderCount} 个文件夹 · {usage.documentCount} 篇笔记 · {usage.dailyRecordCount} 篇日常记录</span>
                 <div className="data-manager-cloud-links">
                   <a href="https://supabase.com/dashboard/project/nmaljzkxfaqnmwkdhscg/usage" target="_blank" rel="noreferrer">查看 Supabase Usage ↗</a>
                 </div>

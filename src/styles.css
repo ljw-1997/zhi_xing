@@ -2847,16 +2847,29 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
 }
 
 .data-manager-usage-footnote {
-  display: grid;
-  gap: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
   padding: 0 2px;
   color: #89958b;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.6;
+}
+
+.data-manager-usage-footnote-copy {
+  min-width: 0;
+}
+
+.data-manager-usage-footnote-copy strong {
+  color: #617664;
+  font-weight: 720;
 }
 
 .data-manager-cloud-links {
   display: flex;
+  flex: 0 0 auto;
   justify-content: flex-end;
 }
 
@@ -3252,4 +3265,14 @@ button:disabled:focus-visible{outline-color:#b6c2b6}
     min-height: 40px;
     font-size: 11px;
   }
+}
+
+
+/* App/data manager v6: consistent action button typography */
+.data-manager-dialog .data-manager-body {
+  padding-top: 8px;
+}
+
+.data-manager-dialog .data-manager-body :is(button, .data-manager-file) {
+  font-size: 13px;
 }
