@@ -1,5 +1,7 @@
 # 知行工程审计报告
 
+> **后续工程状态更新（2026-12-23）：** 本报告的初始审计日期为 2026-12-18，架构和 CI 描述中的 GitHub Pages 等信息属于历史审计快照；当前生产网页托管为 Cloudflare Pages。后续阶段 B-D 改进正在 [PR #66](https://github.com/ljw-1997/zhi_xing/pull/66)（head `5361d04b446b2a61538ae776314a729a6b37481a`），未合并 main。Windows CI #173 与 Web CI #90 均通过；Windows runner 已验证 updater ready/rollback 四种模拟、PowerShell 脚本语法、便携包与 Minisign smoke test。生产 Supabase 已先行应用 `backup_restore_jobs` 两条 additive migration，并验证 RLS/owner policy/最小权限；迁移历史暂时领先 main，须随 PR 合并对齐。CI 并未覆盖真实设备 E2E；Windows 10/11 Tauri/WebView2 更新、双设备 Realtime、TUS/ZIP 恢复仍待人工设备验收。阶段 A 未实施；本报告不意味着所有中高优先级事项均已关闭，组件拆分和 ZIP 流式内存优化仍是后续 P2。
+
 审计日期：2026-12-18（Asia/Singapore；包含 12-17 首轮审计的后续复核）  
 仓库：ljw-1997/zhi_xing  
 架构：React 19 + TypeScript + Vite + Supabase + GitHub Pages  
