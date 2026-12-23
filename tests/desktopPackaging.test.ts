@@ -326,3 +326,25 @@ test('desktop application versions stay aligned across npm, Tauri and Cargo mani
   assert.equal(cargoPackageVersion, desktop.version)
   assert.equal(cargoLockVersion, desktop.version)
 })
+
+
+test('portable updater retains rollback until the frontend confirms readiness and stability', async () => {
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8')
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const workspace = await readFile(new URL('../src/modules/knowledge/components/KnowledgeWorkspace.tsx', import.meta.url), 'utf8')
+
+  assert.match(rust, /confirm_portable_update_ready/)
+  assert.match(rust, /validate_portable_update_ready_target/)
+  assert.match(rust, /ZHI_XING_UPDATE_READY_PATH/)
+  assert.match(rust, /ZHI_XING_UPDATE_READY_TOKEN/)
+  assert.match(rust, /readinessTimeoutSeconds = 90/)
+  assert.match(rust, /stabilityWindowSeconds = 10/)
+  assert.match(rust, /Application-level readiness and stability checks passed; rollback image removed/)
+  assert.match(rust, /Application-level readiness signal received/)
+  assert.match(rust, /Updated application GUI message loop is idle/)
+  assert.match(app, /confirm_portable_update_ready/)
+  assert.match(app, /onReady=\{signalApplicationReady\}/)
+  assert.match(workspace, /onReady\?: \(\) => void/)
+  assert.match(workspace, /initialReadyReportedRef/)
+  assert.match(workspace, /if \(!active \|\| !loaded \|\| initialReadyReportedRef\.current\) return/)
+})
