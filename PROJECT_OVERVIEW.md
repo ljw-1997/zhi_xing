@@ -311,4 +311,4 @@ Windows x64 便携入口使用 Tauri 2 + 系统 WebView2 Evergreen Runtime，加
 
 private Broadcast 重新订阅成功及页面从后台恢复到前台时，前端进行笔记列表和日常记录对账；若活动笔记有未保存编辑且云端版本已变化，保留本地快照并提示冲突。Cloudflare Pages `_headers` 增加仅允许当前 Supabase 项目的 CSP，Dependabot 增加 Cargo 周期更新。
 
-以上修改位于 `hardening/stages-b-c-d`，尚未合并 main；Web/Windows CI 与真实端到端验收状态须以 PR 的实际检查结果更新。
+以上修改位于 `hardening/stages-b-c-d`，尚未合并 main。基线 head `e493bbd` 的 Web CI #81 和 Windows build #164 已通过；新增 Windows updater helper 进程级集成测试后，最新 PR Web CI #84 / Windows CI #167 正在重跑。真实设备 E2E 尚待验收，步骤见 `WINDOWS_DEVICE_ACCEPTANCE.md`。
