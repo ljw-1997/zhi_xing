@@ -7,7 +7,7 @@ import { uploadStorageObject, type StorageUploadProgress } from './storageUpload
 import { isValidDateKey } from './dailyCalendar'
 import { collectEmbeddedMediaMetadata } from './embeddedMediaMetadata.ts'
 import {
-  clearBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
+  clearBackupStorageRecovery, createBackupStorageRecovery, readBackupStorageRecovery, writeBackupStorageRecovery,
   type BackupStorageRecovery,
 } from './backupRestoreRecovery'
 
@@ -490,6 +490,15 @@ async function finalizeCommittedBackupStorage(
         warning: '数据库内容已恢复，但暂存附件与目标文件均不完整。为避免覆盖或删除其他文件，系统保留剩余对象，请检查后重试。',
       }
     }
+    if (file.sha256) {
+      const { data, error } = await storage.download(destination)
+      if (error || !data || await sha256Blob(data) !== file.sha256.toLowerCase()) {
+        return {
+          completed: false,
+          warning: '目标附件校验失败：' + file.relativePath + '。系统保留剩余对象，请重试或检查附件。',
+        }
+      }
+    }
   }
 
   // Only remove objects that existed before this restore began. This prevents
@@ -564,7 +573,7 @@ export type BackupRestoreResult = {
   recoveryPending: boolean
 }
 
-export type BackupRecoveryDecision = 'database-committed' | 'database-not-committed'
+export type BackupRecoveryDecision = 'upload-abandoned' | 'database-committed' | 'database-not-committed'
 export type BackupRecoveryResumeResult = {
   status: 'none' | 'completed' | 'pending' | 'needs-confirmation'
   message?: string
@@ -595,6 +604,7 @@ export async function restoreBackup(
   const recoveryFiles = backup.attachments.map((attachment) => ({
     relativePath: attachment.relativePath,
     sizeBytes: attachment.sizeBytes,
+    sha256: attachment.sha256.toLowerCase(),
   }))
   const stagePaths = recoveryFiles.map((file) => stagePrefix + '/' + file.relativePath)
   const recovery: BackupStorageRecovery = {
@@ -603,10 +613,12 @@ export async function restoreBackup(
     stagePrefix,
     files: recoveryFiles,
     originalPaths: [],
-    status: 'cleanup-only',
+    status: 'uploading',
     createdAt: Date.now(),
   }
-  await writeBackupStorageRecovery(client, recovery)
+  // INSERT (rather than upsert) claims the account's single restore slot
+  // atomically, so two devices cannot start destructive restores concurrently.
+  await createBackupStorageRecovery(client, recovery)
 
   const totalUploadBytes = backup.attachments.reduce((sum, attachment) => sum + attachment.sizeBytes, 0)
   let uploadedBeforeFile = 0
@@ -640,6 +652,9 @@ export async function restoreBackup(
   } catch (error) {
     const cleanupError = await cleanStaged(client, stagePaths)
     if (cleanupError) {
+      recovery.status = 'cleanup-only'
+      recovery.originalPaths = []
+      await writeBackupStorageRecovery(client, recovery).catch(() => undefined)
       throw new Error(
         (error instanceof Error ? error.message : '附件暂存上传失败。') +
         '；部分暂存对象清理失败。云端恢复任务已保留，可在数据与备份面板重试清理：' + cleanupError,
@@ -739,8 +754,18 @@ export async function resumeBackupStorageRecovery(
   let recovery = await readBackupStorageRecovery(client, userId)
   if (!recovery) return { status: 'none' }
 
-  if (recovery.status === 'committing') {
-    if (!decision) {
+  if (recovery.status === 'uploading') {
+    if (decision !== 'upload-abandoned') {
+      return {
+        status: 'needs-confirmation',
+        message: '上次备份附件仍处于上传阶段，数据库尚未开始替换。请先确认启动恢复的设备已退出，再选择清理暂存附件。',
+      }
+    }
+    recovery.status = 'cleanup-only'
+    recovery.originalPaths = []
+    await writeBackupStorageRecovery(client, recovery)
+  } else if (recovery.status === 'committing') {
+    if (!decision || decision === 'upload-abandoned') {
       return {
         status: 'needs-confirmation',
         message: '上次恢复期间页面中断，数据库事务结果不确定。请先确认笔记、文件夹与日常记录是否已替换。',
