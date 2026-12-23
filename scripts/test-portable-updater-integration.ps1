@@ -11,6 +11,12 @@ if (-not $match.Success) {
 }
 
 $helperTemplate = $match.Groups['script'].Value
+
+$helperWriterPattern = 'helper\s*\.write_all\(&\[0xEF,\s*0xBB,\s*0xBF\]\)\s*\.and_then\(\|_\|\s*helper\.write_all\(PORTABLE_UPDATE_HELPER_POWERSHELL\.as_bytes\(\)\)\)'
+if (-not [regex]::IsMatch($source, $helperWriterPattern)) {
+  throw 'Production updater helper must be written as UTF-8 with a BOM for Windows PowerShell 5.1.'
+}
+
 if (-not $helperTemplate.Contains('$readinessTimeoutSeconds = 90') -or
     -not $helperTemplate.Contains('$stabilityWindowSeconds = 10')) {
   throw 'Updater helper timeout constants changed; review and update this integration test before continuing.'
@@ -132,7 +138,15 @@ try {
 
     [System.IO.File]::WriteAllBytes($targetPath, $oldExecutableBytes)
     Copy-Item -LiteralPath $stubExecutablePath -Destination $stagePath
-    Set-Content -LiteralPath $helperPath -Value $helperTemplate -Encoding utf8
+    # Windows PowerShell 5.1 requires a UTF-8 BOM to decode non-ASCII script text correctly.
+    [System.IO.File]::WriteAllText($helperPath, $helperTemplate, [System.Text.UTF8Encoding]::new($true))
+    $helperBytes = [System.IO.File]::ReadAllBytes($helperPath)
+    if ($helperBytes.Length -lt 3 -or
+        $helperBytes[0] -ne 0xEF -or
+        $helperBytes[1] -ne 0xBB -or
+        $helperBytes[2] -ne 0xBF) {
+      throw 'The updater integration helper must be written as UTF-8 with a BOM.'
+    }
 
     $previousMode = $env:ZHI_XING_TEST_MODE
     $previousLocalAppData = $env:LOCALAPPDATA
