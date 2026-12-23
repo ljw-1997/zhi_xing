@@ -4,12 +4,46 @@
 
 ## 当前权威状态（2026-12-23；优先于下方历史阶段快照）
 
+## 2026-12-23 — 稳定性改进工作分支（尚未合并）
+
+当前实施分支：`hardening/stages-b-c-d`，基于 main `58339430fe96ac52515eb2940efd8fb490fa54e2`。以下改进还不是 v0.1.3 正式发布内容，也没有合并到 main。
+
+### 阶段 B：Windows 更新器应用级就绪信号
+
+- 更新辅助进程继续先等待旧进程退出（最多 30 秒）并等待 GUI 消息循环就绪；但不再把 `WaitForInputIdle` 当成最终成功条件。
+- 新版应用启动后通过受限 Tauri IPC 写入一次性、带随机令牌的就绪文件。登录态恢复后，工作区首次云端列表读取成功才发送 ready；未登录时登录入口完成挂载后发送 ready。
+- 辅助进程最多等待应用级 ready 90 秒，再观察进程稳定 10 秒；仅在两个条件均满足后删除回滚 EXE。超时、令牌不匹配或进程提前退出均进入原有回滚路径。
+- 更新流程不读取、删除、复制或覆盖 EXE 同级 `app-data`。
+- 新增 Rust 路径/令牌验证与打包回归断言。尚未通过 Windows 10 22H2 / Windows 11 真实设备生命周期验收。
+
+### 阶段 C：云端可续接的附件恢复任务
+
+- 生产 Supabase 新增 `public.backup_restore_jobs`，每个用户最多一条任务，保存暂存路径、附件清单/哈希、原有附件路径和恢复阶段；任务读取以云端记录为准，LocalStorage 只作兼容缓存。
+- 已应用 migration `20261223052437_backup_restore_jobs` 和 `20261223052547_allow_uploading_backup_restore_job_status`。业务状态包括 `uploading`、`committing`、`committed`、`cleanup-only`。
+- 恢复开始时用唯一用户主键原子抢占任务槽，避免两台设备同时启动覆盖恢复。上传完成后才进入 committing；RPC 结果不确定时保留 committing，不擅自清理暂存对象。
+- 上传中断需要用户确认原设备已退出后才能清理；数据库已提交的任务可从另一台设备继续整理 Storage。
+- 若重试时暂存源文件已被部分清理，会核对目标对象大小与 SHA-256，避免只按同大小就认定目标正确。
+- 新增 `supabase/tests/backup_restore_jobs_security.sql`，已对生产数据库执行，RLS、用户归属 CRUD、最小表权限、触发器固定 search_path 和上传中状态检查均通过；该测试只读，没有创建或修改用户任务数据。
+
+### 阶段 D：同步、安全头与依赖维护
+
+- Realtime 订阅首次成功不额外重复刷新；后续重新订阅成功或页面从后台恢复到前台时，刷新云端笔记列表与日常记录月份。
+- 若当前活动笔记存在本地未保存内容，且重连后的云端版本已变化，保留本地编辑并提示版本冲突。
+- `public/_headers` 增加仅允许当前 Supabase API、Storage/TUS 和 Realtime WebSocket 主机的 CSP；仅在本分支，尚未随 Cloudflare Pages 主线部署。
+- Dependabot 增加每周 Cargo 依赖检查；新增 CSP、Cargo 和 Realtime 重连策略单元测试。
+
+### 验证边界与费用
+
+- 两条 Supabase migration 已在现有项目应用并核对 migration history、列、RLS、策略、表权限和触发器属性；没有修改既有笔记、日常记录或 Storage 对象。
+- 当前 PR 的 Web / Windows Actions 尚待触发并检查结果；CI 通过后仍需真实 Windows、跨设备同步和备份恢复故障演练。
+- 本阶段不引入新托管服务、付费测试平台、付费监控或代码签名证书。Supabase 恢复任务只占用现有项目的少量行和 API 请求，仍受当前套餐既有配额约束。
+
 ### 总体结论
 
 知行已具备知识库、日常记录、云端同步与冲突保护、离线草稿、附件、ZIP 备份/恢复、响应式手机网页，以及 Windows x64 Tauri 便携桌面入口。当前 Windows 正式稳定版为 **v0.1.3**。PR #64 已合并，更新器的启动检测、失败恢复和诊断能力已改进；但 v0.1.3 的真实 Windows 设备端到端更新验收仍未完成，不能把 CI 通过等同于用户设备上的完整更新成功。
 
 - 仓库：ljw-1997/zhi_xing，生产分支 main。
-- 当前 main：[487e003c7d06554b555fe6ce54219b92150a5562](https://github.com/ljw-1997/zhi_xing/commit/487e003c7d06554b555fe6ce54219b92150a5562)。
+- 当前 main：[58339430fe96ac52515eb2940efd8fb490fa54e2](https://github.com/ljw-1997/zhi_xing/commit/58339430fe96ac52515eb2940efd8fb490fa54e2)。
 - 更新器修复 [PR #64](https://github.com/ljw-1997/zhi_xing/pull/64) 已于 2026-12-23 squash merge；合并提交即当前 main head。
 - 最新 Windows 正式 Release：[v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)，已公开发布，包含 9 个资产。
 - v0.1.3 Release workflow：[run 51238315756](https://github.com/ljw-1997/zhi_xing/actions/runs/51238315756)，Windows 构建与签名/发布两个 job 均成功。
@@ -34,7 +68,7 @@
 
 | 项目 | 已核实结果 |
 |---|---|
-| main | 487e003c7d06554b555fe6ce54219b92150a5562 |
+| main | 58339430fe96ac52515eb2940efd8fb490fa54e2 |
 | PR #64 | 已合并；[PR 页面](https://github.com/ljw-1997/zhi_xing/pull/64) |
 | PR Web CI / Windows CI | [51236664320](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664320) / [51236664310](https://github.com/ljw-1997/zhi_xing/actions/runs/51236664310)，均成功 |
 | main Web CI / Windows 构建 | [51238044266](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044266) / [51238044455](https://github.com/ljw-1997/zhi_xing/actions/runs/51238044455)，均成功 |
