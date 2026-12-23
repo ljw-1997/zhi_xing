@@ -5,7 +5,7 @@
 ## 当前权威状态（2026-12-23，Asia/Singapore；优先于历史记录）
 
 - **生产基线未变：** `main` HEAD 为 `58339430fe96ac52515eb2940efd8fb490fa54e2`；当前正式 Windows 稳定版仍为 [v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)。本轮没有合并 PR，也没有创建新 Release。
-- **稳定性改进工作：** [PR #66](https://github.com/ljw-1997/zhi_xing/pull/66)，分支 `hardening/stages-b-c-d`，最新提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7`，目标为 `main`，状态 Open / 未合并。当前 PR 规模：25 个文件、50 个提交；以 PR 页面最新数据为准。
+- **稳定性改进工作：** [PR #66](https://github.com/ljw-1997/zhi_xing/pull/66)，分支 `hardening/stages-b-c-d`，最近一次通过完整代码 CI 的应用代码提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7`；后续仅追加文档同步提交，目标为 `main`，状态 Open / 未合并。当前 PR 规模：25 个文件；提交数以 PR 页面实时统计为准。
 - **最新 CI 全部通过（同一 head `5361d04`）：** [Windows CI #173](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) = success；[Web CI #90](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) = success。
 - Windows #173 已通过 Node 单元测试、npm audit、TypeScript 检查、Supabase/桌面 Origin 配置校验、Tauri EXE 构建、9 项 Rust 测试、4 种更新器进程生命周期/回滚模拟、嵌入式 PowerShell AST 语法验证、便携 ZIP 与 SHA-256 组装、Minisign 固定工具签名/篡改检测 smoke test，以及 PR 构建 Artifact 上传。PR 事件下独立的正式签名/发布 job 按条件跳过；这不代表已创建 Release 或完成正式资产发布签名。
 - **阶段 B 已实现：** 更新器最终成功判据为前端 application-ready marker + 10 秒稳定观察；ready 最长等待 90 秒。登录后要求首次工作区读取完成；选中笔记时还要求详情读取与 Tiptap editor 挂载。PowerShell 临时 helper 以 UTF-8 BOM 写入，兼容 Windows PowerShell 5.1。更新流程不操作 EXE 同级 `app-data`。Runner 的四种模拟均通过，但还不是真实 Tauri/WebView2 设备 E2E。
@@ -49,7 +49,7 @@
 ### 验证边界与费用
 
 - 两条 Supabase migration 已在现有项目应用并核对 migration history、列、RLS、策略、表权限和触发器属性；没有修改既有笔记、日常记录或 Storage 对象。
-- 最新 head `5361d04b8ccef2524c29ea9db3c86329232e52a7` 的 Web CI #90（ID `51263080247`）和 Windows CI #173（ID `51263080269`）均已成功；Windows runner 四种 updater 进程级生命周期模拟、PowerShell 语法、便携打包及签名 smoke test 均通过。完整日志与设备验收边界见 `WINDOWS_DEVICE_ACCEPTANCE.md`。
+- 最近一次代码验证提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7` 的 Web CI #90（ID `51263080247`）和 Windows CI #173（ID `51263080269`）均已成功；Windows runner 四种 updater 进程级生命周期模拟、PowerShell 语法、便携打包及签名 smoke test 均通过。完整日志与设备验收边界见 `WINDOWS_DEVICE_ACCEPTANCE.md`。
 - `WINDOWS_DEVICE_ACCEPTANCE.md` 记录 runner 模拟覆盖范围及仍待 Windows 10/11 真机、Web ↔ Windows 双设备、TUS/ZIP 恢复和移动设备验收的步骤。runner 模拟不替代真实设备 E2E。
 - 本阶段不引入新托管服务、付费测试平台、付费监控或代码签名证书。Supabase 恢复任务只占用现有项目的少量行和 API 请求，仍受当前套餐既有配额约束。
 

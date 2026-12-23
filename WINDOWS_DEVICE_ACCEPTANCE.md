@@ -1,6 +1,6 @@
 # 设备级验收计划（PR #66）
 
-> **CI 状态已更新（2026-12-23）：** 最新 PR head `5361d04b8ccef2524c29ea9db3c86329232e52a7` 的 Web CI #90 和 Windows CI #173 均成功。Windows runner 四种 updater 模拟、PowerShell AST、打包、校验和与 Minisign smoke test 均通过。当前下方真实设备 E2E 检查仍未执行；不要将 runner 模拟当成真实 Tauri/WebView2 或两设备验收。
+> **CI 状态已更新（2026-12-23）：** 最近一次代码验证提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7` 的 Web CI #90 和 Windows CI #173 均成功。Windows runner 四种 updater 模拟、PowerShell AST、打包、校验和与 Minisign smoke test 均通过。当前下方真实设备 E2E 检查仍未执行；不要将 runner 模拟当成真实 Tauri/WebView2 或两设备验收。
 
 本文将 CI、Windows runner 进程级集成测试与真实用户设备 E2E 分开记录。CI 通过不自动表示真实 WebView2、Supabase 会话或两台设备已验收。
 
@@ -71,7 +71,7 @@
 | 环境 / 项目 | 状态 | 记录 |
 |---|---|---|
 | Web CI | 通过，head `5361d04`，run #90 | [run 51263080247](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) |
-| Windows build / package | 通过，head `5361d04`，run #173 | [run 51263080269](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) |
+| Windows build / package | 通过，代码验证 SHA `5361d04`，run #173 | [run 51263080269](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) |
 | Windows runner updater simulation | 已通过（4 种场景；app-data 哨兵保留） | Windows #173 的生命周期集成步骤成功 |
 | Windows 10 22H2 真机 | 待设备验收 | 真实 Tauri/WebView2 |
 | Windows 11 真机 | 待设备验收 | 真实 Tauri/WebView2 |
