@@ -511,7 +511,7 @@ alter default privileges for role postgres
 ### 当前验证状态与剩余缺口
 
 - Supabase migration history 已确认包含两条新 migration；表 RLS、策略、表权限、触发器函数配置均已只读复核；生产 SQL regression assertions 已执行成功。
-- GitHub Web / Windows CI 尚待 PR 检查；不能提前声称 typecheck、Playwright、Rust 测试或打包已通过。
-- 尚未完成 Windows 真机自动更新生命周期、两设备真实 Broadcast、网络中断 TUS 续传和跨设备备份恢复演练。
+- 基线 head `e493bbd` 的 Web CI #81 / Windows build #164 已通过。新增 updater helper 进程级模拟后，最新 PR Web CI #84 / Windows CI #167 正在重跑；必须等待新 Windows job 执行 `Exercise portable updater process lifecycle and rollback` 后才能确认新增测试通过。
+- 尚未完成 Windows 10/11 真机自动更新生命周期、两设备真实 Broadcast、网络中断 TUS 续传和跨设备备份恢复演练；具体步骤见 `WINDOWS_DEVICE_ACCEPTANCE.md`。
 - 本轮未修改阶段 A 涉及的外部对象，也未更改既有笔记、日常记录、用户附件或 Auth 设置。
 
