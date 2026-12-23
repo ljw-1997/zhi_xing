@@ -2,6 +2,20 @@
 
 最后更新：2026-12-23（Asia/Singapore）
 
+## 当前权威状态（2026-12-23，Asia/Singapore；优先于历史记录）
+
+- **生产基线未变：** `main` HEAD 为 `58339430fe96ac52515eb2940efd8fb490fa54e2`；当前正式 Windows 稳定版仍为 [v0.1.3](https://github.com/ljw-1997/zhi_xing/releases/tag/v0.1.3)。本轮没有合并 PR，也没有创建新 Release。
+- **稳定性改进工作：** [PR #66](https://github.com/ljw-1997/zhi_xing/pull/66)，分支 `hardening/stages-b-c-d`，最新提交 `5361d04b8ccef2524c29ea9db3c86329232e52a7`，目标为 `main`，状态 Open / 未合并。当前 PR 规模：25 个文件、50 个提交；以 PR 页面最新数据为准。
+- **最新 CI 全部通过（同一 head `5361d04`）：** [Windows CI #173](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080269) = success；[Web CI #90](https://github.com/ljw-1997/zhi_xing/actions/runs/51263080247) = success。
+- Windows #173 已通过 Node 单元测试、npm audit、TypeScript 检查、Supabase/桌面 Origin 配置校验、Tauri EXE 构建、9 项 Rust 测试、4 种更新器进程生命周期/回滚模拟、嵌入式 PowerShell AST 语法验证、便携 ZIP 与 SHA-256 组装、Minisign 固定工具签名/篡改检测 smoke test，以及 PR 构建 Artifact 上传。PR 事件下独立的正式签名/发布 job 按条件跳过；这不代表已创建 Release 或完成正式资产发布签名。
+- **阶段 B 已实现：** 更新器最终成功判据为前端 application-ready marker + 10 秒稳定观察；ready 最长等待 90 秒。登录后要求首次工作区读取完成；选中笔记时还要求详情读取与 Tiptap editor 挂载。PowerShell 临时 helper 以 UTF-8 BOM 写入，兼容 Windows PowerShell 5.1。更新流程不操作 EXE 同级 `app-data`。Runner 的四种模拟均通过，但还不是真实 Tauri/WebView2 设备 E2E。
+- **阶段 C 已实现：** 生产 Supabase 现有项目已应用新增 migration `20261223052437_backup_restore_jobs` 和 `20261223052547_allow_uploading_backup_restore_job_status`。新增每用户唯一的 `public.backup_restore_jobs`，RLS 按用户隔离，恢复状态包括 uploading / committing / committed / cleanup-only；中断上传清理必须确认原设备已退出；附件重试校验 SHA-256。新增的只读 SQL security assertions 已在生产项目执行通过，没有创建用户恢复任务记录，也没有改动既有笔记、日常记录或附件对象。
+- **生产迁移注意：** 上述两条 migration 已先应用到现有生产 Supabase，而 PR #66 尚未合并到 `main`；因此生产 migration history 暂时领先于 `main` 源码迁移目录。合并前不要用旧 main 工作树盲目执行数据库回滚或重复 push；后续应以 PR 中相同 migration 文件与生产 history 对齐。
+- **阶段 D 已实施的子项：** Realtime 重新订阅/浏览器回到前台时进行远端对账，本地未保存草稿遇远端版本变化时保留草稿并提示冲突；增加 Cloudflare Pages CSP header 配置与 Cargo Dependabot。CSP 目前只在 PR 分支，尚未通过新的 Pages 生产部署生效。
+- **仍待真实设备验收：** Windows 10 22H2 / Windows 11 的真实更新成功与失败回滚；Web ↔ Windows 双设备同步和并发冲突；真实 TUS 上传中断/跨设备续接；ZIP 备份恢复；iOS Safari / Android Chrome 触控与布局。CI 通过不等于这些场景已完成。
+- **范围与费用：** 按要求跳过阶段 A，未触碰此前审计提到的外部对象。没有新增付费 SaaS、付费测试平台、代码签名证书或监控服务；继续使用现有 GitHub、Cloudflare Pages 和 Supabase，实际用量仍受各自现有套餐配额/限制约束。阶段 D 的大型组件拆分、ZIP 流式内存优化等 P2 工作尚未实施。
+
+
 ## 当前权威状态（2026-12-23；优先于下方历史阶段快照）
 
 ## 2026-12-23 — 稳定性改进工作分支（尚未合并）
@@ -35,7 +49,7 @@
 ### 验证边界与费用
 
 - 两条 Supabase migration 已在现有项目应用并核对 migration history、列、RLS、策略、表权限和触发器属性；没有修改既有笔记、日常记录或 Storage 对象。
-- 基线 head `e493bbd160b4ff23d4a8c0fdbe6f72b13492accd` 的 Web CI #81 与 Windows build #164 均已通过。随后新增 Windows updater process-level integration test；该测试提取生产 helper，仅缩短测试超时，并模拟正常 ready、错误令牌、ready 超时、稳定窗口内退出四种情形，同时断言 app-data 哨兵不变。最新 PR 验证 run #84 / #167 正在重跑，必须以这轮新结果确认集成测试。
+- 最新 head `5361d04b446b2a61538ae776314a729a6b37481a` 的 Web CI #90（ID `51263080247`）和 Windows CI #173（ID `51263080269`）均已成功；Windows runner 四种 updater 进程级生命周期模拟、PowerShell 语法、便携打包及签名 smoke test 均通过。完整日志与设备验收边界见 `WINDOWS_DEVICE_ACCEPTANCE.md`。
 - `WINDOWS_DEVICE_ACCEPTANCE.md` 记录 runner 模拟覆盖范围及仍待 Windows 10/11 真机、Web ↔ Windows 双设备、TUS/ZIP 恢复和移动设备验收的步骤。runner 模拟不替代真实设备 E2E。
 - 本阶段不引入新托管服务、付费测试平台、付费监控或代码签名证书。Supabase 恢复任务只占用现有项目的少量行和 API 请求，仍受当前套餐既有配额约束。
 
