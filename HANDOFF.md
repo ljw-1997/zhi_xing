@@ -9,7 +9,7 @@
 - 阶段 C：生产 Supabase 已应用 `20261223052437_backup_restore_jobs` 与 `20261223052547_allow_uploading_backup_restore_job_status`。新表以 RLS 隔离任务，任务可以从另一设备读取和续接。恢复流程区分上传中、等待提交、已提交和清理待办；上传阶段清理需要确认原设备已退出。
 - 阶段 C 的生产 SQL 回归文件：`supabase/tests/backup_restore_jobs_security.sql`，本轮已只读执行成功。迁移没有改动既有业务数据。
 - 阶段 D：Realtime 重连/标签页前台恢复会触发数据对账；活动笔记若存在未保存修改且远端版本前进，会提示冲突并保留本地编辑。另增加网页 CSP 和 Cargo Dependabot。
-- Web / Windows Actions 尚未对该 PR 出具结果。不要将这些分支代码描述为已发布的 v0.1.3 功能；也不要把 CI 结果等同于真实设备验收。
+- 基线 head `e493bbd` 的 Web CI #81 与 Windows build #164 已成功。后续加入 Windows helper 进程级生命周期模拟后，PR 最新 Web CI #84 / Windows CI #167 正在重跑；新测试未完成前不要记为通过。`WINDOWS_DEVICE_ACCEPTANCE.md` 汇总了模拟覆盖和实机验收步骤。不要将分支功能描述为已发布的 v0.1.3，也不要把 CI 结果等同于真实设备验收。
 
 ### 当前发布、分支与托管
 
