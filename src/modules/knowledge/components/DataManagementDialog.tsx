@@ -273,7 +273,7 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
 
   async function resumeStorageRecovery(decision?: BackupRecoveryDecision) {
     if (!pendingRecovery || busy) return
-    if (pendingRecovery.status === 'committing' && !decision) return
+    if ((pendingRecovery.status === 'committing' || pendingRecovery.status === 'uploading') && !decision) return
     setBusy(true)
     try {
       const databaseCommitted = pendingRecovery.status === 'committed' || decision === 'database-committed'
@@ -336,17 +336,23 @@ export function DataManagementDialog({ client, userId, onClose, onNotify, onRest
             ? '数据库已恢复，附件整理尚未完成'
             : pendingRecovery.status === 'cleanup-only'
               ? '上一次恢复未提交，暂存附件清理待完成'
-              : '上一次恢复中断，数据库提交状态待确认'}</b>
+              : pendingRecovery.status === 'uploading'
+                ? '上一次附件上传中断，等待确认'
+                : '上一次恢复中断，数据库提交状态待确认'}</b>
           <span>{pendingRecovery.status === 'committed'
             ? '恢复后的笔记数据已提交。暂存附件会保留到全部目标文件复制成功后，重试不会再次替换数据库。'
             : pendingRecovery.status === 'cleanup-only'
               ? '数据库事务未提交，原有数据和附件保持不变；可以安全重试清理本次上传的暂存文件。'
-              : '页面可能在数据库请求返回前中断。请先确认笔记、文件夹和日常记录是否已经替换，再选择后续动作。'}</span>
+              : pendingRecovery.status === 'uploading'
+                ? '任务在上传备份附件阶段中断，数据库尚未执行替换。请先确认启动恢复的设备已完全退出，再清理这次上传的暂存文件；不要在另一台设备仍执行上传时清理。'
+                : '页面可能在数据库请求返回前中断。请先确认笔记、文件夹和日常记录是否已经替换，再选择后续动作。'}</span>
           <div className="backup-preview-actions">
-            {pendingRecovery.status === 'committing' ? <>
-              <button className="backup-replace" onClick={() => void resumeStorageRecovery('database-committed')} disabled={busy}>确认数据库已恢复，继续附件整理</button>
-              <button className="backup-replace" onClick={() => void resumeStorageRecovery('database-not-committed')} disabled={busy}>确认数据库未恢复，清理暂存文件</button>
-            </> : <button className="backup-replace" onClick={() => void resumeStorageRecovery()} disabled={busy}>
+            {pendingRecovery.status === 'uploading' ? (
+              <button className="backup-replace" onClick={() => void resumeStorageRecovery('upload-abandoned')} disabled={busy || recoveryLoading}>确认上传已中断，清理暂存附件</button>
+            ) : pendingRecovery.status === 'committing' ? <>
+              <button className="backup-replace" onClick={() => void resumeStorageRecovery('database-committed')} disabled={busy || recoveryLoading}>确认数据库已恢复，继续附件整理</button>
+              <button className="backup-replace" onClick={() => void resumeStorageRecovery('database-not-committed')} disabled={busy || recoveryLoading}>确认数据库未恢复，清理暂存文件</button>
+            </> : <button className="backup-replace" onClick={() => void resumeStorageRecovery()} disabled={busy || recoveryLoading}>
               {pendingRecovery.status === 'committed' ? '继续整理附件' : '重试清理暂存附件'}
             </button>}
           </div>
